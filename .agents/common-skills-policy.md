@@ -2,7 +2,7 @@
 
 ## Repository profile
 
-Get Hired is a desktop browser for manual job application checks. Write artifacts
+Get Hired is a desktop browser for finding jobs on LinkedIn and applying on employer sites. Write artifacts
 in English and follow the user's language in conversation. Consult README.md and
 any applicable AGENTS.md. Run make validate from the root for standard checks.
 

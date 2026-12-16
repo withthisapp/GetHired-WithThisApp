@@ -9,6 +9,7 @@ import { resumeModel, type SettingsAPI, type SettingsResult, type SettingsState 
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Check, KeyRound, LockKeyhole, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Usage } from "./usage.tsx";
 import "./settings.css";
 
 const errors = {
@@ -106,5 +107,6 @@ export function SettingsPage({ settings }: { settings: SettingsAPI }) {
         <div className="gh-settings-privacy"><LockKeyhole size={16}/>
             <p>Your key is encrypted on this device. Saving it makes no API request and does not verify the key.</p>
         </div>
+        <Usage settings={settings}/>
     </article>;
 }

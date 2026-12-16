@@ -12,8 +12,6 @@
     "@get-hired/ui-career": "workspace:*",
     "@get-hired/ui-settings": "workspace:*",
     "@sudoui-react/button": "catalog:",
-    "@sudoui-react/native-select": "catalog:",
-    "@sudoui-react/tooltip": "catalog:",
     "lucide-react": "catalog:"
   },
   "peerDependencies": {

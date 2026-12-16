@@ -6,7 +6,8 @@
  */
 
 import { createSettingsStore } from "@get-hired/agent-settings/store";
-import { sites, type Command, type Site } from "@get-hired/browser-core";
+import { openUsageStore } from "@get-hired/agent-settings/usage";
+import type { Command, TabAction } from "@get-hired/browser-core";
 import { createBrowserWorkspace } from "@get-hired/browser-navigation";
 import { isolatedPreferences } from "@get-hired/browser-permissions";
 import type { CareerResult } from "@get-hired/career-profile";
@@ -50,10 +51,16 @@ export function createDesktopWindow(profile: Session) {
             if (!input.isAutoRepeat) shell.send("shortcut", "toggle-sidebar");
         } else if (input.code === "KeyR" && visible) {
             workspace.command("reload");
+        } else if (input.code === "KeyW" && visible) {
+            if (!input.isAutoRepeat) workspace.command("close");
+        } else if (input.code === "KeyT" || /^Digit[1-9]$/.test(input.code)) {
+            if (!input.isAutoRepeat) {
+                if (input.code === "KeyT") workspace.tab({ action: "new" });
+                else workspace.selectNumber(Number(input.code.slice(-1)));
+                shell.send("shortcut", "show-browser");
+            }
         } else {
-            const site = sites.find((_, index) => input.code === "Digit" + (index + 1));
-            if (!site) return;
-            workspace.select(site.name);
+            return;
         }
         event.preventDefault();
     }
@@ -62,7 +69,7 @@ export function createDesktopWindow(profile: Session) {
     function showView(view: WebContentsView | undefined) {
         assistant.cancel();
         if (visible) {
-            // A closed popup may have released its web contents before the view is detached.
+            // A closed page may have released its web contents before the view is detached.
             const contents = visible.webContents;
             if (contents && !contents.isDestroyed()) contents.off("before-input-event", shortcut);
             win.contentView.removeChildView(visible);
@@ -98,7 +105,18 @@ export function createDesktopWindow(profile: Session) {
 
     let career: ReturnType<typeof openCareerStore> | undefined;
     const getCareer = () => career ??= openCareerStore(join(app.getPath("userData"), "career.sqlite"));
-    const assistant = createAssistant(() => visible?.webContents, settings.getKey, () => getCareer().read());
+    let usage: ReturnType<typeof openUsageStore> | undefined;
+    const getUsage = () => usage ??= openUsageStore(join(app.getPath("userData"), "operations.sqlite"));
+    ipcMain.handle("ai:usage", (event, since) => {
+        if (!trusted(event) || !Number.isSafeInteger(since) || since < 0) return null;
+        try { return getUsage().summary(since); }
+        catch { return null; }
+    });
+    const assistant = createAssistant(() => visible?.webContents, settings.getKey, () => getCareer().read(), event => {
+        if (win.isDestroyed()) return;
+        try { getUsage().record(event); }
+        catch { console.warn("Could not record AI usage."); }
+    });
     ipcMain.handle("assistant:run", (event, request) => trusted(event)
         ? assistant.run(request) : { kind: "error", message: "Unavailable" });
     ipcMain.on("assistant:cancel", event => { if (trusted(event)) assistant.cancel(); });
@@ -111,14 +129,28 @@ export function createDesktopWindow(profile: Session) {
             return { ok: false, reason: "unavailable" };
         }
     }
+    ipcMain.handle("career:read-details", (event, legacy) => {
+        if (!trusted(event)) return null;
+        try { return getCareer().readDetails(legacy); }
+        catch { return null; }
+    });
+    ipcMain.handle("career:save-details", (event, details) => {
+        if (!trusted(event)) return false;
+        try { getCareer().saveDetails(details); return true; }
+        catch { return false; }
+    });
     ipcMain.handle("career:read", event => accessCareer(event));
     ipcMain.handle("career:update", (event, update) => accessCareer(event, update ?? null));
     win.once("closed", () => {
         assistant.cancel();
         ipcMain.removeHandler("assistant:run");
         ipcMain.removeHandler("ai:settings");
+        ipcMain.removeHandler("career:read-details");
+        ipcMain.removeHandler("career:save-details");
         ipcMain.removeHandler("career:read");
         ipcMain.removeHandler("career:update");
+        ipcMain.removeHandler("ai:usage");
+        usage?.close();
         career?.close();
     });
 
@@ -128,9 +160,11 @@ export function createDesktopWindow(profile: Session) {
         viewport = { left, top, width };
         layout();
     });
-    ipcMain.on("ready", event => { if (trusted(event)) workspace.publish(); });
-    ipcMain.on("select", (event, site: Site | null) => {
-        if (trusted(event)) workspace.select(site);
+    ipcMain.on("browsing", (event, visible: boolean) => {
+        if (trusted(event) && typeof visible === "boolean") workspace.setBrowsing(visible);
+    });
+    ipcMain.on("tab", (event, action: TabAction) => {
+        if (trusted(event) && action) workspace.tab(action);
     });
     ipcMain.on("navigate", (event, input: string) => {
         if (trusted(event)) workspace.navigate(input);

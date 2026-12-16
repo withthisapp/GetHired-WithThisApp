@@ -7,19 +7,44 @@
 
 import { contacts, localMapping, skillMenu, suggestedValue, type AssistantAPI, type Contact, type Field,
     type Mapping, type Report, type Request, type Result, type Source } from "@get-hired/agent-assistant";
+import { contactLimit, type CareerAPI, type Details } from "@get-hired/career-profile";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Check, ChevronRight, Copy, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import "./assistant.css";
 
-type Details = Partial<Record<Contact, string>>;
 const keys = Object.keys(contacts) as Contact[];
 const storageKey = "assistant-contact-v1";
-function readDetails(): Details {
-    try {
-        const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-        return Object.fromEntries(keys.filter(k => typeof saved[k] === "string").map(k => [k, saved[k]]));
-    } catch { return {}; }
+
+export function useDetails(career: CareerAPI) {
+    const [details, setDetails] = useState<Details | null>();
+    const [warning, setWarning] = useState("");
+    async function load() {
+        setDetails(undefined);
+        setWarning("");
+        try {
+            const raw = localStorage.getItem(storageKey);
+            if (raw !== null) {
+                const imported = await career.readDetails(JSON.parse(raw));
+                if (imported) {
+                    setDetails(imported);
+                    localStorage.removeItem(storageKey);
+                    return;
+                }
+                setWarning("Could not import previous details. The original is still on this device.");
+            }
+        } catch {
+            setWarning("Could not migrate previous details. Check the saved values before editing.");
+        }
+        setDetails(await career.readDetails().catch(() => null));
+    }
+    useEffect(() => { void load(); }, [career]);
+    async function save(values: Details) {
+        if (!await career.saveDetails(values)) return false;
+        setDetails(values);
+        return true;
+    }
+    return { details, load, save, warning };
 }
 
 function Sources({ items }: { items: Source[] }) {
@@ -102,12 +127,14 @@ function Suggestion({ field, mapping, details, busy, run, openDetails }: {
     </div>;
 }
 
-export function AssistantPanel({ assistant, loading, close }: { assistant: AssistantAPI; loading: boolean; close: () => void }) {
+export function AssistantPanel({ assistant, loading, close, contactInfo }: {
+    assistant: AssistantAPI; loading: boolean; close: () => void; contactInfo: ReturnType<typeof useDetails>;
+}) {
     const scroll = useRef<HTMLDivElement>(null);
     const [tab, setTab] = useState("Form");
     const [fields, setFields] = useState<Field[]>([]);
     const [matches, setMatches] = useState<Record<string, Mapping>>({});
-    const [details, setDetails] = useState(readDetails);
+    const { details, warning } = contactInfo;
     const [text, setText] = useState("");
     const [report, setReport] = useState<Report>();
     const [busy, setBusy] = useState(false);
@@ -178,7 +205,7 @@ export function AssistantPanel({ assistant, loading, close }: { assistant: Assis
                 {loading ? <p>Loading page…</p> : scanError ? <p>Could not scan this page.</p> :
                     !fields.length ? <div className="ga-empty"><h3>No empty fields found</h3>
                         <p>Open an application form or analyze a job description in Job &amp; resume.</p></div> :
-                    fields.map(f => <Suggestion key={f.id} field={f} details={details} mapping={localMapping(f) ?? matches[f.id]}
+                    fields.map(f => <Suggestion key={f.id} field={f} details={details ?? {}} mapping={localMapping(f) ?? matches[f.id]}
                         busy={busy} run={run} openDetails={() => changeTab("My details")}/>)}
             </div>
             <div hidden={tab !== "Job & resume"}>
@@ -192,20 +219,29 @@ export function AssistantPanel({ assistant, loading, close }: { assistant: Assis
                     onClick={() => run({ action: "analyze", text })}>Analyze job</SudoButton>
                 {report && <Resume report={report}/>}
             </div>
-            <form hidden={tab !== "My details"} autoComplete="off" onSubmit={event => {
+            {tab === "My details" && warning && <p role="alert">{warning}</p>}
+            {tab === "My details" && details === undefined && <p role="status">Loading contact details…</p>}
+            {tab === "My details" && details === null && <>
+                <p role="alert">Could not read contact details.</p>
+                <SudoButton type="button" onClick={contactInfo.load}>Retry</SudoButton>
+            </>}
+            {details && <form hidden={tab !== "My details"} autoComplete="off" onSubmit={async event => {
                 event.preventDefault();
+                if (busy) return;
                 const values = Object.fromEntries(new FormData(event.currentTarget));
+                setBusy(true);
+                setError("");
                 try {
-                    localStorage.setItem(storageKey, JSON.stringify(values));
-                    setDetails(values);
+                    if (!await contactInfo.save(values)) throw new Error();
                     changeTab("Form");
                     setNote("Contact details saved on this device.");
-                } catch { setError("Could not save contact details."); }
+                } catch { setError("Could not save contact details. Try again."); }
+                finally { setBusy(false); }
             }}>
                 <p>Stored locally without extra encryption. These details are used only for local suggestions. Clear a field and save to remove it.</p>
-                {keys.map(k => <label key={k}>{contacts[k]}<input name={k} defaultValue={details[k]} maxLength={250}/></label>)}
-                <SudoButton type="submit">Save details</SudoButton>
-            </form>
+                {keys.map(k => <label key={k}>{contacts[k]}<input name={k} defaultValue={details[k]} disabled={busy} maxLength={contactLimit}/></label>)}
+                <SudoButton type="submit" isDisabled={busy}>Save details</SudoButton>
+            </form>}
         </div>
     </section>;
 }

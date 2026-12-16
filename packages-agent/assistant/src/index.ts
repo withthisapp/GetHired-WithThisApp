@@ -5,12 +5,9 @@
  * @description Index
  */
 
-export const contacts = {
-    fullName: "Full name", firstName: "First name", lastName: "Last name",
-    email: "Email", phone: "Phone", city: "City", region: "State or province",
-    country: "Country", postalCode: "Postal code", linkedIn: "LinkedIn", website: "Website",
-};
-export type Contact = keyof typeof contacts;
+import type { Contact } from "@get-hired/career-profile";
+export { contacts, type Contact } from "@get-hired/career-profile";
+
 export type Mapping = Contact | "question" | "manual";
 export interface Field {
     id: string;

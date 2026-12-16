@@ -5,53 +5,111 @@
  * @description Index
  */
 
-import { sites, type BrowserAPI, type PageState, type Site } from "@get-hired/browser-core";
+import type { BrowserAPI, PageState } from "@get-hired/browser-core";
 import { secureURL } from "@get-hired/browser-navigation/url";
 import wordmark from "@get-hired/ui-brand/wordmark.svg?no-inline";
 import { SudoButton } from "@sudoui-react/button/styled";
-import { ArrowLeft, ArrowRight, Globe2, House, LayoutGrid, PanelLeftClose, PanelLeftOpen,
+import { ArrowLeft, ArrowRight, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
     RotateCw, Settings, UserRound, X } from "lucide-react";
-import { useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import "./browser.css";
 
-const monograms = { LinkedIn: "in", Indeed: "i", Workday: "w", Greenhouse: "g", Lever: "L", Ashby: "A" };
+export type WorkspaceScreen = "Browser" | "Career profile" | "Settings";
 
-export function SiteMark({ name }: { name: Site }) {
-    return <span className="gh-mark" data-site={name} aria-hidden="true">{monograms[name]}</span>;
+function TabIcon({ icon }: { icon?: string }) {
+    const [failed, setFailed] = useState<string>();
+    return icon && icon !== failed
+        ? <img src={icon} width="18" height="18" alt="" draggable={false}
+            referrerPolicy="no-referrer" onError={() => setFailed(icon)}/>
+        : <Globe2 size={18} aria-hidden="true"/>;
 }
 
-export type WorkspaceScreen = "Overview" | "Career profile" | "Settings";
-
-export function Sidebar({ active, browser, children, screen, onScreen }: {
-    active: Site | null; browser: BrowserAPI; children: ReactNode;
+export function Sidebar({ browser, page, screen, onScreen }: {
+    browser: BrowserAPI;
+    page?: PageState;
     screen: WorkspaceScreen;
     onScreen: (screen: WorkspaceScreen) => void;
 }) {
+    const list = useRef<HTMLElement>(null);
+    const newTab = useRef<HTMLButtonElement>(null);
+    const dragging = useRef<number | undefined>(undefined);
+    const [target, setTarget] = useState<number>();
+    const tabs = page?.tabs ?? [];
+    const active = screen === "Browser" ? page?.activeId : undefined;
+    const select = (id: number) => {
+        browser.tab({ action: "select", id });
+        onScreen("Browser");
+    };
+    const focus = (index: number) => list.current?.querySelectorAll<HTMLButtonElement>(".gh-tab-link")[index]?.focus();
+    const close = (index: number) => {
+        if (tabs.length === 1) newTab.current?.focus();
+        else focus(index === tabs.length - 1 ? index - 1 : index + 1);
+        browser.tab({ action: "close", id: tabs[index].id });
+    };
+    useLayoutEffect(() => {
+        list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+    }, [active]);
+
     return <aside className="gh-sidebar">
         <img className="gh-brand" src={wordmark} width="363" height="319"
             alt="Get Hired with this app" title="get-hired.withthis.app"/>
-        <nav aria-label="Workspace">
-            <button type="button" aria-label="Overview" title="Overview" aria-current={!active && screen === "Overview" ? "page" : undefined}
-                onClick={() => onScreen("Overview")}>
-                <LayoutGrid size={17}/><span>Overview</span>
+        <div className="gh-new">
+            <button type="button" ref={newTab} aria-label="New tab" title={"New tab · " + browser.modifier + "T"}
+                onClick={() => { browser.tab({ action: "new" }); onScreen("Browser"); }}>
+                <Plus size={18}/><span>New tab</span><kbd aria-hidden="true">{browser.modifier}T</kbd>
             </button>
-            <h2>Job sites</h2>
-            {sites.map(({ name }, index) =>
-                <button type="button" key={name} aria-label={name} aria-current={active === name ? "page" : undefined}
-                    title={name + " · " + browser.modifier + (index + 1)} onClick={() => browser.select(name)}>
-                    <SiteMark name={name}/><span>{name}</span>
-                    <kbd aria-hidden="true">{browser.modifier}{index + 1}</kbd>
-                </button>)}
+        </div>
+        <nav className="gh-tabs" ref={list} aria-label="Open tabs">
+            {tabs.map(({ id, title, host, icon }, index) => {
+                const label = title || host || "New tab";
+                const drop = target === id && id !== dragging.current;
+                return <div key={id} className="gh-tab" draggable
+                    data-drop={drop ? (tabs.findIndex(t => t.id === dragging.current) < index ? "after" : "before") : undefined}
+                    onDragStart={event => {
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("application/x-get-hired-tab", String(id));
+                        dragging.current = id;
+                    }}
+                    onDragOver={event => {
+                        if (dragging.current === undefined) return;
+                        event.preventDefault();
+                        setTarget(id);
+                    }}
+                    onDrop={event => {
+                        event.preventDefault();
+                        if (dragging.current !== undefined) browser.tab({ action: "move", id: dragging.current, target: id });
+                    }}
+                    onDragEnd={() => { dragging.current = undefined; setTarget(undefined); }}>
+                    <button type="button" className="gh-tab-link" aria-label={label}
+                        aria-current={active === id ? "page" : undefined}
+                        title={title && host ? title + "\n" + host : label}
+                        onClick={() => select(id)}
+                        onAuxClick={event => { if (event.button === 1) close(index); }}
+                        onKeyDown={event => {
+                            if (event.key === "Delete") { event.preventDefault(); close(index); return; }
+                            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                            event.preventDefault();
+                            const next = index + (event.key === "ArrowDown" ? 1 : -1);
+                            if (!tabs[next]) return;
+                            if (event.altKey) browser.tab({ action: "move", id, target: tabs[next].id });
+                            else focus(next);
+                        }}>
+                        <TabIcon icon={icon}/>
+                        <span><bdi>{label}</bdi>{title && host && title !== host && <small>{host}</small>}</span>
+                    </button>
+                    <button type="button" className="gh-tab-close" aria-label={"Close " + label}
+                        title="Close tab" onClick={() => close(index)}><X size={15}/></button>
+                </div>;
+            })}
         </nav>
-        {children}
         <footer>
             <button type="button" aria-label="Career profile" title="Career profile"
-                aria-current={!active && screen === "Career profile" ? "page" : undefined}
+                aria-current={screen === "Career profile" ? "page" : undefined}
                 onClick={() => onScreen("Career profile")}>
                 <UserRound size={17}/><span>Career profile</span>
             </button>
             <button type="button" aria-label="Settings" title="Settings"
-                aria-current={!active && screen === "Settings" ? "page" : undefined}
+                aria-current={screen === "Settings" ? "page" : undefined}
                 onClick={() => onScreen("Settings")}>
                 <Settings size={17}/><span>Settings</span>
             </button>
@@ -77,11 +135,12 @@ export function BrowserToolbar({ page, browser, address }: {
 }) {
     const [draft, setDraft] = useState<string>();
     const [invalid, setInvalid] = useState(false);
+    const error = page.error || (page.status && page.status >= 400 ? "HTTP " + page.status : undefined);
     const controls = [
         ["Back", ArrowLeft, "back", !page.back],
         ["Forward", ArrowRight, "forward", !page.forward],
         page.loading ? ["Stop", X, "stop", false] as const : ["Reload", RotateCw, "reload", false] as const,
-        ["Site home", House, "home", false],
+        ["LinkedIn Jobs", House, "home", false],
     ] as const;
 
     return <form className="gh-toolbar" onSubmit={event => {
@@ -109,7 +168,7 @@ export function BrowserToolbar({ page, browser, address }: {
                     if (event.key === "Escape" && !event.nativeEvent.isComposing) event.currentTarget.blur();
                 }}/>
             {invalid ? <small role="alert">Enter an HTTPS address</small> :
-                <kbd>{browser.modifier}L</kbd>}
+                error ? <small role="status" title={error}>{error}</small> : <kbd>{browser.modifier}L</kbd>}
         </div>
         {page.popup && <SudoButton type="button" size="small" variant="ghost" className="gh-close"
             onClick={() => browser.command("close")}><X size={15}/>Close popup</SudoButton>}

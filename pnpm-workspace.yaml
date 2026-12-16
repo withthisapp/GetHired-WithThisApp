@@ -17,7 +17,6 @@ catalog:
   "@sudoui-react/button": 1.0.0
   "@sudoui-react/native-select": 1.0.0
   "@sudoui-react/theme": 1.0.0
-  "@sudoui-react/tooltip": 1.0.0
   "@types/node": 24.13.2
   "@types/react": 19.3.4
   "@types/react-dom": 19.3.0

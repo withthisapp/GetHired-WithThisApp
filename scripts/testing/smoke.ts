@@ -19,37 +19,38 @@ const profile = await mkdtemp(join(tmpdir(), "get-hired-smoke-"));
 
 async function run(reopen: boolean) {
     const app = await _electron.launch({
-        executablePath, args: ["--user-data-dir=" + profile, desktop], timeout: 15000,
+        executablePath, args: ["--user-data-dir=" + profile, resolve("scripts/testing/fixture.cjs")], timeout: 15000,
         chromiumSandbox: true,
     });
     try {
         const shell = await app.firstWindow({ timeout: 10000 });
         shell.setDefaultTimeout(6000);
-        const open = (name: string) => shell.locator("aside").getByRole("button", { name }).click();
-        const major = await app.evaluate(({ session }) => {
-            const sites = session.fromPartition("persist:applications");
-            sites.protocol.handle("https", request => {
-                const agent = encodeURIComponent(request.headers.get("user-agent") ?? "");
-                const body = '<input id="answer"><a href="https://apply.example/form" target="_blank">Apply</a>';
-                return new Response('<body data-agent="' + agent + '">' + body, {
-                    headers: { "content-type": "text/html" },
-                });
-            });
-            return process.versions.chrome.split(".")[0];
-        });
+        const open = (name: string) => shell.locator("aside").getByRole("button", { name, exact: true }).click();
+        const major = await app.evaluate(() => process.versions.chrome.split(".")[0]);
+        const home = "https://www.linkedin.com/jobs/search";
+        async function waitForPage(url: string) {
+            await shell.waitForFunction(url =>
+                document.querySelector<HTMLInputElement>(".address input")?.value === url &&
+                document.querySelector('button[aria-label="Reload"]'), url);
+        }
         const current = (script: string) => app.evaluate(({ BrowserWindow }, script) => {
             const view = BrowserWindow.getAllWindows()[0].contentView.children.at(-1) as Electron.WebContentsView;
             return view.webContents.executeJavaScript(script, true);
         }, script);
         async function checkAgent() {
-            await shell.getByText("HTTP 200").waitFor();
             const [request, agent] = await current("[decodeURIComponent(document.body.dataset.agent), navigator.userAgent]");
             assert.equal(request, agent);
             assert.ok(agent.includes("Chrome/" + major + ".0.0.0"));
             assert.doesNotMatch(agent, /Electron\/|GetHired\//);
             return agent;
         }
-        await open("LinkedIn");
+        await waitForPage(home);
+        if (!reopen) {
+            await shell.evaluate(() => localStorage.setItem("assistant-contact-v1", JSON.stringify({ city: "Madison" })));
+            await shell.reload();
+            await waitForPage(home);
+            await shell.waitForFunction(() => localStorage.getItem("assistant-contact-v1") === null);
+        }
         const agent = await checkAgent();
         // The local shell's CSP requires a separately emitted image.
         await shell.getByRole("img", { name: "Get Hired with this app" })
@@ -61,6 +62,16 @@ async function run(reopen: boolean) {
         assert.equal(await shell.getByLabel("Model ID").count(), 0);
         const storage = await app.evaluate(async ({ safeStorage }) => await safeStorage.isAsyncEncryptionAvailable() &&
             (process.platform !== "linux" || !["basic_text", "unknown"].includes(safeStorage.getSelectedStorageBackend())));
+        const usage = shell.getByRole("region", { name: "AI usage" });
+        if (storage && reopen) {
+            await usage.getByLabel("Usage period").selectOption({ label: "All time" });
+            await usage.getByText("gpt-6-luna").waitFor();
+            await usage.getByText("gpt-6.2-sol").waitFor();
+            await usage.getByText("2 successful", { exact: false }).waitFor();
+            await usage.getByText("350", { exact: true }).waitFor();
+        } else {
+            await usage.getByText("No AI requests recorded for this period.").waitFor();
+        }
         if (!storage) {
             await shell.getByText("Storage unavailable", { exact: true }).waitFor();
             assert.equal(await key.count(), 0);
@@ -101,23 +112,23 @@ async function run(reopen: boolean) {
             await shell.getByText(statement, { exact: true }).waitFor();
             assert.equal(await shell.getByText("Private note").count(), 0);
         }
-        await open("LinkedIn");
-        await shell.getByText("HTTP 200").waitFor();
-        const forms = shell.getByLabel("LinkedIn Forms");
+        await open("Job search");
+        await waitForPage(home);
         if (reopen) {
-            assert.equal(await forms.inputValue(), "Pass");
             assert.equal(await current("document.cookie"), "fixture=ok");
             assert.equal(await current('localStorage.getItem("example")'), "active");
+            assert.deepEqual((await shell.evaluate(() => window.career.readDetails()))?.city, "Chicago");
             return;
         }
-        await app.evaluate(({ BrowserWindow }) => {
+        const shortcut = (key: string) => app.evaluate(({ BrowserWindow }, key) => {
             const view = BrowserWindow.getAllWindows()[0].contentView.children.at(-1) as Electron.WebContentsView;
             const modifier = process.platform === "darwin" ? "meta" : "control";
             view.webContents.focus();
             for (const type of ["keyDown", "keyUp"] as const) {
-                view.webContents.sendInputEvent({ type, keyCode: "L", modifiers: [modifier] });
+                view.webContents.sendInputEvent({ type, keyCode: key, modifiers: [modifier] });
             }
-        });
+        }, key);
+        await shortcut("L");
         await shell.waitForFunction(() => {
             const input = document.activeElement;
             return input instanceof HTMLInputElement && input.value.length > 0 &&
@@ -144,6 +155,26 @@ async function run(reopen: boolean) {
         const panel = shell.getByRole("region", { name: "Application assistant" });
         const city = panel.getByRole("textbox", { name: "City", exact: true });
         await city.waitFor();
+        assert.equal(await city.inputValue(), "Madison");
+        await panel.getByRole("button", { name: "My details" }).click();
+        const savedCity = panel.getByLabel("City", { exact: true }).filter({ visible: true });
+        await savedCity.fill("Chicago");
+        await savedCity.press("Enter");
+        await panel.getByText("Contact details saved on this device.").waitFor();
+        assert.equal(await city.inputValue(), "Chicago");
+        assert.equal(await shell.evaluate(() => localStorage.getItem("assistant-contact-v1")), null);
+        if (storage) {
+            await app.evaluate(() => {
+                globalThis.fetch = async url => String(url).endsWith("/decisions") ?
+                    Response.json({ answers: [], usage: { input_tokens: 100, output_tokens: 0 } }) :
+                    Response.json({ status: "completed", usage: { input_tokens: 200, output_tokens: 50 },
+                        output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
+                            title: "Engineer", requirements: [{ text: "Redis", required: true, sources: [], question: "" }], bullets: [],
+                        }) }] }] });
+            });
+            const analysis = await shell.evaluate(() => window.assistant.run({ action: "analyze", text: "Redis" }));
+            assert.equal(analysis.kind, "report");
+        }
         const snapshot = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
         assert.ok(snapshot.kind === "fields");
         assert.equal(snapshot.fields.length, 1);
@@ -158,7 +189,6 @@ async function run(reopen: boolean) {
         await panel.getByText("Field filled.", { exact: false }).waitFor();
         assert.equal(await current('document.querySelector("#answer").value'), "Chicago");
         await assistant.click();
-        await forms.selectOption("Pass");
         const privileges = await current(`
             document.cookie = "fixture=ok; Path=/; Secure; SameSite=Lax; Max-Age=600";
             localStorage.setItem("example", "active");
@@ -167,21 +197,50 @@ async function run(reopen: boolean) {
         `);
         assert.deepEqual(privileges, ["undefined", "undefined", "undefined", "undefined", "undefined", "undefined"]);
         assert.equal(await current("Notification.requestPermission()"), "denied");
-        await open("Indeed");
-        await shell.getByText("HTTP 200").waitFor();
-        await open("LinkedIn");
         const answer = () => current('document.querySelector("#answer").value');
-        assert.equal(await answer(), "draft");
         await current('document.querySelector("a").click()');
-        await shell.waitForFunction(() => document.querySelector<HTMLInputElement>(".address input")?.value === "https://apply.example/form");
+        await waitForPage("https://apply.example/form");
         assert.equal(await checkAgent(), agent);
-        await current('location.href = "https://www.linkedin.com/callback"');
-        await shell.waitForFunction(() => document.querySelector<HTMLInputElement>(".address input")?.value === "https://www.linkedin.com/callback");
+        await current('document.querySelector("#answer").value = "application draft"');
+        await open("Settings");
+        await shell.getByLabel("Website address").waitFor({ state: "hidden" });
+        await open("Job search");
+        await waitForPage(home);
+        assert.equal(await answer(), "draft");
+        const tabs = shell.getByRole("navigation", { name: "Open tabs" });
+        const employer = tabs.getByRole("button", { name: "Employer application", exact: true });
+        const search = tabs.getByRole("button", { name: "Job search", exact: true });
+        await employer.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+        await employer.dragTo(search);
+        await shell.waitForFunction(() => document.querySelector(".gh-tab-link")?.getAttribute("aria-label") === "Employer application");
+        await shortcut("1");
+        await waitForPage("https://apply.example/form");
+        assert.equal(await answer(), "application draft");
+        await current('window.open("https://www.linkedin.com/oauth/authorize", "login", "popup,width=500"); void 0');
+        await waitForPage("https://www.linkedin.com/oauth/authorize");
         assert.equal(await checkAgent(), agent);
         assert.equal(await current("document.cookie"), "fixture=ok");
         await shell.getByRole("button", { name: "Close popup" }).click();
-        await shell.waitForFunction(() => document.querySelector<HTMLInputElement>(".address input")?.value === "https://www.linkedin.com/jobs/");
-        assert.equal(await answer(), "draft");
+        await waitForPage("https://apply.example/form");
+        assert.equal(await answer(), "application draft");
+        await open("Close Job search");
+        await search.waitFor({ state: "detached" });
+        assert.equal(await answer(), "application draft");
+        await shortcut("T");
+        await waitForPage(home);
+        await shortcut("1");
+        await waitForPage("https://apply.example/form");
+        await shortcut("W");
+        await waitForPage(home);
+        assert.equal(await answer(), "");
+        await current('document.querySelector("a").target = "_self"; document.querySelector("a").click()');
+        await waitForPage("https://apply.example/form");
+        await shell.getByRole("button", { name: "Back", exact: true }).click();
+        await waitForPage(home);
+        await shell.getByRole("button", { name: "Forward", exact: true }).click();
+        await waitForPage("https://apply.example/form");
+        await shell.getByRole("button", { name: "LinkedIn Jobs" }).click();
+        await waitForPage(home);
     } finally {
         await app.close();
     }
@@ -190,7 +249,7 @@ async function run(reopen: boolean) {
 try {
     await run(false);
     await run(true);
-    console.log("Verified field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, site switching, popup return, BYOK settings, career profile review and restart persistence.");
+    console.log("Verified field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, LinkedIn startup, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, usage statistics, career profile review and restart persistence.");
 } finally {
     await rm(profile, { recursive: true, force: true });
 }

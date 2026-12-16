@@ -18,6 +18,7 @@ const assistant: AssistantAPI = {
 contextBridge.exposeInMainWorld("assistant", assistant);
 
 const aiSettings: SettingsAPI = {
+    usage: since => ipcRenderer.invoke("ai:usage", since),
     read: () => ipcRenderer.invoke("ai:settings", { action: "read" }),
     save: input => ipcRenderer.invoke("ai:settings", { action: "save", input }),
     remove: () => ipcRenderer.invoke("ai:settings", { action: "remove" }),
@@ -25,6 +26,8 @@ const aiSettings: SettingsAPI = {
 contextBridge.exposeInMainWorld("aiSettings", aiSettings);
 
 const career: CareerAPI = {
+    readDetails: legacy => ipcRenderer.invoke("career:read-details", legacy),
+    saveDetails: details => ipcRenderer.invoke("career:save-details", details),
     read: () => ipcRenderer.invoke("career:read"),
     update: request => ipcRenderer.invoke("career:update", request),
 };
@@ -38,14 +41,13 @@ const browser: BrowserAPI = {
         ipcRenderer.on("shortcut", receive);
         return () => { ipcRenderer.off("shortcut", receive); };
     },
-    versions: { electron: process.versions.electron, chromium: process.versions.chrome },
-    select: site => ipcRenderer.send("select", site),
+    setBrowsing: visible => ipcRenderer.send("browsing", visible),
+    tab: action => ipcRenderer.send("tab", action),
     navigate: url => ipcRenderer.send("navigate", url),
     command: action => ipcRenderer.send("command", action),
     subscribe(listener) {
         const receive = (_: unknown, state: PageState) => listener(state);
         ipcRenderer.on("state", receive);
-        ipcRenderer.send("ready");
         return () => { ipcRenderer.off("state", receive); };
     },
 };

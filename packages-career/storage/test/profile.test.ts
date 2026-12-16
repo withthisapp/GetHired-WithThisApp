@@ -175,3 +175,29 @@ test("legacy migration rolls back invalid data, preserves reviews and classifies
     assert.deepEqual(saved, updated.profile);
     assert.equal(resumeEvidence(saved, tech("redis db")).experiences[0].facts.length, 2);
 });
+
+test("v1 upgrade preserves career data and a repeated contact import cannot undo a clear", t => {
+    const directory = mkdtempSync(join(tmpdir(), "career-details-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const file = join(directory, "career.sqlite");
+    const original = openCareerStore(file);
+    const created = original.update({ revision: 0, change: { action: "addExperience", fields: role } });
+    assert.ok(created.ok);
+    original.close();
+    const v1 = new DatabaseSync(file);
+    v1.exec("DROP TABLE contact_details; PRAGMA user_version = 1");
+    v1.close();
+
+    const store = openCareerStore(file);
+    const contact = { city: "Chicago", postalCode: "01234" };
+    assert.deepEqual(store.readDetails(contact), contact);
+    assert.throws(() => store.saveDetails({ city: "x".repeat(251) }));
+    assert.throws(() => store.saveDetails({ unknown: "value" }));
+    assert.deepEqual(store.readDetails(), contact);
+    store.saveDetails({});
+    store.close();
+    const reopened = openCareerStore(file);
+    t.after(reopened.close);
+    assert.deepEqual(reopened.readDetails(contact), {});
+    assert.deepEqual(reopened.read(), created.profile);
+});

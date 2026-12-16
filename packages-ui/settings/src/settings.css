@@ -46,3 +46,22 @@
 .gh-settings-privacy { color:var(--muted-foreground); align-items:flex-start; gap:8px; }
 .gh-settings-privacy svg { margin-top:2px; }
 .gh-settings-message h3 { font-weight:600; margin-bottom:5px; }
+
+.gh-usage { font-variant-numeric:tabular-nums; }
+.gh-usage header { flex-wrap:wrap; }
+.gh-usage select {
+    margin-left:auto; padding:7px 10px; border-radius:var(--control-radius); border:1px solid var(--input);
+    color:var(--foreground); background:var(--background); font-size:13px;
+}
+.gh-usage dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:14px; margin-top:20px; }
+.gh-usage dt, .gh-usage p, .gh-usage th, .gh-usage small { color:var(--muted-foreground); font-size:13px; }
+.gh-usage dd { font-size:22px; font-weight:620; overflow-wrap:anywhere; }
+.gh-usage > p { margin-top:12px; }
+.gh-usage p button { color:var(--pass); text-decoration:underline; }
+.gh-usage-table { overflow-x:auto; margin-top:16px; }
+.gh-usage table { border-collapse:collapse; width:100%; text-align:right; font-size:13px; }
+.gh-usage :is(th,td) { padding:10px 0 10px 14px; white-space:nowrap; text-align:right; border-bottom:1px solid var(--border); }
+.gh-usage th { font-weight:550; }
+.gh-usage th:first-child { text-align:left; padding-left:0; }
+.gh-usage tbody th { color:var(--foreground); }
+.gh-usage small { display:block; font-size:12px; font-weight:400; }

@@ -5,7 +5,7 @@
  * @description Index
  */
 
-import { applyChange, DuplicateTag, updateSchema, type CareerResult } from "@get-hired/career-profile";
+import { applyChange, detailsSchema, DuplicateTag, updateSchema, type CareerResult } from "@get-hired/career-profile";
 import { DatabaseSync } from "node:sqlite";
 import { readProfile, writeChanges } from "./records.ts";
 import { initialize } from "./schema.ts";
@@ -49,5 +49,21 @@ export function openCareerStore(file: string) {
         });
     }
 
-    return { read: () => transaction("BEGIN", () => readProfile(db)), update, close: () => db.close() };
+    function saveDetails(input: unknown) {
+        const details = detailsSchema.parse(input);
+        db.prepare("INSERT INTO contact_details VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data")
+            .run(JSON.stringify(details));
+    }
+
+    function readDetails(legacy?: unknown) {
+        // An interrupted import must never replace newer edits, even a deliberate clear.
+        if (legacy !== undefined) {
+            db.prepare("INSERT INTO contact_details VALUES (1, ?) ON CONFLICT(id) DO NOTHING")
+                .run(JSON.stringify(detailsSchema.parse(legacy)));
+        }
+        const row = db.prepare("SELECT data FROM contact_details WHERE id = 1").get();
+        return row ? detailsSchema.parse(JSON.parse(String(row.data))) : {};
+    }
+
+    return { readDetails, saveDetails, read: () => transaction("BEGIN", () => readProfile(db)), update, close: () => db.close() };
 }

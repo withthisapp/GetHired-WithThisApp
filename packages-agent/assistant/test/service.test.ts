@@ -7,11 +7,12 @@
 
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { openUsageStore } from "@get-hired/agent-settings/usage";
 import type { CareerProfile } from "@get-hired/career-profile";
 import { localMapping, type Field } from "../src/index.ts";
 import { AssistantError, matchFields, matchOption, writeWithEvidence } from "../src/service.ts";
 
-const signal = new AbortController().signal;
+const client = { key: "fixture", signal: new AbortController().signal, record: () => {} };
 const field: Field = { id: "test", label: "Preferred contact number", kind: "text", autocomplete: "", options: [] };
 const fact = {
     id: "bullet", experienceId: "role", statement: "Implemented Redis caching.", status: "confirmed" as const,
@@ -38,7 +39,7 @@ test("form decisions exclude sensitive fields and fail closed on low confidence 
         assert.deepEqual(JSON.parse(body.input), [{ field: "f0", label: field.label, kind: "text" }]);
         return Response.json({ answers: [{ name: "f0", type: "choice", choice, confidence }] });
     });
-    const match = () => matchFields("fixture", [field, ...inputs], signal);
+    const match = () => matchFields(client, [field, ...inputs]);
     assert.deepEqual(await match(), { kind: "matches", matches: { test: "manual" } });
     confidence = 0.99;
     assert.deepEqual(await match(), { kind: "matches", matches: { test: "phone" } });
@@ -54,34 +55,72 @@ test("a dropdown can only suggest displayed options backed by accepted tags", as
         assert.deepEqual(body.questions[0].choices, [{ value: "skip" }, { value: "t0", description: "Redis" }]);
         return Response.json({ answers: [{ name: "skill", type: "choice", choice: "t0", confidence: 0.99 }] });
     });
-    assert.deepEqual(await matchOption("fixture", profile, menu, signal), { kind: "option", value: "Redis DB" });
-    await assert.rejects(matchOption("fixture", { ...profile, facts: [profile.facts[1]] }, menu, signal), AssistantError);
+    assert.deepEqual(await matchOption(client, profile, menu), { kind: "option", value: "Redis DB" });
+    await assert.rejects(matchOption(client, { ...profile, facts: [profile.facts[1]] }, menu), AssistantError);
 });
 
 test("Sol gets only ranked confirmed evidence and drafts cannot cite unknown sources or unsupported metrics", async t => {
+    const usage = openUsageStore(":memory:");
+    t.after(usage.close);
     let answer = { text: "I implemented Redis caching.", sources: ["bullet"] };
     t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
         const body = JSON.parse(String(init.body));
         assert.doesNotMatch(body.input, /private note|Unverified claim/);
         if (url.endsWith("/decisions")) {
             assert.equal(body.model, "gpt-6-luna");
-            return Response.json({ answers: [{ type: "predicate", name: "b0", probability: 0.97 }] });
+            return Response.json({ usage: { input_tokens: 100, output_tokens: 0,
+                input_tokens_details: { cached_tokens: 20, cache_write_tokens: 40 } },
+                answers: [{ type: "predicate", name: "b0", probability: 0.97 }] });
         }
         assert.equal(url, "https://api.openai.com/v1/responses");
         assert.equal(body.model, "gpt-6.2-sol");
         assert.equal(body.reasoning.effort, "medium");
         assert.equal(body.store, false);
         assert.equal(body.text.format.strict, true);
-        return Response.json({ status: "completed", output: [
+        return Response.json({ status: "completed", usage: {
+            input_tokens: 200, output_tokens: 50, output_tokens_details: { reasoning_tokens: 30 },
+        }, output: [
             { type: "message", content: [{ type: "output_text", text: JSON.stringify(answer) }] },
         ] });
     });
-    const draft = () => writeWithEvidence("fixture", profile, "draft", "Describe a project.", signal);
+    const draft = () => writeWithEvidence({ ...client, record: usage.record }, profile, "draft", "Describe a project.");
     const result = await draft();
     assert.ok(result.kind === "answer");
+    const [luna, sol] = usage.summary(0);
+    assert.equal(luna.feature, "draft");
+    assert.equal(luna.requests, 1);
+    assert.equal(luna.cost, 9.2e-6);
+    assert.equal(sol.feature, "draft");
+    assert.equal(sol.requests, 1);
+    assert.equal(sol.output, 50);
+    assert.equal(sol.reasoning, 30);
+    assert.equal(sol.cost, 0.0009);
+    assert.equal(usage.summary(Date.now() + 1000).length, 0);
     assert.equal(result.sources[0].statement, fact.statement);
     answer = { ...answer, sources: ["pending"] };
     await assert.rejects(draft(), AssistantError);
     answer = { text: "Improved performance by 70%.", sources: ["bullet"] };
     await assert.rejects(draft(), AssistantError);
+});
+
+test("usage excludes local matches and distinguishes missing counts, failed and cancelled requests", async t => {
+    const usage = openUsageStore(":memory:");
+    t.after(usage.close);
+    const controller = new AbortController();
+    const api = { ...client, record: usage.record, signal: controller.signal };
+    const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ answers: [] }));
+    await matchFields(api, [{ ...field, autocomplete: "email" }]);
+    assert.equal(usage.summary(0).length, 0);
+    await matchFields(api, [field]);
+    fetch.mock.mockImplementationOnce(async () => new Response("", { status: 429 }));
+    await assert.rejects(matchFields(api, [field]), /usage limit/);
+    fetch.mock.mockImplementationOnce(async () => { controller.abort(); throw controller.signal.reason; });
+    await assert.rejects(matchFields(api, [field]), AssistantError);
+    const [row] = usage.summary(0);
+    assert.equal(row.requests, 3);
+    assert.equal(row.failed, 1);
+    assert.equal(row.cancelled, 1);
+    assert.equal(row.measured, 0);
+    assert.equal(row.input, null);
+    assert.equal(row.cost, null);
 });

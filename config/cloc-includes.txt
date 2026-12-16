@@ -22,6 +22,7 @@ packages-agent/assistant/test/service.test.ts
 packages-agent/settings/package.json
 packages-agent/settings/src/index.ts
 packages-agent/settings/src/store.ts
+packages-agent/settings/src/usage.ts
 packages-agent/settings/test/store.test.ts
 packages-browser/core/package.json
 packages-browser/core/src/index.ts
@@ -58,17 +59,17 @@ packages-ui/career/src/tags.tsx
 packages-ui/settings/package.json
 packages-ui/settings/src/index.tsx
 packages-ui/settings/src/settings.css
+packages-ui/settings/src/usage.tsx
 packages-ui/theme/package.json
 packages-ui/theme/src/styles.css
 packages-ui/workspace/package.json
 packages-ui/workspace/src/assistant.css
 packages-ui/workspace/src/assistant.tsx
 packages-ui/workspace/src/index.tsx
-packages-ui/workspace/src/overview.tsx
-packages-ui/workspace/src/results.ts
 packages-ui/workspace/src/workspace.css
 pnpm-workspace.yaml
 scripts/maintenance/organize.ts
 scripts/release/changeset.ts
+scripts/testing/fixture.cjs
 scripts/testing/smoke.ts
 tsconfig.json

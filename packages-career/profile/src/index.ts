@@ -8,6 +8,16 @@
 import { z } from "zod";
 import { displayName, matchesTag, nameKey, nameLimit, separator, tagLimit, tagTypes, type TagName } from "@get-hired/career-tags";
 
+export const contacts = {
+    fullName: "Full name", firstName: "First name", lastName: "Last name",
+    email: "Email", phone: "Phone", city: "City", region: "State or province",
+    country: "Country", postalCode: "Postal code", linkedIn: "LinkedIn", website: "Website",
+};
+export type Contact = keyof typeof contacts;
+export const contactLimit = 250;
+export const detailsSchema = z.partialRecord(z.enum(Object.keys(contacts) as Contact[]), z.string().max(contactLimit));
+export type Details = z.infer<typeof detailsSchema>;
+
 const id = z.uuid();
 const revision = z.int().nonnegative();
 const timestamp = z.iso.datetime();
@@ -120,6 +130,8 @@ export type CareerResult = { ok: true; profile: CareerProfile } |
     { ok: false; reason: "conflict" | "duplicateTag" | "invalid" | "unavailable" };
 
 export interface CareerAPI {
+    readDetails(legacy?: Details): Promise<Details | null>;
+    saveDetails(details: Details): Promise<boolean>;
     read(): Promise<CareerResult>;
     update(request: CareerUpdate): Promise<CareerResult>;
 }

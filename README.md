@@ -1,9 +1,9 @@
 # Get Hired
 
-Get Hired is a desktop browser for checking job application flows on LinkedIn,
-Indeed, Workday, Greenhouse, Lever and Ashby. Use it to test sites manually and
-build a career profile. The optional assistant uses your OpenAI key for
-field matching, job analysis and answer drafts. It never submits applications.
+Get Hired is a desktop browser for finding jobs on LinkedIn and following
+application links to employer sites. Keep a local career profile and use your
+own OpenAI key for optional field matching, job analysis and answer drafts.
+The assistant never submits applications.
 
 ## Run locally
 
@@ -29,9 +29,9 @@ on a dark background and renders the window and Dock icon.
 
 ## Browser profile
 
-The app uses one persistent profile for the six sites. Pages and popups share a
-desktop User-Agent derived from the host platform and bundled Chromium major
-version. Chromium supplies client hints, languages and time zone. Some identity
+The app uses one persistent profile for LinkedIn and external sites.
+Pages and popups share a desktop User-Agent derived from the host platform
+and bundled Chromium major version. Chromium supplies client hints, languages and time zone. Some identity
 providers may still restrict sign-in from an embedded browser.
 
 ## AI settings
@@ -56,6 +56,26 @@ full workflow.
   store and retry. If the file cannot be decrypted, retry or remove it before
   configuring another key. Career data and browser sessions are separate.
 
+### AI usage
+
+Open **Settings → AI usage** to see requests by feature and model for today,
+the last 7 or 30 calendar days (local time), or all time. The default is 30 days.
+Counts cover all keys used on this device since tracking began. Ranking and
+generation count separately. Local matches make no API request.
+
+The main process writes request time, duration, model, endpoint, feature,
+result, HTTP status, reported token counts and estimated USD cost to
+`operations.sqlite` in Electron's `userData` directory. It stores no key,
+prompt, response text or contact details in that database. Removing a key
+leaves usage history intact. A recording failure does not block the assistant.
+
+Estimates use [standard short-context prices](https://developers.openai.com/api/docs/pricing)
+at recording time, including default 30-minute cache writes. The
+[Decisions API](https://developers.openai.com/api/docs/guides/decisions)
+charges for input only. Cached reads and writes are included in input and
+reasoning is included in output. Requests without usable token counts still
+count toward requests. Check your OpenAI account for actual charges.
+
 ## Application assistant
 
 Open a recruiting site, then choose **Assistant** in the toolbar. The side
@@ -64,8 +84,8 @@ discards pending suggestions and drafts. Copy any work you want to retain.
 
 ### Form
 
-- **My details** stores optional contact fields in the local shell's browser
-  storage without extra encryption. Clear a value and save to remove it.
+- **My details** stores optional contact fields in `career.sqlite` without
+  extra encryption. Clear a value and save to remove it.
   These fields are used locally and are not part of the model input.
 - **Form** periodically checks for visible, empty inputs in the main frame.
   Standard labels and autocomplete hints use local rules. **Match fields**
@@ -144,8 +164,14 @@ generate suggestions or complete questionnaires automatically.
 
 The desktop app stores this profile in `career.sqlite` in Electron's `userData`
 directory without additional encryption. This database is separate from
-website storage and the compatibility CSV. See the assistant section for
+website storage. See the assistant section for
 the information sent to OpenAI when you request help.
+
+At startup the app imports **My details** from the local shell's browser
+storage into `contact_details` and removes the old entry after success.
+Existing SQLite details take precedence on retry. Contact edits leave the
+resume evidence revision unchanged. Keep `career.sqlite` with your personal
+backups. Usage history and the encrypted API key are separate.
 
 On first access, SQLite migrates the old JSON record into `profile`,
 `experiences`, `bullets`, `tags`, `bullet_tags` and `tag_aliases` in one
@@ -155,51 +181,47 @@ Assigning a type once updates all associated bullets. Older fixed categories
 create no tags. Migration preserves the text, sources and reviews. Earlier
 builds cannot read the new format.
 
-## Check a site
+## Browse jobs
 
-Use a test account and synthetic documents. A site may save fields or upload a
-file immediately. Stop before submitting an application.
+Get Hired starts on the [LinkedIn job search page](https://www.linkedin.com/jobs/search).
+Follow a job's application link to continue on an employer's site. The address
+bar shows the current URL and accepts HTTPS links.
 
-1. Choose a site. For hosted application platforms, the second line in the
-   overview identifies the example employer. Paste a different HTTPS job URL
-   into that site's address bar if needed. Results belong to the selected site.
-2. Check the final address and the page itself. HTTP 200 can still show a login
-   wall or a challenge. Use **Close popup** to return to the previous page.
-3. Record each result in the sidebar or overview. Choose **Blocked** for an
-   obstacle such as a challenge and **N/A** when the flow lacks that step.
-4. Choose **Export CSV** to save the results, default entry URLs and engine
-   versions. The export excludes visited URLs, form contents and cookies.
+- Links that request a new window open in a sidebar tab. For a same-page
+  link, use **Back** to return or right-click the link and choose **Open Link
+  in New Tab** to open it in the background.
+- Choose a tab to resume its page, including after visiting **Career profile**
+  or **Settings**. Each tab keeps its own history and live form. **New tab**
+  opens LinkedIn Jobs. The house button loads it in the current page.
+- Drag tabs to reorder them. Use the close button or middle-click a tab to
+  close it. Closing the last tab starts a fresh LinkedIn search.
+- Recognized sign-in windows stay attached to the originating tab. Use
+  **Close popup** to return. Other sign-in pages can open as regular tabs.
 
-| Check | What to confirm |
-| --- | --- |
-| Sign-in | The site recognizes the test account after authentication. |
-| Redirects | The job opens the expected application, including any popup or cross-site handoff. |
-| Forms | Sample answers survive validation and navigation between steps. |
-| Upload | The form accepts a dummy PDF and shows the intended file. |
-| Session | Quit, reopen the browser and return to the same site to check sign-in persistence. |
-
-Switching sites keeps their live pages in memory. Quitting closes those pages.
-Site cookies and storage use a persistent Electron partition separate from
-the local UI. The UI saves manual ratings in local storage.
-Test accounts can remain signed in. Sign out on each site when finished.
-
-Remote views have no application preload or Node access. The prototype blocks
-permission requests, site downloads and non-HTTPS navigation. A popup may
-start at a blank page.
+Quitting closes the pages. Cookies and site storage persist separately from
+the local UI, so accounts can remain signed in. Remote pages have no application
+preload or Node access. The browser blocks permission requests, site downloads
+and non-HTTPS navigation. A popup may start at a blank page.
 Use this development build only on trusted recruiting sites.
 
 ## Desktop controls
 
-The interface follows the system color scheme. Collapse the sidebar to give
-the page more space. Expand it to record checks. Use Command on macOS or Ctrl
+The interface follows the system color scheme. Collapse the sidebar for an
+icon-only view. Use Command on macOS or Ctrl
 on other platforms with these keys, even when the page has focus.
 
 | Key | Action |
 | --- | --- |
-| `1` through `6` | Open the corresponding site in sidebar order. |
+| `T` | Open a LinkedIn Jobs tab. |
+| `W` | Close the current popup or tab while browsing. |
+| `1` through `8` | Select a tab by position. |
+| `9` | Select the last tab. |
 | `L` | Select the current address. Press Escape to discard edits. |
 | `R` | Reload the active page. |
 | `\` | Collapse or expand the sidebar. |
+
+With a tab button focused, use Up or Down to move focus, Enter to select,
+Alt/Option + Up or Down to reorder, and Delete to close the tab.
 
 ## Workspace and checks
 
@@ -210,11 +232,11 @@ Vite builds the UI and esbuild bundles the main and preload scripts.
 | Private workspace | Responsibility |
 | --- | --- |
 | [@get-hired/agent-assistant](packages-agent/assistant/src) | Local field matching, Decisions and Responses calls, evidence checks and assistant commands. |
-| [@get-hired/agent-settings](packages-agent/settings/src) | BYOK settings contract, validation and encrypted local persistence. |
-| [@get-hired/browser-core](packages-browser/core/src) | Site registry, page state, commands and the desktop bridge contract. |
+| [@get-hired/agent-settings](packages-agent/settings/src) | BYOK validation, encrypted key storage and local AI usage accounting. |
+| [@get-hired/browser-core](packages-browser/core/src) | LinkedIn Jobs home URL, page state, commands and the desktop bridge contract. |
 | [@get-hired/browser-environment](packages-browser/environment/src) | Desktop User-Agent setup before creating sessions or windows. |
 | [@get-hired/browser-session](packages-browser/session/src) | The persistent `persist:applications` site partition. |
-| [@get-hired/browser-navigation](packages-browser/navigation/src) | Site views, popup stacks, history, navigation state and HTTPS validation. |
+| [@get-hired/browser-navigation](packages-browser/navigation/src) | Tab views, sign-in popups, history, navigation state and HTTPS validation. |
 | [@get-hired/browser-permissions](packages-browser/permissions/src) | Sandbox settings, permission decisions and download policy. |
 | [@get-hired/career-profile](packages-career/profile/src) | Career records, validation, review rules and confirmed resume evidence. |
 | [@get-hired/career-tags](packages-career/tags/src) | Tag types, name normalization and alias matching. |
@@ -223,12 +245,12 @@ Vite builds the UI and esbuild bundles the main and preload scripts.
 | [@get-hired/ui-brand](packages-ui/brand/src) | Original domain wordmark for the sidebar and desktop icon. |
 | [@get-hired/ui-theme](packages-ui/theme/src) | SudoUI theme, Get Hired colors, sizing and focus styles. |
 | [@get-hired/ui-browser](packages-ui/browser/src) | Site navigation, sidebar toggle, address bar and page controls. |
-| [@get-hired/ui-settings](packages-ui/settings/src) | OpenAI key management and a read-only model notice. |
-| [@get-hired/ui-workspace](packages-ui/workspace/src) | Layout, assistant panel, compatibility overview, manual ratings and CSV export. |
+| [@get-hired/ui-settings](packages-ui/settings/src) | OpenAI key management, model information and usage statistics. |
+| [@get-hired/ui-workspace](packages-ui/workspace/src) | Browser layout, assistant panel and local workspace screens. |
 
 The workspace measures the available page area. The desktop window validates
 the IPC sender and positions the native web view below the toolbar and beside
-the sidebar. The UI uses SudoUI buttons, native selects and tooltips. Address
+the sidebar. The UI uses SudoUI buttons and native selects. Address
 validation uses the Electron-free `@get-hired/browser-navigation/url` entry.
 The browser, career and UI packages ship with the desktop version.
 
@@ -239,10 +261,11 @@ The browser, career and UI packages ship with the desktop version.
 - `make validate` runs those three checks and verifies the generated inventory,
   dependency ordering and headers without rewriting sources.
 - `make smoke` builds and runs Playwright against Electron with an isolated
-  temporary profile and simulated HTTPS pages. It checks page isolation,
+  temporary profile and simulated HTTPS pages. It checks LinkedIn startup,
+  external navigation, tab switching and reordering, page isolation,
   notification denial, User-Agent consistency, sidebar resizing, address focus,
-  draft retention, popup return, field revalidation, career review, BYOK settings and restart
-  persistence. It uses a synthetic key and can trigger an OS key store prompt.
+  draft retention, popup return, field revalidation, career review, contact migration,
+  BYOK settings, usage statistics and restart persistence. It uses a synthetic key and can trigger an OS key store prompt.
   It needs a graphical desktop. Real site checks are separate.
 
 ## Maintenance

@@ -14,7 +14,35 @@ export const resumeModel = {
 export type SettingsState = { state: "empty" | "locked" | "unavailable" | "configured" };
 export type SettingsResult = SettingsState | { state: "error"; reason: "invalidKey" | "storage" };
 
+export type Feature = "match" | "option" | "analyze" | "draft";
+export interface UsageEvent {
+    started: number;
+    duration: number;
+    model: string;
+    endpoint: "decisions" | "responses";
+    feature: Feature;
+    outcome: "success" | "failed" | "cancelled";
+    status: number | null;
+    tokens?: { input: number; output: number; cached: number; written: number; reasoning: number };
+}
+
+export interface UsageRow {
+    model: string;
+    feature: Feature;
+    requests: number;
+    failed: number;
+    cancelled: number;
+    measured: number;
+    input: number | null;
+    output: number | null;
+    cached: number | null;
+    written: number | null;
+    reasoning: number | null;
+    cost: number | null;
+}
+
 export interface SettingsAPI {
+    usage(since: number): Promise<UsageRow[] | null>;
     read(): Promise<SettingsResult>;
     save(input: { apiKey: string }): Promise<SettingsResult>;
     remove(): Promise<SettingsResult>;

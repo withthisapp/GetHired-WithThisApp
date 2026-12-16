@@ -7,12 +7,13 @@
 
 import { localMapping, type Field, type Result } from "@get-hired/agent-assistant";
 import { AssistantError, matchFields, matchOption, requestSchema, writeWithEvidence } from "@get-hired/agent-assistant/service";
+import type { UsageEvent } from "@get-hired/agent-settings";
 import type { CareerProfile } from "@get-hired/career-profile";
 import type { WebContents } from "electron";
 import { inspectPage } from "./page.ts";
 
 export function createAssistant(active: () => WebContents | undefined, key: () => Promise<string | undefined>,
-    profile: () => CareerProfile) {
+    profile: () => CareerProfile, record: (event: UsageEvent) => void) {
     let pending: AbortController | undefined;
     function cancel() {
         pending?.abort();
@@ -48,17 +49,18 @@ export function createAssistant(active: () => WebContents | undefined, key: () =
             const apiKey = await key();
             if (!apiKey) throw new AssistantError("Save or unlock your OpenAI API key in Settings first.");
             if (!current() || signal.aborted) throw new AssistantError(stale);
+            const client = { key: apiKey, signal, record };
             let result: Result;
             if (request.action === "match") {
-                result = await matchFields(apiKey, fields.filter(f => request.ids.includes(f.id)), signal);
+                result = await matchFields(client, fields.filter(f => request.ids.includes(f.id)));
             } else {
                 if (request.action === "draft" && (!field || field.kind === "select" || localMapping(field))) {
                     throw new AssistantError(stale);
                 }
                 const snapshot = profile();
-                result = request.action === "option" ? await matchOption(apiKey, snapshot, field!, signal) :
-                    await writeWithEvidence(apiKey, snapshot, request.action,
-                        request.action === "analyze" ? request.text : field!.label, signal);
+                result = request.action === "option" ? await matchOption(client, snapshot, field!) :
+                    await writeWithEvidence(client, snapshot, request.action,
+                        request.action === "analyze" ? request.text : field!.label);
                 if (profile().revision !== snapshot.revision) throw new AssistantError("Profile changed. Run the request again.");
             }
             if (!current() || signal.aborted) throw new AssistantError(stale);

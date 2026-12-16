@@ -56,8 +56,19 @@ const schema = `
 // The caller holds the write transaction through validation, import and version change.
 export function initialize(db: DatabaseSync) {
     const version = db.prepare("PRAGMA user_version").get()!.user_version;
-    if (version === 1) return;
-    if (version !== 0) throw new Error("Unsupported career database version");
+    if (version === 2) return;
+    if (version === 0) initializeProfile(db);
+    else if (version !== 1) throw new Error("Unsupported career database version");
+    db.exec(`
+        CREATE TABLE contact_details (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            data TEXT NOT NULL CHECK(json_valid(data))
+        ) STRICT;
+        PRAGMA user_version = 2;
+    `);
+}
+
+function initializeProfile(db: DatabaseSync) {
     const legacy = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='career'").get();
     db.exec(schema);
     if (legacy) {
@@ -68,5 +79,4 @@ export function initialize(db: DatabaseSync) {
         if (!isDeepStrictEqual(readProfile(db), profile)) throw new Error("Career migration verification failed");
         db.exec("DROP TABLE career");
     }
-    db.exec("PRAGMA user_version = 1");
 }
