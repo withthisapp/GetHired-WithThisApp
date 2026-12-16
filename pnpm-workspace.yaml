@@ -19,18 +19,18 @@ catalog:
   "@sudoui-react/theme": 1.0.0
   "@sudoui-react/tooltip": 1.0.0
   "@types/node": 24.13.2
-  "@types/react": 19.3.3
+  "@types/react": 19.3.4
   "@types/react-dom": 19.3.0
   electron: 45.7.0
   esbuild: 0.28.2
-  lucide-react: 1.89.0
+  lucide-react: 1.92.0
   playwright: 1.66.0
   react: 19.3.1
   react-dom: 19.3.1
   typescript: 6.0.3
-  vite: 8.4.2
+  vite: 8.4.4
   yaml: 2.9.1
-  zod: 4.3.6
+  zod: 4.6.7
 
 minimumReleaseAge: 1440
 
