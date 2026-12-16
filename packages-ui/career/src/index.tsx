@@ -9,10 +9,12 @@ import type { CareerAPI, CareerChange, CareerFact, CareerProfile, CareerResult, 
 import { confirmedTags, resumeEvidence } from "@get-hired/career-profile/evidence";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { SudoNativeSelect } from "@sudoui-react/native-select/styled";
-import { ArrowLeft, BriefcaseBusiness, Check, CircleCheck, FileText, Pencil, Plus, Quote, ScanText, Tags } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, BriefcaseBusiness, Check, CircleCheck, FileText, FileUp, FolderSearch, Pencil, Plus, Quote, ScanText, Tags } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ExperienceEditor, FactEditor, labels, sources } from "./editors.tsx";
 import { BulletTags, kinds, TagLibrary } from "./tags.tsx";
+import { ResumeImport } from "./import.tsx";
+import { ProfileAgent } from "./questions.tsx";
 import "./career.css";
 
 type View = "facts" | "addExperience" | "editExperience" | "addFact" | "preview" | "library" | CareerFact;
@@ -72,7 +74,24 @@ function Guide() {
     </div>;
 }
 
-export function CareerWorkspace({ career }: { career: CareerAPI }) {
+export function CareerWorkspace({ career, refreshDetails }: { career: CareerAPI; refreshDetails: () => void }) {
+    const [asking, setAsking] = useState(false);
+    const [importing, setImporting] = useState<"resume" | "folder">();
+    const [pending, setPending] = useState(false);
+    const [imported, setImported] = useState(false);
+    const importButton = useRef<HTMLDivElement>(null);
+    function leaveImport() {
+        setImporting(undefined);
+        requestAnimationFrame(() => importButton.current?.querySelector("button")?.focus());
+    }
+    useEffect(() => {
+        if (importing) return;
+        let active = true;
+        void career.pendingImport().then(result => {
+            if (active && result.ok) setPending(!!result.review);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [career, importing]);
     const [profile, setProfile] = useState<CareerProfile>();
     const [selected, setSelected] = useState<string>();
     const [view, setView] = useState<View>("facts");
@@ -81,6 +100,7 @@ export function CareerWorkspace({ career }: { career: CareerAPI }) {
 
     async function run(change?: CareerChange) {
         if (busy) return;
+        setImported(false);
         setBusy(true);
         setError(undefined);
         try {
@@ -116,7 +136,17 @@ export function CareerWorkspace({ career }: { career: CareerAPI }) {
         setError(undefined);
     }
     const controls = { save: run, busy, cancel: item ? () => show(item.id) : undefined };
-    return <article className="cp" aria-busy={busy}>
+    return <>
+        {importing && <ResumeImport initialFolder={importing === "folder"} career={career} close={leaveImport} finish={next => {
+            setProfile(next);
+            setSelected(next.experiences[0]?.id);
+            setView("facts");
+            setError(undefined);
+            refreshDetails();
+            setImported(true);
+            leaveImport();
+        }}/>}
+        <article hidden={!!importing} className="cp" aria-busy={busy}>
         <div className="cp-row cp-heading">
             <div>
                 <h1>{preview ? "Resume preview" : library ? "Tag library" : "Career profile"}</h1>
@@ -126,7 +156,11 @@ export function CareerWorkspace({ career }: { career: CareerAPI }) {
             </div>
             {(preview || library) ? <SudoButton type="button" variant="outline" isDisabled={busy}
                 onClick={() => { setView("facts"); setError(undefined); }}><ArrowLeft size={16}/>Back to profile</SudoButton> :
-                !editing && <div className="cp-row cp-tools">
+                !editing && !asking && <div className="cp-row cp-tools" ref={importButton}>
+                    <SudoButton type="button" variant="outline" isDisabled={busy}
+                        onClick={() => { setImported(false); setImporting("resume"); }}><FileUp size={16}/>{pending ? "Review import" : "Import resume"}</SudoButton>
+                    <SudoButton type="button" variant="outline" isDisabled={busy}
+                        onClick={() => { setImported(false); setImporting("folder"); }}><FolderSearch size={16}/>Explore folder</SudoButton>
                     {profile.tags.length > 0 && <SudoButton type="button" variant="outline" isDisabled={busy}
                         onClick={() => setView("library")}><Tags size={16}/>Tag library</SudoButton>}
                     {item && <SudoButton type="button" variant="outline" isDisabled={busy}
@@ -134,6 +168,13 @@ export function CareerWorkspace({ career }: { career: CareerAPI }) {
                 </div>}
         </div>
         {failure}
+        {imported && view === "facts" && <div role="status" className="cp-imported">
+            <Check size={16}/>Selected items saved. Contact details are available in Assistant → My details.
+        </div>}
+        {view === "facts" && !importing && <ProfileAgent profile={profile} career={career} open={asking}
+            toggle={value => { setAsking(value); setError(undefined); setImported(false); }}
+            confirm={run} busy={busy}/>}
+        <div hidden={asking}>
         {library ? <TagLibrary key={profile.revision} library={profile.tags} save={run} busy={busy} cancel={() => setError(undefined)}/> :
             preview ? <Preview profile={profile} show={show}/> :
             <div className={item ? "cp-grid" : "cp-grid cp-first"}>
@@ -196,5 +237,7 @@ export function CareerWorkspace({ career }: { career: CareerAPI }) {
                         </>}
                 </section>
             </div>}
-    </article>;
+        </div>
+        </article>
+    </>;
 }

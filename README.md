@@ -2,7 +2,7 @@
 
 Get Hired is a desktop browser for finding jobs on LinkedIn and following
 application links to employer sites. Keep a local career profile and use your
-own OpenAI key for optional field matching, job analysis and answer drafts.
+own OpenAI key for optional resume extraction, field matching, job analysis and answer drafts.
 The assistant never submits applications.
 
 ## Run locally
@@ -63,7 +63,7 @@ the last 7 or 30 calendar days (local time), or all time. The default is 30 days
 Counts cover all keys used on this device since tracking began. Ranking and
 generation count separately. Local matches make no API request.
 
-The main process writes request time, duration, model, endpoint, feature,
+The main process writes the agent, task ID, request time, duration, model, endpoint, feature,
 result, HTTP status, reported token counts and estimated USD cost to
 `operations.sqlite` in Electron's `userData` directory. It stores no key,
 prompt, response text or contact details in that database. Removing a key
@@ -125,6 +125,85 @@ or confidential information. Only use these features on trusted sites.
 
 Open **Career profile** at the bottom of the sidebar.
 
+### Import a resume
+
+1. Choose **Import resume** and select a text PDF, DOCX, UTF-8 Markdown or TXT
+   file (up to 10 MB, 20 PDF pages and 40,000 characters). Text extraction
+   runs locally. Convert image-only scans to searchable text first.
+2. Check the preview for reading order or missing content. Edit or remove
+   sensitive information. Changes affect this import only.
+3. Choose **Review locally** for labeled contacts, roles such as
+   `Engineer | Example | 2021-08 – 2023-10`, bulleted lines and comma-separated
+   skills. This route works offline without a key. Unrecognized lines may be skipped.
+4. Alternatively, check the consent box and choose **Send to OpenAI for review**.
+   This sends all preview text, including any remaining personal information,
+   and page numbers to `https://api.openai.com/v1/responses` with `store: false`.
+   The original file, path, filename and saved profile are excluded. Editing
+   the text or choosing another file resets consent. Cancelling a request
+   cannot recall text already sent and charges may still apply.
+
+### Explore a folder
+
+Choose **Career profile → Explore folder** to scan a folder and its subfolders
+once. The system picker supplies read-only files. The app keeps no persistent
+folder access. It ranks PDF, DOCX, Markdown and TXT documents by career-related
+names and text. Hidden entries, temporary Word files and common build or
+dependency directories are skipped. Each scan considers up to 32 matching files
+and reads up to 40 MB. The single-file limits above still apply. Choose a
+smaller folder if the scan stops before reaching a document.
+
+Expand a preview to check or edit the extracted text. Choose files individually
+or use **Select suggested** for new candidates. One batch accepts up to
+8 files and 80,000 characters. **Review locally** recognizes structured text
+offline, including consecutive role and company or degree and school lines.
+Unreadable files and identical previews are skipped. A file that produces no
+suggestions does not prevent other files from reaching review.
+
+For **Discovery Agent**, review the batch list and remove sensitive text
+from the selected previews. Check the consent box for this batch, then
+choose **Send to OpenAI**. A new folder, a selection change, a text edit
+or a submission clears consent. Retrying requires a new confirmation.
+
+Discovery uses up to three billable requests to
+`https://api.openai.com/v1/responses` with `store: false`. The agent can see
+the selected preview text, including personal information, with numeric
+document and page references. The app keeps filenames, filesystem paths,
+original files, unselected documents and the saved profile out of requests.
+Cancelling stops further work but cannot recall text already sent. New
+suggestions join the current review only after extraction finishes.
+
+After a confirmed import the app remembers a SHA-256 fingerprint of each
+preview that contributed an accepted item in `operations.sqlite`. Matching
+previews are marked **Previously imported** and remain available for manual
+selection. Changes to the text allow a file to be suggested again.
+
+### Profile review
+
+The app keeps one pending review of up to 16 documents in `career.sqlite`.
+It includes filenames relative to the chosen folder, suggested values and
+source excerpts without extra encryption. **Add folder** appends documents
+before you start selecting items. Each suggestion identifies its source
+and PDF page where applicable. When documents disagree about a contact field,
+choose one value. The app checks for duplicate bullets and conflicting dates
+across documents and against the saved profile. **Review later**
+keeps the suggestions available through **Review import** after a restart.
+Selections reset when you leave the review. **Discard review** removes the
+pending suggestions without changing your saved profile.
+
+Check source excerpts, PDF page numbers, dates and tags before selecting
+items. AI extraction checks quotes against the preview but can associate text
+with the wrong role. Education uses the degree and school as an experience.
+Exact matches reuse existing experiences. **Select all new** skips repeated
+items, contact replacements and conflicting dates. Select a replacement
+individually to overwrite a saved contact. A different date range creates
+a separate experience. Standalone skills enter the tag library.
+
+**Confirm & import** saves the selected items together and discards the rest.
+Selected bullets and their tags become confirmed evidence immediately.
+If the profile or contacts changed during review, reload and check again.
+
+### Enter information manually
+
 1. Save a role or project with its organization and optional dates.
 2. Choose **Add bullet** and write one point in your own words. Add a source
    reference unless you are relying on your own recollection. References are
@@ -183,23 +262,45 @@ builds cannot read the new format.
 
 ## Browse jobs
 
-Get Hired starts on the [LinkedIn job search page](https://www.linkedin.com/jobs/search).
-Follow a job's application link to continue on an employer's site. The address
-bar shows the current URL and accepts HTTPS links.
+On first launch, **Environment** offers shortcuts to [LinkedIn Jobs](https://www.linkedin.com/jobs/search),
+Indeed and Glassdoor. Paste a job or application link and press Enter or choose
+**Open** to open it in a new tab. The input accepts HTTPS URLs and adds HTTPS
+to bare domains. It does not send text to a search engine or AI service.
+Use the address bar to navigate within the current tab.
+
+Drag a shortcut onto another card to move it to that position. Choose
+**Manage shortcuts** to add an HTTPS address and an optional name. A blank
+name uses the hostname. Use the pencil to edit a name or address, then choose
+**Save changes** to keep the shortcut in place or **Cancel** to discard edits.
+Drag rows or use the arrows to reorder them. The trash button removes a
+shortcut. Changes are saved as you make them, even if you remove every
+shortcut. Choose **Done** to return to the cards. Save only links you want
+to keep in plain text on this device.
 
 - Links that request a new window open in a sidebar tab. For a same-page
   link, use **Back** to return or right-click the link and choose **Open Link
   in New Tab** to open it in the background.
 - Choose a tab to resume its page, including after visiting **Career profile**
-  or **Settings**. Each tab keeps its own history and live form. **New tab**
-  opens LinkedIn Jobs. The house button loads it in the current page.
+  or **Settings**. Each tab keeps its own history and live form during the
+  session. Choose **New tab** or the house button to return to **Environment**
+  without replacing an open page.
 - Drag tabs to reorder them. Use the close button or middle-click a tab to
-  close it. Closing the last tab starts a fresh LinkedIn search.
+  close it. Closing the last tab while browsing returns to **Environment**.
 - Recognized sign-in windows stay attached to the originating tab. Use
   **Close popup** to return. Other sign-in pages can open as regular tabs.
 
-Quitting closes the pages. Cookies and site storage persist separately from
-the local UI, so accounts can remain signed in. Remote pages have no application
+Get Hired reopens the last workspace screen, remembers whether the sidebar
+was collapsed and keeps tabs in order. Only the selected page loads on startup.
+Other sites load when selected. The app stores these preferences, the ordered
+shortcut list and open HTTPS URLs in
+`preferences.sqlite` under Electron's `userData` directory without encryption.
+URLs can include sensitive paths, query parameters and fragments. Close a tab
+to remove it from the saved workspace. Recognized sign-in URLs, common token
+links and popups are excluded. If the current page cannot be restored, the app
+opens **Environment**. Page history and unsaved form contents are not restored.
+
+Cookies and site storage persist separately in Chromium, so accounts can
+remain signed in. Remote pages have no application
 preload or Node access. The browser blocks permission requests, site downloads
 and non-HTTPS navigation. A popup may start at a blank page.
 Use this development build only on trusted recruiting sites.
@@ -212,11 +313,11 @@ on other platforms with these keys, even when the page has focus.
 
 | Key | Action |
 | --- | --- |
-| `T` | Open a LinkedIn Jobs tab. |
+| `T` | Show Environment to open a new tab. |
 | `W` | Close the current popup or tab while browsing. |
 | `1` through `8` | Select a tab by position. |
 | `9` | Select the last tab. |
-| `L` | Select the current address. Press Escape to discard edits. |
+| `L` | Select the address or the Environment link field. Escape discards address bar edits. |
 | `R` | Reload the active page. |
 | `\` | Collapse or expand the sidebar. |
 
@@ -231,22 +332,42 @@ Vite builds the UI and esbuild bundles the main and preload scripts.
 
 | Private workspace | Responsibility |
 | --- | --- |
-| [@get-hired/agent-assistant](packages-agent/assistant/src) | Local field matching, Decisions and Responses calls, evidence checks and assistant commands. |
+| [@get-hired/agent-assistant](packages-agent/assistant/src) | Application, Resume and Discovery agents, their tools and evidence checks. |
+| [@get-hired/agent-runtime](packages-agent/runtime/src) | Task identity, model requests, request limits, cancellation, tool validation and usage reporting. |
 | [@get-hired/agent-settings](packages-agent/settings/src) | BYOK validation, encrypted key storage and local AI usage accounting. |
-| [@get-hired/browser-core](packages-browser/core/src) | LinkedIn Jobs home URL, page state, commands and the desktop bridge contract. |
+| [@get-hired/browser-core](packages-browser/core/src) | Default site shortcuts, workspace state, commands and the desktop bridge contract. |
 | [@get-hired/browser-environment](packages-browser/environment/src) | Desktop User-Agent setup before creating sessions or windows. |
 | [@get-hired/browser-session](packages-browser/session/src) | The persistent `persist:applications` site partition. |
-| [@get-hired/browser-navigation](packages-browser/navigation/src) | Tab views, sign-in popups, history, navigation state and HTTPS validation. |
+| [@get-hired/browser-navigation](packages-browser/navigation/src) | Tabs, sign-in popups, history, SQLite workspace preferences and HTTPS validation. |
 | [@get-hired/browser-permissions](packages-browser/permissions/src) | Sandbox settings, permission decisions and download policy. |
 | [@get-hired/career-profile](packages-career/profile/src) | Career records, validation, review rules and confirmed resume evidence. |
 | [@get-hired/career-tags](packages-career/tags/src) | Tag types, name normalization and alias matching. |
 | [@get-hired/career-storage](packages-career/storage/src) | Local SQLite storage and revision checks in the main process. |
-| [@get-hired/ui-career](packages-ui/career/src) | Career profile editor, source review and resume preview. |
+| [@get-hired/ui-career](packages-ui/career/src) | Career profile editor, folder discovery, document parsing, import review and resume preview. |
 | [@get-hired/ui-brand](packages-ui/brand/src) | Original domain wordmark for the sidebar and desktop icon. |
 | [@get-hired/ui-theme](packages-ui/theme/src) | SudoUI theme, Get Hired colors, sizing and focus styles. |
-| [@get-hired/ui-browser](packages-ui/browser/src) | Site navigation, sidebar toggle, address bar and page controls. |
+| [@get-hired/ui-browser](packages-ui/browser/src) | Environment, site navigation, sidebar, address bar and page controls. |
 | [@get-hired/ui-settings](packages-ui/settings/src) | OpenAI key management, model information and usage statistics. |
 | [@get-hired/ui-workspace](packages-ui/workspace/src) | Browser layout, assistant panel and local workspace screens. |
+
+The shared Agent Runtime grants each task a limited set of single-use tools.
+The Application Agent inspects fields and reads job text locally. Only
+**Fill field** grants a write, bound to the reviewed field and value. Model
+requests cannot fill or submit a form. The Resume Agent receives the reviewed
+job description or a question label and uses confirmed evidence. It validates
+citations and assembles the experience section locally from up to eight
+original bullets. It has no page or profile editing tools. Switching pages or
+changing the profile revision invalidates a pending evidence task before it
+can make another request or return a draft.
+
+The main process runs model tasks with a two-minute deadline and a one-minute
+timeout per request. Matching and single-resume import allow one request
+each. Drafting and analysis allow two for ranking and generation. Folder
+discovery can inspect numbered excerpts, search the approved previews for
+literal terms and select documents by number. All calls share a task ID
+and appear under **Explore folder** in AI usage. The main process checks
+each proposed quote against its cited preview and page. Only the local
+review handler commits approved selections.
 
 The workspace measures the available page area. The desktop window validates
 the IPC sender and positions the native web view below the toolbar and beside
@@ -261,11 +382,11 @@ The browser, career and UI packages ship with the desktop version.
 - `make validate` runs those three checks and verifies the generated inventory,
   dependency ordering and headers without rewriting sources.
 - `make smoke` builds and runs Playwright against Electron with an isolated
-  temporary profile and simulated HTTPS pages. It checks LinkedIn startup,
+  temporary profile and simulated HTTPS pages. It checks Environment shortcuts,
   external navigation, tab switching and reordering, page isolation,
   notification denial, User-Agent consistency, sidebar resizing, address focus,
   draft retention, popup return, field revalidation, career review, contact migration,
-  BYOK settings, usage statistics and restart persistence. It uses a synthetic key and can trigger an OS key store prompt.
+  BYOK settings, resume consent, saved reviews, usage statistics and restart persistence. It uses a synthetic key and can trigger an OS key store prompt.
   It needs a graphical desktop. Real site checks are separate.
 
 ## Maintenance

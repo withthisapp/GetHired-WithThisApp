@@ -21,8 +21,12 @@ function groupBy<T, K>(rows: T[], key: (row: T) => K) {
     return groups;
 }
 
+export function readRevision(db: DatabaseSync) {
+    return Number(db.prepare("SELECT revision FROM profile WHERE id = 1").get()!.revision);
+}
+
 export function readProfile(db: DatabaseSync): CareerProfile {
-    const { revision } = db.prepare("SELECT revision FROM profile WHERE id = 1").get()!;
+    const revision = readRevision(db);
     const experiences = db.prepare(`SELECT id, title, organization, start_date AS start, end_date AS end
         FROM experiences ORDER BY rowid DESC`).all();
     const aliases = groupBy(db.prepare("SELECT tag_id, alias FROM tag_aliases ORDER BY rowid").all(), a => a.tag_id);

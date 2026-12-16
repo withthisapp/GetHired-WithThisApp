@@ -7,11 +7,11 @@
 
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { SettingsAPI } from "@get-hired/agent-settings";
-import type { BrowserAPI, PageState } from "@get-hired/browser-core";
+import type { BrowserAPI, WorkspaceState } from "@get-hired/browser-core";
 import type { CareerAPI } from "@get-hired/career-profile";
 import { CareerWorkspace } from "@get-hired/ui-career";
 import { SettingsPage } from "@get-hired/ui-settings";
-import { BrowserToolbar, Sidebar, SidebarToggle, type WorkspaceScreen } from "@get-hired/ui-browser";
+import { BrowserToolbar, Environment, Sidebar, SidebarToggle } from "@get-hired/ui-browser";
 import { ChevronRight, HardDrive, Sparkles } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantPanel, useDetails } from "./assistant.tsx";
@@ -21,44 +21,42 @@ export function Workspace({ browser, career, settings, assistant }: {
     browser: BrowserAPI; career: CareerAPI; settings: SettingsAPI; assistant: AssistantAPI;
 }) {
     const contactInfo = useDetails(career);
-    const [screen, setScreen] = useState<WorkspaceScreen>("Browser");
+    const [state, setState] = useState<WorkspaceState>();
     const [visitedProfile, setVisitedProfile] = useState(false);
-    const [page, setPage] = useState<PageState>();
     const [assisting, setAssisting] = useState(false);
-    const [collapsed, setCollapsed] = useState(false);
     const address = useRef<HTMLInputElement>(null);
     const viewport = useRef<HTMLDivElement>(null);
-    const browsing = screen === "Browser";
-    const toggle = () => setCollapsed(value => !value);
+    const ready = !!state;
 
-    useEffect(() => browser.subscribe(setPage), [browser]);
-    useEffect(() => browser.setBrowsing(browsing), [browser, browsing]);
+    useEffect(() => browser.subscribe(next => {
+        if (next.screen === "Career profile") setVisitedProfile(true);
+        setState(next);
+    }), [browser]);
     useEffect(() => browser.onShortcut(action => {
-        if (action === "show-browser") setScreen("Browser");
-        if (action === "toggle-sidebar") toggle();
         if (action === "focus-address") {
             address.current?.focus();
             address.current?.select();
         }
     }), [browser]);
     useLayoutEffect(() => {
-        const element = viewport.current!;
+        const element = viewport.current;
+        if (!element) return;
         const observer = new ResizeObserver(() => {
             const { left, top, width } = element.getBoundingClientRect();
             browser.setViewport(left, top, width);
         });
         observer.observe(element);
         return () => observer.disconnect();
-    }, [browser]);
+    }, [browser, ready]);
 
+    if (!state) return null;
+    const { screen, collapsed, page } = state;
+    const browsing = screen === "Browser";
     return <div className={collapsed ? "gh-shell gh-compact" : "gh-shell"}>
-        <Sidebar browser={browser} page={page} screen={screen} onScreen={next => {
-            if (next === "Career profile") setVisitedProfile(true);
-            setScreen(next);
-        }}/>
+        <Sidebar browser={browser} state={state}/>
         <main className={browsing && assisting ? "gh-with-assistant" : undefined}>
             <header className="gh-bar">
-                <SidebarToggle collapsed={collapsed} toggle={toggle} modifier={browser.modifier}/>
+                <SidebarToggle collapsed={collapsed} toggle={() => browser.toggleSidebar()} modifier={browser.modifier}/>
                 {browsing ?
                     page && <BrowserToolbar key={page.pageId} browser={browser} page={page} address={address}/> :
                     <>
@@ -69,9 +67,10 @@ export function Workspace({ browser, career, settings, assistant }: {
                     onClick={() => setAssisting(!assisting)}><Sparkles size={15}/>Assistant</button>}
             </header>
             <div className="gh-viewport" ref={viewport}>
+                {screen === "Environment" && <Environment browser={browser} address={address}/>}
                 {screen === "Settings" && <SettingsPage settings={settings}/>}
                 {visitedProfile && <div hidden={screen !== "Career profile"}>
-                    <CareerWorkspace career={career}/>
+                    <CareerWorkspace career={career} refreshDetails={contactInfo.load}/>
                 </div>}
             </div>
             {browsing && page && assisting && <AssistantPanel key={[page.pageId, page.url, page.loading].join(":")}

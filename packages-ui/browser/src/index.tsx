@@ -5,8 +5,8 @@
  * @description Index
  */
 
-import type { BrowserAPI, PageState } from "@get-hired/browser-core";
-import { secureURL } from "@get-hired/browser-navigation/url";
+import type { BrowserAPI, PageState, WorkspaceState } from "@get-hired/browser-core";
+import { addressURL } from "@get-hired/browser-navigation/url";
 import wordmark from "@get-hired/ui-brand/wordmark.svg?no-inline";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { ArrowLeft, ArrowRight, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
@@ -14,7 +14,7 @@ import { ArrowLeft, ArrowRight, Globe2, House, PanelLeftClose, PanelLeftOpen, Pl
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import "./browser.css";
 
-export type WorkspaceScreen = "Browser" | "Career profile" | "Settings";
+export { Environment } from "./environment.tsx";
 
 function TabIcon({ icon }: { icon?: string }) {
     const [failed, setFailed] = useState<string>();
@@ -24,22 +24,13 @@ function TabIcon({ icon }: { icon?: string }) {
         : <Globe2 size={18} aria-hidden="true"/>;
 }
 
-export function Sidebar({ browser, page, screen, onScreen }: {
-    browser: BrowserAPI;
-    page?: PageState;
-    screen: WorkspaceScreen;
-    onScreen: (screen: WorkspaceScreen) => void;
-}) {
+export function Sidebar({ browser, state }: { browser: BrowserAPI; state: WorkspaceState }) {
+    const { tabs, screen, page } = state;
     const list = useRef<HTMLElement>(null);
     const newTab = useRef<HTMLButtonElement>(null);
     const dragging = useRef<number | undefined>(undefined);
     const [target, setTarget] = useState<number>();
-    const tabs = page?.tabs ?? [];
-    const active = screen === "Browser" ? page?.activeId : undefined;
-    const select = (id: number) => {
-        browser.tab({ action: "select", id });
-        onScreen("Browser");
-    };
+    const active = page?.activeId;
     const focus = (index: number) => list.current?.querySelectorAll<HTMLButtonElement>(".gh-tab-link")[index]?.focus();
     const close = (index: number) => {
         if (tabs.length === 1) newTab.current?.focus();
@@ -55,7 +46,8 @@ export function Sidebar({ browser, page, screen, onScreen }: {
             alt="Get Hired with this app" title="get-hired.withthis.app"/>
         <div className="gh-new">
             <button type="button" ref={newTab} aria-label="New tab" title={"New tab · " + browser.modifier + "T"}
-                onClick={() => { browser.tab({ action: "new" }); onScreen("Browser"); }}>
+                aria-current={screen === "Environment" ? "page" : undefined}
+                onClick={() => browser.show("Environment")}>
                 <Plus size={18}/><span>New tab</span><kbd aria-hidden="true">{browser.modifier}T</kbd>
             </button>
         </div>
@@ -83,7 +75,7 @@ export function Sidebar({ browser, page, screen, onScreen }: {
                     <button type="button" className="gh-tab-link" aria-label={label}
                         aria-current={active === id ? "page" : undefined}
                         title={title && host ? title + "\n" + host : label}
-                        onClick={() => select(id)}
+                        onClick={() => browser.tab({ action: "select", id })}
                         onAuxClick={event => { if (event.button === 1) close(index); }}
                         onKeyDown={event => {
                             if (event.key === "Delete") { event.preventDefault(); close(index); return; }
@@ -105,12 +97,12 @@ export function Sidebar({ browser, page, screen, onScreen }: {
         <footer>
             <button type="button" aria-label="Career profile" title="Career profile"
                 aria-current={screen === "Career profile" ? "page" : undefined}
-                onClick={() => onScreen("Career profile")}>
+                onClick={() => browser.show("Career profile")}>
                 <UserRound size={17}/><span>Career profile</span>
             </button>
             <button type="button" aria-label="Settings" title="Settings"
                 aria-current={screen === "Settings" ? "page" : undefined}
-                onClick={() => onScreen("Settings")}>
+                onClick={() => browser.show("Settings")}>
                 <Settings size={17}/><span>Settings</span>
             </button>
         </footer>
@@ -140,13 +132,11 @@ export function BrowserToolbar({ page, browser, address }: {
         ["Back", ArrowLeft, "back", !page.back],
         ["Forward", ArrowRight, "forward", !page.forward],
         page.loading ? ["Stop", X, "stop", false] as const : ["Reload", RotateCw, "reload", false] as const,
-        ["LinkedIn Jobs", House, "home", false],
     ] as const;
 
     return <form className="gh-toolbar" onSubmit={event => {
         event.preventDefault();
-        const input = (draft ?? page.url).trim();
-        const url = secureURL(input.includes(":") ? input : "https://" + input);
+        const url = addressURL(draft ?? page.url);
         if (!url) { setInvalid(true); return; }
         browser.navigate(url);
         address.current?.blur();
@@ -157,6 +147,10 @@ export function BrowserToolbar({ page, browser, address }: {
                 <Icon size={17}/>
             </SudoButton>
         </span>)}
+        <SudoButton type="button" variant="ghost" size="icon-sm" className="gh-tool"
+            aria-label="Environment" title="Environment" onClick={() => browser.show("Environment")}>
+            <House size={17}/>
+        </SudoButton>
         <div className="address">
             <Globe2 size={15}/>
             <input ref={address} aria-label="Website address" aria-invalid={invalid}

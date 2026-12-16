@@ -56,15 +56,21 @@ const schema = `
 // The caller holds the write transaction through validation, import and version change.
 export function initialize(db: DatabaseSync) {
     const version = db.prepare("PRAGMA user_version").get()!.user_version;
-    if (version === 2) return;
+    if (version === 3) return;
     if (version === 0) initializeProfile(db);
-    else if (version !== 1) throw new Error("Unsupported career database version");
-    db.exec(`
+    else if (version !== 1 && version !== 2) throw new Error("Unsupported career database version");
+    if (version !== 2) db.exec(`
         CREATE TABLE contact_details (
             id INTEGER PRIMARY KEY CHECK(id = 1),
             data TEXT NOT NULL CHECK(json_valid(data))
         ) STRICT;
-        PRAGMA user_version = 2;
+    `);
+    db.exec(`
+        CREATE TABLE resume_review (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            draft TEXT NOT NULL CHECK(json_valid(draft))
+        ) STRICT;
+        PRAGMA user_version = 3;
     `);
 }
 

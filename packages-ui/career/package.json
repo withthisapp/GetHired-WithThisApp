@@ -8,7 +8,9 @@
     "@get-hired/career-tags": "workspace:*",
     "@sudoui-react/button": "catalog:",
     "@sudoui-react/native-select": "catalog:",
-    "lucide-react": "catalog:"
+    "fflate": "catalog:",
+    "lucide-react": "catalog:",
+    "pdfjs-dist": "catalog:"
   },
   "peerDependencies": {
     "react": "catalog:",

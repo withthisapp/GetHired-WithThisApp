@@ -8,7 +8,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { SettingsAPI } from "@get-hired/agent-settings";
-import type { BrowserAPI, PageState, Shortcut } from "@get-hired/browser-core";
+import type { BrowserAPI, Shortcut, WorkspaceState } from "@get-hired/browser-core";
 import type { CareerAPI } from "@get-hired/career-profile";
 
 const assistant: AssistantAPI = {
@@ -26,6 +26,15 @@ const aiSettings: SettingsAPI = {
 contextBridge.exposeInMainWorld("aiSettings", aiSettings);
 
 const career: CareerAPI = {
+    checkProfile: input => ipcRenderer.invoke("career:check-profile", input),
+    cancelProfileCheck: () => { void ipcRenderer.invoke("career:cancel-check"); },
+    pendingImport: () => ipcRenderer.invoke("resume:pending"),
+    importResume: (input, mode) => ipcRenderer.invoke("resume:import", input, mode),
+    reviewedDocuments: hashes => ipcRenderer.invoke("resume:reviewed", hashes),
+    exploreFolder: (input, mode) => ipcRenderer.invoke("resume:folder", input, mode),
+    cancelImport: () => { void ipcRenderer.invoke("resume:cancel"); },
+    discardImport: id => ipcRenderer.invoke("resume:discard", id),
+    confirmImport: decision => ipcRenderer.invoke("resume:confirm", decision),
     readDetails: legacy => ipcRenderer.invoke("career:read-details", legacy),
     saveDetails: details => ipcRenderer.invoke("career:save-details", details),
     read: () => ipcRenderer.invoke("career:read"),
@@ -41,13 +50,17 @@ const browser: BrowserAPI = {
         ipcRenderer.on("shortcut", receive);
         return () => { ipcRenderer.off("shortcut", receive); };
     },
-    setBrowsing: visible => ipcRenderer.send("browsing", visible),
+    show: screen => ipcRenderer.send("workspace:show", screen),
+    toggleSidebar: () => ipcRenderer.send("workspace:toggle-sidebar"),
+    readShortcuts: () => ipcRenderer.invoke("workspace:read-shortcuts"),
+    saveShortcuts: sites => ipcRenderer.invoke("workspace:save-shortcuts", sites),
     tab: action => ipcRenderer.send("tab", action),
     navigate: url => ipcRenderer.send("navigate", url),
     command: action => ipcRenderer.send("command", action),
     subscribe(listener) {
-        const receive = (_: unknown, state: PageState) => listener(state);
+        const receive = (_: unknown, state: WorkspaceState) => listener(state);
         ipcRenderer.on("state", receive);
+        ipcRenderer.send("workspace:subscribe");
         return () => { ipcRenderer.off("state", receive); };
     },
 };

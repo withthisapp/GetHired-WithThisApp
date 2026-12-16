@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./evidence": "./src/evidence.ts"
+    "./evidence": "./src/evidence.ts",
+    "./import": "./src/import.ts",
+    "./local": "./src/local.ts"
   },
   "dependencies": {
     "@get-hired/career-tags": "workspace:*",

@@ -1,0 +1,10 @@
+{
+  "name": "@get-hired/agent-runtime",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@get-hired/agent-settings": "workspace:*",
+    "zod": "catalog:"
+  }
+}

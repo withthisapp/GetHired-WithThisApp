@@ -7,7 +7,7 @@
 
 const { app, session } = require("electron");
 
-// Install the mock before the desktop window requests LinkedIn on startup.
+// Install the mock before the desktop window restores any tabs.
 app.whenReady().then(() => {
     session.defaultSession.protocol.handle("https", () => new Response(
         '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8" fill="teal"/></svg>',

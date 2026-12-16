@@ -56,12 +56,7 @@ function Sources({ items }: { items: Source[] }) {
 
 function Resume({ report }: { report: Report }) {
     const [copied, setCopied] = useState("");
-    const groups = new Map<string, string[]>();
-    for (const s of report.bullets) {
-        const heading = [s.title, s.organization, [s.start, s.end].filter(Boolean).join(" – ")].filter(Boolean).join(" · ");
-        groups.set(heading, [...(groups.get(heading) ?? []), s.statement]);
-    }
-    const text = [...groups].map(([heading, bullets]) => [heading, ...bullets.map(b => "• " + b)].join("\n")).join("\n\n");
+    const text = report.resume;
     return <>
         <h3>{report.title || "Job requirements"}</h3>
         {report.requirements.map((r, i) => <div key={i} className="ga-card">

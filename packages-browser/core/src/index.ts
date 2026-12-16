@@ -5,10 +5,21 @@
  * @description Index
  */
 
-export const homeURL = "https://www.linkedin.com/jobs/search";
+export type LocalScreen = "Environment" | "Career profile" | "Settings";
+export type WorkspaceScreen = "Browser" | LocalScreen;
+export interface SiteShortcut {
+    name: string;
+    url: string;
+}
 
-export type Command = "back" | "forward" | "reload" | "stop" | "close" | "home";
-export type TabAction = { action: "new" } | { action: "select" | "close"; id: number }
+export const defaultShortcuts: SiteShortcut[] = [
+    { name: "LinkedIn Jobs", url: "https://www.linkedin.com/jobs/search" },
+    { name: "Indeed", url: "https://www.indeed.com/" },
+    { name: "Glassdoor", url: "https://www.glassdoor.com/" },
+];
+
+export type Command = "back" | "forward" | "reload" | "stop" | "close";
+export type TabAction = { action: "new"; url: string } | { action: "select" | "close"; id: number }
     | { action: "move"; id: number; target: number };
 export interface TabInfo {
     id: number;
@@ -16,8 +27,14 @@ export interface TabInfo {
     host: string;
     icon?: string;
 }
-export interface PageState {
+export interface WorkspaceState {
+    screen: WorkspaceScreen;
+    collapsed: boolean;
     tabs: TabInfo[];
+    page?: PageState;
+}
+
+export interface PageState {
     activeId: number;
     pageId: number;
     url: string;
@@ -29,15 +46,18 @@ export interface PageState {
     popup: boolean;
 }
 
-export type Shortcut = "toggle-sidebar" | "focus-address" | "show-browser";
+export type Shortcut = "focus-address";
 
 export interface BrowserAPI {
     modifier: string;
     onShortcut(listener: (action: Shortcut) => void): () => void;
     setViewport(left: number, top: number, width: number): void;
-    setBrowsing(visible: boolean): void;
+    show(screen: LocalScreen): void;
+    toggleSidebar(): void;
+    readShortcuts(): Promise<SiteShortcut[] | null>;
+    saveShortcuts(sites: SiteShortcut[]): Promise<boolean>;
     tab(action: TabAction): void;
     navigate(url: string): void;
     command(action: Command): void;
-    subscribe(listener: (state: PageState) => void): () => void;
+    subscribe(listener: (state: WorkspaceState) => void): () => void;
 }

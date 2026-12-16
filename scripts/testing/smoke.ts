@@ -44,6 +44,8 @@ async function run(reopen: boolean) {
             assert.doesNotMatch(agent, /Electron\/|GetHired\//);
             return agent;
         }
+        const linkedIn = shell.getByRole("button", { name: "LinkedIn Jobs", exact: true });
+        if (!reopen) await linkedIn.click();
         await waitForPage(home);
         if (!reopen) {
             await shell.evaluate(() => localStorage.setItem("assistant-contact-v1", JSON.stringify({ city: "Madison" })));
@@ -66,9 +68,9 @@ async function run(reopen: boolean) {
         if (storage && reopen) {
             await usage.getByLabel("Usage period").selectOption({ label: "All time" });
             await usage.getByText("gpt-6-luna").waitFor();
-            await usage.getByText("gpt-6.2-sol").waitFor();
-            await usage.getByText("2 successful", { exact: false }).waitFor();
-            await usage.getByText("350", { exact: true }).waitFor();
+            await usage.getByText("Import resume").waitFor();
+            await usage.getByText("3 successful", { exact: false }).waitFor();
+            await usage.getByText("380", { exact: true }).waitFor();
         } else {
             await usage.getByText("No AI requests recorded for this period.").waitFor();
         }
@@ -105,8 +107,43 @@ async function run(reopen: boolean) {
             await shell.getByRole("button", { name: "Save bullet" }).click();
             await shell.getByRole("button", { name: "Confirm bullet" }).click();
             await shell.getByText("1 of 1 confirmed").waitFor();
+            await shell.getByRole("button", { name: "Import resume" }).click();
+            const text = "Engineer | Example\n- Built a queue.";
+            await shell.locator("input[type=file]").setInputFiles({
+                name: "private.md", mimeType: "text/markdown", buffer: Buffer.from(text + "\nprivate@example.com"),
+            });
+            const consent = shell.getByRole("checkbox", { name: /I agree to send/ });
+            const send = shell.getByRole("button", { name: "Send to OpenAI for review" });
+            await consent.check();
+            await shell.locator(".cp-import textarea").fill(text);
+            assert.equal(await consent.isChecked(), false);
+            assert.equal(await send.isDisabled(), true);
+            if (storage) {
+                await app.evaluate((_, text) => {
+                    globalThis.fetch = async (_url, init) => {
+                        const body = JSON.parse(String(init?.body));
+                        if (body.input !== JSON.stringify([{ page: 1, text }]) ||
+                            /private\.md|private@example|Private note/.test(String(init?.body))) throw new Error("Unexpected input");
+                        const args = { contacts: [], skills: [], experiences: [{
+                            fields: { title: "Engineer", organization: "Example", start: "", end: "" },
+                            page: 1, quote: "Engineer | Example", bullets: [{ statement: "Built a queue.", page: 1, tags: [] }],
+                        }] };
+                        return Response.json({ status: "completed", usage: { input_tokens: 20, output_tokens: 10 },
+                            output: [{ type: "function_call", name: "propose_profile_change", arguments: JSON.stringify(args) }] });
+                    };
+                }, text);
+                await consent.check();
+                await send.click();
+            } else await shell.getByRole("button", { name: "Review locally" }).click();
+            await shell.getByRole("button", { name: "Review later" }).click();
+            await shell.getByText("1 of 1 confirmed").waitFor();
         } else {
             await shell.getByText("My recollection · Private note").waitFor();
+            await shell.getByRole("button", { name: "Review import" }).click();
+            await shell.getByRole("checkbox", { name: /Built a queue/ }).check();
+            await shell.getByRole("button", { name: "Confirm & import (1)" }).click();
+            await shell.getByText("2 of 2 confirmed").waitFor();
+            await shell.getByText("Existing resume · private.md").waitFor();
             await shell.getByRole("button", { name: "Resume preview" }).click();
             await shell.getByLabel("Filter by tag").selectOption({ label: "Teamwork" });
             await shell.getByText(statement, { exact: true }).waitFor();
@@ -227,6 +264,9 @@ async function run(reopen: boolean) {
         await search.waitFor({ state: "detached" });
         assert.equal(await answer(), "application draft");
         await shortcut("T");
+        const link = shell.getByLabel("Open a job link");
+        await link.fill(home);
+        await link.press("Enter");
         await waitForPage(home);
         await shortcut("1");
         await waitForPage("https://apply.example/form");
@@ -239,7 +279,8 @@ async function run(reopen: boolean) {
         await waitForPage(home);
         await shell.getByRole("button", { name: "Forward", exact: true }).click();
         await waitForPage("https://apply.example/form");
-        await shell.getByRole("button", { name: "LinkedIn Jobs" }).click();
+        await shell.getByRole("button", { name: "Environment", exact: true }).click();
+        await linkedIn.click();
         await waitForPage(home);
     } finally {
         await app.close();
@@ -249,7 +290,7 @@ async function run(reopen: boolean) {
 try {
     await run(false);
     await run(true);
-    console.log("Verified field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, LinkedIn startup, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, usage statistics, career profile review and restart persistence.");
+    console.log("Verified field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, Environment shortcuts, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, resume consent, profile review, usage statistics, career profile review and restart persistence.");
 } finally {
     await rm(profile, { recursive: true, force: true });
 }

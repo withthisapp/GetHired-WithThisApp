@@ -5,6 +5,7 @@
  * @description Index
  */
 
+import type { ResumeImportAPI } from "./import.ts";
 import { z } from "zod";
 import { displayName, matchesTag, nameKey, nameLimit, separator, tagLimit, tagTypes, type TagName } from "@get-hired/career-tags";
 
@@ -24,7 +25,7 @@ const timestamp = z.iso.datetime();
 const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const label = z.string().trim().min(1).max(150);
 
-const experienceFields = z.strictObject({
+export const experienceFields = z.strictObject({
     title: label,
     organization: label,
     start: month.or(z.literal("")),
@@ -36,7 +37,7 @@ const experienceFields = z.strictObject({
 const name = z.string().refine(value => !separator.test(value)).transform(displayName).pipe(z.string().min(1).max(nameLimit));
 const type = z.enum(tagTypes);
 const kind = z.enum([...tagTypes, "unclassified"]);
-const tagName = z.strictObject({ name, type });
+export const tagName = z.strictObject({ name, type });
 const tagFields = tagName.extend({
     aliases: z.array(name).max(tagLimit),
     description: z.string().trim().max(500),
@@ -80,7 +81,7 @@ export const profileSchema = z.strictObject({
 export type CareerTag = z.infer<typeof tag>;
 export type TagLink = z.infer<typeof link>;
 
-function resolveTag(tags: CareerTag[], input: TagName) {
+export function resolveTag(tags: CareerTag[], input: TagName) {
     let tag = tags.find(t => matchesTag(t, input));
     if (!tag) {
         tag = { ...input, id: crypto.randomUUID(), aliases: [], description: "" };
@@ -129,7 +130,27 @@ export type CareerUpdate = z.infer<typeof updateSchema>;
 export type CareerResult = { ok: true; profile: CareerProfile } |
     { ok: false; reason: "conflict" | "duplicateTag" | "invalid" | "unavailable" };
 
-export interface CareerAPI {
+export type ProfileQuestion = {
+    kind: "first" | "dates" | "timeline" | "contribution" | "review" | "disputed" | "metrics" | "duplicate" |
+        "ownership" | "outcome" | "conflict";
+    target: string;
+    other?: string;
+};
+
+export const questionLimit = 20;
+export const profileCheckSchema = z.discriminatedUnion("mode", [
+    z.strictObject({ mode: z.literal("local"), revision }),
+    z.strictObject({
+        mode: z.literal("send-selected-bullets-to-openai"), revision,
+        selected: z.array(z.strictObject({ id, statement: factFields.shape.statement })).min(1).max(questionLimit),
+    }),
+]);
+export type ProfileCheck = z.infer<typeof profileCheckSchema>;
+export type ProfileCheckResult = { ok: true; questions: ProfileQuestion[] } | { ok: false; message: string };
+
+export interface CareerAPI extends ResumeImportAPI {
+    checkProfile(input: ProfileCheck): Promise<ProfileCheckResult>;
+    cancelProfileCheck(): void;
     readDetails(legacy?: Details): Promise<Details | null>;
     saveDetails(details: Details): Promise<boolean>;
     read(): Promise<CareerResult>;

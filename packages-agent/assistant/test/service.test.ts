@@ -7,6 +7,8 @@
 
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import type { UsageEvent } from "@get-hired/agent-settings";
+import { extractResume } from "../src/import.ts";
 import { openUsageStore } from "@get-hired/agent-settings/usage";
 import type { CareerProfile } from "@get-hired/career-profile";
 import { localMapping, type Field } from "../src/index.ts";
@@ -83,9 +85,12 @@ test("Sol gets only ranked confirmed evidence and drafts cannot cite unknown sou
             { type: "message", content: [{ type: "output_text", text: JSON.stringify(answer) }] },
         ] });
     });
-    const draft = () => writeWithEvidence({ ...client, record: usage.record }, profile, "draft", "Describe a project.");
+    const events: UsageEvent[] = [];
+    const draft = () => writeWithEvidence({ ...client, record: e => { events.push(e); usage.record(e); } }, profile, "draft", "Describe a project.");
     const result = await draft();
     assert.ok(result.kind === "answer");
+    assert.equal(events[0].agent, "resume");
+    assert.equal(events[0].taskId, events[1].taskId);
     const [luna, sol] = usage.summary(0);
     assert.equal(luna.feature, "draft");
     assert.equal(luna.requests, 1);
@@ -123,4 +128,38 @@ test("usage excludes local matches and distinguishes missing counts, failed and 
     assert.equal(row.measured, 0);
     assert.equal(row.input, null);
     assert.equal(row.cost, null);
+});
+
+test("resume tool accepts only cited preview text and cannot dispatch a different action", async t => {
+    const file = "private-resume.pdf";
+    const pages = ["Engineer at Example", "Built a queue."];
+    const data = {
+        contacts: [{ field: "email", value: "invented@example.com", page: 1 }], skills: [],
+        experiences: [{ page: 1, quote: pages[0], fields: { title: "Engineer", organization: "Example", start: "", end: "" },
+            bullets: [{ page: 1, statement: pages[1], tags: [] }, { page: 2, statement: pages[1], tags: [] }] }],
+    };
+    let name = "propose_profile_change";
+    const events: UsageEvent[] = [];
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        assert.equal(body.store, false);
+        assert.equal(body.tools.length, 1);
+        assert.equal(body.tools[0].name, "propose_profile_change");
+        assert.equal(body.tools[0].strict, true);
+        assert.deepEqual(JSON.parse(body.input), pages.map((text, i) => ({ page: i + 1, text })));
+        assert.ok(!String(init.body).includes(file));
+        return Response.json({ status: "completed", output: [
+            { type: "function_call", name, arguments: JSON.stringify(data) },
+        ] });
+    });
+    const run = () => extractResume({ ...client, record: e => events.push(e) }, { file, pages });
+    const draft = await run();
+    assert.equal(draft.id, events[0].taskId);
+    assert.equal(events[0].agent, "discovery");
+    assert.equal(draft.skipped, 2);
+    assert.deepEqual(draft.contacts, []);
+    assert.deepEqual(draft.experiences[0].bullets, [data.experiences[0].bullets[1]]);
+    name = "save_profile";
+    await assert.rejects(run(), /unexpected action/);
+    assert.notEqual(events[0].taskId, events[1].taskId);
 });

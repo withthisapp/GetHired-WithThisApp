@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { confirmedTags, resumeEvidence } from "@get-hired/career-profile/evidence";
+import { localDraft } from "@get-hired/career-profile/local";
+import { reviewRows } from "@get-hired/career-profile/import";
 import type { CareerChange } from "@get-hired/career-profile";
 import { openCareerStore } from "../src/index.ts";
 
@@ -185,7 +187,7 @@ test("v1 upgrade preserves career data and a repeated contact import cannot undo
     assert.ok(created.ok);
     original.close();
     const v1 = new DatabaseSync(file);
-    v1.exec("DROP TABLE contact_details; PRAGMA user_version = 1");
+    v1.exec("DROP TABLE contact_details; DROP TABLE resume_review; PRAGMA user_version = 1");
     v1.close();
 
     const store = openCareerStore(file);
@@ -200,4 +202,44 @@ test("v1 upgrade preserves career data and a repeated contact import cannot undo
     t.after(reopened.close);
     assert.deepEqual(reopened.readDetails(contact), {});
     assert.deepEqual(reopened.read(), created.profile);
+});
+
+test("review survives restart, protects concurrent edits, and only confirms selected evidence once", t => {
+    const directory = mkdtempSync(join(tmpdir(), "resume-review-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const file = join(directory, "career.sqlite");
+    const draft = localDraft({ file: "Resume.pdf", pages: [
+        "City: Seattle\nEngineer | Example | 2021-08 – 2023-10\n- Built a queue.\n- Private detail.\nSkills: Redis",
+    ] });
+    const original = openCareerStore(file);
+    original.saveDetails({ city: "Denver" });
+    original.stageImport(draft);
+    assert.equal(original.read().experiences.length, 0);
+    original.close();
+
+    const store = openCareerStore(file);
+    t.after(store.close);
+    const pending = store.pendingImport()!;
+    assert.equal(reviewRows(pending)[0].conflict, "Denver");
+    const decision = { id: draft.id, revision: 0, details: pending.details, selected: [1, 3] };
+    store.saveDetails({ city: "Chicago" });
+    assert.deepEqual(store.confirmImport(decision), { ok: false, reason: "conflict" });
+    assert.equal(store.pendingImport()!.draft.id, draft.id);
+    const current = { ...decision, details: store.readDetails() };
+    assert.throws(() => store.confirmImport({ ...current, selected: [0, 1, 99] }));
+    assert.equal(store.read().facts.length, 0);
+    const saved = store.confirmImport(current);
+    assert.ok(saved.ok);
+    assert.deepEqual(store.readDetails(), { city: "Chicago" });
+    assert.equal(store.pendingImport(), null);
+    assert.deepEqual(store.read(), saved.profile);
+    assert.equal(saved.profile.tags[0].name, "Redis");
+    assert.equal(saved.profile.facts.length, 1);
+    assert.equal(saved.profile.facts[0].source.reference, "Resume.pdf · p. 1");
+    assert.equal(resumeEvidence(saved.profile).experiences[0].facts[0].statement, "Built a queue.");
+    assert.equal(store.confirmImport(current).ok, false);
+    const repeat = store.stageImport({ ...draft, id: crypto.randomUUID() })!;
+    assert.deepEqual(reviewRows(repeat).map(r => r.duplicate), [false, true, false, true]);
+    assert.ok(store.discardImport(repeat.draft.id));
+    assert.deepEqual(store.read(), saved.profile);
 });

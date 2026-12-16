@@ -19,7 +19,7 @@ export interface Field {
 }
 export interface Source { id: string; title: string; organization: string; start: string; end: string; statement: string }
 export interface Requirement { text: string; required: boolean; sources: Source[]; question: string }
-export interface Report { title: string; requirements: Requirement[]; bullets: Source[] }
+export interface Report { title: string; requirements: Requirement[]; bullets: Source[]; resume: string }
 export type Request =
     | { action: "scan" | "job" }
     | { action: "match"; ids: string[] }
@@ -36,6 +36,8 @@ export type Result =
     | { kind: "filled" }
     | { kind: "error"; message: string };
 export interface AssistantAPI { run(request: Request): Promise<Result>; cancel(): void }
+
+export const redact = (text: string) => text.replace(/\S+@\S+/g, "[email]").replace(/\+?\d[\d ().-]{6,}\d/g, "[number]");
 
 const standard = new Map<string, Contact>([
     ["name", "fullName"], ["given-name", "firstName"], ["family-name", "lastName"],

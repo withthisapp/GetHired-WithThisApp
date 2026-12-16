@@ -5,10 +5,11 @@
  * @description Index
  */
 
-import { homeURL, type Command, type PageState, type TabAction } from "@get-hired/browser-core";
+import type { Command, LocalScreen, PageState, TabAction, TabInfo, WorkspaceState } from "@get-hired/browser-core";
 import { isolatedPreferences } from "@get-hired/browser-permissions";
 import { Menu, WebContentsView, type HandlerDetails, type Session } from "electron";
-import { secureURL } from "./url.ts";
+import { openPreferences } from "./preferences.ts";
+import { restorableURL, secureURL, signInURL } from "./url.ts";
 
 interface Page {
     view: WebContentsView;
@@ -17,50 +18,73 @@ interface Page {
     error?: string;
 }
 
-interface Tab {
-    id: number;
+interface Tab extends TabInfo {
     pages: Page[];
-    title: string;
-    host: string;
-    icon?: string;
+    restore?: string;
 }
 
 function isSignInPopup({ url, frameName, features }: HandlerDetails) {
-    const { hostname, pathname } = new URL(url);
-    if (["accounts.google.com", "login.microsoftonline.com", "appleid.apple.com"].includes(hostname)) return true;
-    if (/(?:^|\/)(?:oauth2?|authorize|sso|sign-?in|login)(?:\/|$)/i.test(pathname)) return true;
-    return /(?:popup|width|height)\b/i.test(features) && /auth|login|signin|sso/i.test(frameName);
+    return signInURL(new URL(url)) || /(?:popup|width|height)\b/i.test(features) && /auth|login|signin|sso/i.test(frameName);
 }
 
 export function createBrowserWorkspace(
     profile: Session,
     showView: (view: WebContentsView | undefined) => void,
-    onState: (state: PageState) => void,
+    onState: (state: WorkspaceState) => void,
+    preferencesFile: string,
 ) {
-    const tabs: Tab[] = [];
-    let active: Tab | undefined;
+    const preferences = openPreferences(preferencesFile);
+    const { initial } = preferences;
+    let nextId = 1;
+    const tabs: Tab[] = initial?.urls.map(url => ({ ...createTab(url), restore: url })) ?? [];
+    let active: Tab | undefined = initial && tabs[initial.active];
+    let screen: WorkspaceState["screen"] = initial?.screen ?? "Environment";
+    let collapsed = initial?.collapsed ?? false;
     let visible: Page | undefined;
-    let browsing = false;
     let disposed = false;
 
-    function publish() {
-        if (disposed || !active) return;
-        const page = active.pages.at(-1)!;
-        const contents = page.view.webContents;
+    function createTab(url: string): Tab {
+        return { id: nextId++, pages: [], title: "", host: new URL(url).hostname };
+    }
+
+    function remember() {
+        if (disposed) return;
+        const saved = tabs.filter(tab => tab.restore);
+        const index = active ? saved.indexOf(active) : -1;
+        preferences.save({
+            screen: screen === "Browser" && index < 0 ? "Environment" : screen,
+            collapsed, urls: saved.map(tab => tab.restore!), active: index,
+        });
+    }
+
+    function currentPage(): PageState | undefined {
+        if (!active || !visible) return;
+        const contents = visible.view.webContents;
         const history = contents.navigationHistory;
-        onState({
-            tabs: tabs.map(({ id, title, host, icon }) => ({ id, title, host, icon })),
+        return {
             activeId: active.id, pageId: contents.id,
-            url: contents.getURL() || page.requested, loading: contents.isLoadingMainFrame(),
-            status: page.status, error: page.error,
+            url: contents.getURL() || visible.requested, loading: contents.isLoadingMainFrame(),
+            status: visible.status, error: visible.error,
             back: history.canGoBack(), forward: history.canGoForward(),
             popup: active.pages.length > 1,
+        };
+    }
+
+    function publish() {
+        if (disposed) return;
+        onState({
+            screen, collapsed, page: currentPage(),
+            tabs: tabs.map(({ id, title, host, icon }) => ({ id, title, host, icon })),
         });
     }
 
     function display() {
         if (disposed) return;
-        const next = browsing ? active?.pages.at(-1) : undefined;
+        // Restored tabs make no network requests until selected.
+        if (screen === "Browser" && active?.restore && !active.pages.length) {
+            start(active, active.restore);
+        }
+        const next = screen === "Browser" ? active?.pages.at(-1) : undefined;
         if (next !== visible) {
             visible = next;
             showView(next?.view);
@@ -78,23 +102,51 @@ export function createBrowserWorkspace(
         });
     }
 
-    function open(url: string, background = false) {
+    function start(tab: Tab, url: string) {
         const view = new WebContentsView({ webPreferences: { ...isolatedPreferences, session: profile } });
-        const page = attach(view, url, background);
-        load(page, url);
+        load(attach(view, url, tab), url);
+    }
+
+    function add(url: string, background: boolean) {
+        const tab = createTab(url);
+        tabs.push(tab);
+        if (!background) {
+            active = tab;
+            screen = "Browser";
+        }
+        return tab;
+    }
+
+    function open(url: string, background = false) {
+        const tab = add(url, background);
+        tab.restore = restorableURL(url);
+        remember();
+        start(tab, url);
         display();
     }
 
-    function attach(view: WebContentsView, url: string, background: boolean, parent?: Tab): Page {
+    function remove(tab: Tab) {
+        const index = tabs.indexOf(tab);
+        if (index < 0) return;
+        tabs.splice(index, 1);
+        if (active === tab) active = tabs[index] ?? tabs[index - 1];
+        if (!active && screen === "Browser") screen = "Environment";
+        for (const popup of tab.pages) popup.view.webContents?.close();
+        remember();
+        display();
+    }
+
+    function attach(view: WebContentsView, url: string, tab: Tab, popup = false): Page {
         const contents = view.webContents;
         const page: Page = { view, requested: url };
-        const tab: Tab = parent ?? { id: contents.id, pages: [], title: "", host: new URL(url).hostname };
         tab.pages.push(page);
-        if (!parent) {
-            tabs.push(tab);
-            if (!background || !active) active = tab;
-        }
         const refresh = () => { if (visible === page) publish(); };
+        const rememberURL = (url: string) => {
+            const next = restorableURL(url);
+            if (next === tab.restore) return;
+            tab.restore = next;
+            remember();
+        };
         const block = () => {
             page.error = "Only HTTPS links are supported";
             refresh();
@@ -131,13 +183,13 @@ export function createBrowserWorkspace(
                         ...options,
                         webPreferences: { ...options.webPreferences, ...isolatedPreferences, session: profile },
                     });
-                    attach(child, url, background, popup ? tab : undefined);
+                    attach(child, url, popup ? tab : add(url, background), popup);
                     display();
                     return child.webContents;
                 },
             };
         });
-        if (!parent) {
+        if (!popup) {
             contents.on("page-title-updated", (_event, title) => {
                 tab.title = title.trim().slice(0, 240);
                 publish();
@@ -157,7 +209,8 @@ export function createBrowserWorkspace(
         });
         contents.on("did-navigate", (_event, url, status) => {
             page.status = status;
-            if (!parent) {
+            if (!popup) {
+                rememberURL(url);
                 tab.title = "";
                 tab.host = new URL(url).hostname;
                 tab.icon = undefined;
@@ -168,44 +221,60 @@ export function createBrowserWorkspace(
             if (main && code !== -3) { page.error = message || String(code); refresh(); }
         });
         contents.on("render-process-gone", () => { page.error = "Page stopped. Reload to retry."; refresh(); });
-        contents.on("did-navigate-in-page", refresh);
+        contents.on("did-navigate-in-page", (_event, url, main) => {
+            if (main && !popup) rememberURL(url);
+            refresh();
+        });
         contents.on("did-start-loading", refresh);
         contents.on("did-stop-loading", refresh);
         contents.on("destroyed", () => {
-            if (disposed) return;
-            const index = tabs.indexOf(tab);
-            if (index < 0) return;
+            if (disposed || !tabs.includes(tab)) return;
             tab.pages.splice(tab.pages.indexOf(page), 1);
-            if (!parent) {
-                tabs.splice(index, 1);
-                if (active === tab) active = tabs[index] ?? tabs[index - 1];
-                for (const popup of tab.pages) popup.view.webContents?.close();
-            }
-            if (!active) open(homeURL);
+            if (!popup) remove(tab);
             else display();
         });
         return page;
     }
 
-    function setBrowsing(value: boolean) {
-        browsing = value;
-        if (browsing && !active) open(homeURL);
-        else display();
+    function show(value: LocalScreen) {
+        if (value !== "Environment" && value !== "Career profile" && value !== "Settings") return;
+        screen = value;
+        remember();
+        display();
+    }
+
+    function toggleSidebar() {
+        collapsed = !collapsed;
+        remember();
+        publish();
     }
 
     function tab(action: TabAction) {
-        if (action.action === "new") return open(homeURL);
+        if (action.action === "new") {
+            const url = typeof action.url === "string" && secureURL(action.url);
+            if (url) open(url);
+            return;
+        }
         const index = tabs.findIndex(item => item.id === action.id);
         if (index < 0) return;
         const target = tabs[index];
         switch (action.action) {
-            case "select": active = target; display(); break;
-            case "close": target.pages[0].view.webContents.close(); break;
+            case "select":
+                active = target;
+                screen = "Browser";
+                remember();
+                display();
+                break;
+            case "close":
+                if (target.pages.length) target.pages[0].view.webContents.close();
+                else remove(target);
+                break;
             case "move": {
                 const to = tabs.findIndex(item => item.id === action.target);
                 if (to < 0 || to === index) return;
                 tabs.splice(index, 1);
                 tabs.splice(to, 0, target);
+                remember();
                 publish();
                 break;
             }
@@ -227,7 +296,6 @@ export function createBrowserWorkspace(
         if (!visible) return;
         const contents = visible.view.webContents;
         switch (action) {
-            case "home": load(visible, homeURL); break;
             case "back": contents.navigationHistory.goBack(); break;
             case "forward": contents.navigationHistory.goForward(); break;
             case "reload": contents.reload(); break;
@@ -238,10 +306,15 @@ export function createBrowserWorkspace(
 
     function close() {
         disposed = true;
+        preferences.close();
         for (const tab of tabs) {
             for (const page of tab.pages.toReversed()) page.view.webContents?.close();
         }
     }
 
-    return { setBrowsing, tab, selectNumber, navigate, command, close };
+    return {
+        display, show, inEnvironment: () => screen === "Environment", toggleSidebar,
+        readShortcuts: preferences.readShortcuts, saveShortcuts: preferences.saveShortcuts,
+        tab, selectNumber, navigate, command, close,
+    };
 }

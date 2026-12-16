@@ -4,9 +4,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./service": "./src/service.ts"
+    "./service": "./src/service.ts",
+    "./import": "./src/import.ts",
+    "./profile": "./src/profile.ts"
   },
   "dependencies": {
+    "@get-hired/agent-runtime": "workspace:*",
     "@get-hired/agent-settings": "workspace:*",
     "@get-hired/career-profile": "workspace:*",
     "zod": "catalog:"

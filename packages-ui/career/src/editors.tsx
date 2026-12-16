@@ -46,7 +46,7 @@ export function Actions({ label, cancel, save, busy, remove }: Controls & { labe
     </div>;
 }
 
-export function ExperienceEditor({ item, ...controls }: Controls & { item?: Experience }) {
+export function ExperienceEditor({ item, reviewAnswer, ...controls }: Controls & { item?: Experience; reviewAnswer?: boolean }) {
     const [current, setCurrent] = useState(item?.end === "present");
     const [start, setStart] = useState(item?.start ?? "");
     return <form className="cp-editor" autoComplete="off" onSubmit={event => {
@@ -78,8 +78,8 @@ export function ExperienceEditor({ item, ...controls }: Controls & { item?: Expe
             <input type="checkbox" checked={current} onChange={e => setCurrent(e.target.checked)}/>I still work here or on this project
         </label>
         {item && <p>Changes to this experience require its confirmed bullets to be reviewed again.</p>}
-        <Actions {...controls} label={item ? "Save changes" : "Save experience"}
-            remove={item && { action: "deleteExperience", id: item.id }}/>
+        <Actions {...controls} label={reviewAnswer ? "Review answer" : item ? "Save changes" : "Save experience"}
+            remove={!reviewAnswer && item ? { action: "deleteExperience", id: item.id } : undefined}/>
     </form>;
 }
 
