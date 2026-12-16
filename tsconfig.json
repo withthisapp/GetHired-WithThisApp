@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["apps/*/src", "apps/*/vite.config.ts", "packages-browser", "packages-ui", "scripts"]
+  "include": ["apps/*/src", "apps/*/vite.config.ts", "packages-agent", "packages-browser", "packages-career", "packages-ui", "scripts"]
 }

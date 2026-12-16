@@ -6,6 +6,7 @@
   "dependencies": {
     "@get-hired/browser-core": "workspace:*",
     "@get-hired/browser-navigation": "workspace:*",
+    "@get-hired/ui-brand": "workspace:*",
     "@sudoui-react/button": "catalog:",
     "lucide-react": "catalog:"
   },

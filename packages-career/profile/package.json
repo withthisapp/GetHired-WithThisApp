@@ -1,0 +1,13 @@
+{
+  "name": "@get-hired/career-profile",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./evidence": "./src/evidence.ts"
+  },
+  "dependencies": {
+    "@get-hired/career-tags": "workspace:*",
+    "zod": "catalog:"
+  }
+}

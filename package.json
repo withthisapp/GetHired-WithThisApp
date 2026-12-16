@@ -10,7 +10,7 @@
     "dev": "pnpm build && pnpm --filter @get-hired/desktop start",
     "build": "pnpm --filter @get-hired/desktop build",
     "compile": "tsc --noEmit",
-    "test": "node --test \"packages-browser/*/test/*.test.ts\"",
+    "test": "node --test \"packages-{agent,browser,career}/*/test/*.test.ts\"",
     "smoke": "pnpm build && node scripts/testing/smoke.ts",
     "validate": "pnpm compile && pnpm test && pnpm build && node scripts/maintenance/organize.ts check",
     "changeset": "node scripts/release/changeset.ts",

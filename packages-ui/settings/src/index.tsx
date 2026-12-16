@@ -1,0 +1,110 @@
+/**
+ * @author GetHired Contributers
+ * @package UI Settings
+ * @namespace Root
+ * @description Index
+ */
+
+import { resumeModel, type SettingsAPI, type SettingsResult, type SettingsState } from "@get-hired/agent-settings";
+import { SudoButton } from "@sudoui-react/button/styled";
+import { Check, KeyRound, LockKeyhole, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import "./settings.css";
+
+const errors = {
+    invalidKey: "Enter an API key without spaces or line breaks.",
+    storage: "Could not access local settings. Check your device and try again.",
+};
+const labels = { empty: "No key saved", configured: "Key saved", locked: "Key locked", unavailable: "Storage unavailable" };
+
+export function SettingsPage({ settings }: { settings: SettingsAPI }) {
+    const key = useRef<HTMLInputElement>(null);
+    const [data, setData] = useState<SettingsState>();
+    const [busy, setBusy] = useState(false);
+    const [removing, setRemoving] = useState(false);
+    const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+
+    async function run(operation: () => Promise<SettingsResult>, message = "") {
+        setBusy(true);
+        setError("");
+        setNotice("");
+        try {
+            const result = await operation();
+            if (result.state === "error") {
+                setError(errors[result.reason]);
+                return;
+            }
+            setData(result);
+            setRemoving(false);
+            if (result.state === "configured" || result.state === "empty") setNotice(message);
+        } catch {
+            setError(errors.storage);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    useEffect(() => { void run(settings.read); }, [settings]);
+    const configured = data?.state === "configured";
+    const locked = data?.state === "locked";
+    const editable = configured || data?.state === "empty";
+
+    return <article className="gh-settings">
+        <h1>Settings</h1>
+        <p>Bring your own API key to configure AI features on this device.</p>
+        <section aria-labelledby="ai-heading" aria-busy={busy}>
+            <header>
+                <KeyRound size={21}/>
+                <div><h2 id="ai-heading">OpenAI</h2><p>Personal API key</p></div>
+                {data && <span data-state={data.state}>{configured && <Check size={14}/>}{labels[data.state]}</span>}
+            </header>
+            <p className="gh-model-note"><strong>{resumeModel.name}</strong> with {resumeModel.reasoning.effort} reasoning effort analyzes jobs and drafts answers from your confirmed experience. GPT-6 Luna matches form fields and ranks relevant bullets. Requests use your OpenAI account.</p>
+            {editable && !removing && <form autoComplete="off" onSubmit={event => {
+                event.preventDefault();
+                if (busy || !key.current) return;
+                const apiKey = key.current.value;
+                key.current.value = "";
+                void run(() => settings.save({ apiKey }), "API key saved on this device.");
+            }}>
+                <div className="gh-setting">
+                    <label htmlFor="ai-key">API key</label>
+                    <input id="ai-key" type="password" ref={key} autoComplete="off" spellCheck={false} required
+                        disabled={busy} maxLength={1024} placeholder={configured ? "Paste a new key to replace the saved one" : "Paste your OpenAI API key"}
+                        onInput={() => { setNotice(""); setError(""); }}/>
+                </div>
+                <div className="gh-settings-actions">
+                    {configured && <SudoButton type="button" variant="ghost" className="gh-remove-key" isDisabled={busy}
+                        onClick={() => { setNotice(""); setError(""); setRemoving(true); }}><Trash2 size={15}/>Remove key</SudoButton>}
+                    <SudoButton type="submit" isDisabled={busy}>{busy ? "Saving…" : configured ? "Replace key" : "Save key"}</SudoButton>
+                </div>
+            </form>}
+            {removing && <div className="gh-settings-message">
+                <h3>Remove your API key?</h3>
+                <p>This removes the saved key from this device. The key stays active with OpenAI.</p>
+                <div className="gh-settings-actions">
+                    <SudoButton type="button" variant="outline" isDisabled={busy}
+                        onClick={() => { setRemoving(false); setError(""); }}>Cancel</SudoButton>
+                    <SudoButton type="button" variant="destructive" isDisabled={busy}
+                        onClick={() => run(settings.remove, "Local key removed.")}>Confirm removal</SudoButton>
+                </div>
+            </div>}
+            {!editable && !removing && <div className="gh-settings-message">
+                {data && <p role="alert">{locked
+                    ? "Your saved settings could not be decrypted. Unlock your system key store and retry, or remove the saved settings."
+                    : "Secure storage is unavailable. Unlock your system key store before saving a key."}</p>}
+                {!data && busy && <p role="status">Reading local settings…</p>}
+                {(data || error) && <div className="gh-settings-actions">
+                    {locked && <SudoButton type="button" variant="ghost" className="gh-remove-key" isDisabled={busy}
+                        onClick={() => setRemoving(true)}>Remove key</SudoButton>}
+                    <SudoButton type="button" variant="outline" isDisabled={busy} onClick={() => run(settings.read)}>Retry</SudoButton>
+                </div>}
+            </div>}
+            {error && <p role="alert" className="gh-settings-error">{error}</p>}
+            {notice && <p role="status" className="gh-settings-notice">{notice}</p>}
+        </section>
+        <div className="gh-settings-privacy"><LockKeyhole size={16}/>
+            <p>Your key is encrypted on this device. Saving it makes no API request and does not verify the key.</p>
+        </div>
+    </article>;
+}

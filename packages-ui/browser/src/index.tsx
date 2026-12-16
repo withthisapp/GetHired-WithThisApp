@@ -7,9 +7,10 @@
 
 import { sites, type BrowserAPI, type PageState, type Site } from "@get-hired/browser-core";
 import { secureURL } from "@get-hired/browser-navigation/url";
+import wordmark from "@get-hired/ui-brand/wordmark.svg?no-inline";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { ArrowLeft, ArrowRight, Globe2, House, LayoutGrid, PanelLeftClose, PanelLeftOpen,
-    RotateCw, ShieldCheck, X } from "lucide-react";
+    RotateCw, Settings, UserRound, X } from "lucide-react";
 import { useState, type ReactNode, type RefObject } from "react";
 import "./browser.css";
 
@@ -19,25 +20,19 @@ export function SiteMark({ name }: { name: Site }) {
     return <span className="gh-mark" data-site={name} aria-hidden="true">{monograms[name]}</span>;
 }
 
-function Brand() {
-    return <div className="gh-brand">
-        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="9" fill="var(--sidebar-primary)"/>
-            <path d="M5 14.3 26.5 6 19 26l-4.2-7.7 7-8-9.3 6.7z" fill="#102f2f"/>
-            <path d="m12.5 19 2.5 4.4-2.5 2z" fill="#256153"/>
-        </svg>
-        <span>Get Hired</span>
-    </div>;
-}
+export type WorkspaceScreen = "Overview" | "Career profile" | "Settings";
 
-export function Sidebar({ active, browser, children }: {
+export function Sidebar({ active, browser, children, screen, onScreen }: {
     active: Site | null; browser: BrowserAPI; children: ReactNode;
+    screen: WorkspaceScreen;
+    onScreen: (screen: WorkspaceScreen) => void;
 }) {
     return <aside className="gh-sidebar">
-        <Brand/>
+        <img className="gh-brand" src={wordmark} width="363" height="319"
+            alt="Get Hired with this app" title="get-hired.withthis.app"/>
         <nav aria-label="Workspace">
-            <button type="button" aria-label="Overview" title="Overview" aria-current={!active ? "page" : undefined}
-                onClick={() => browser.select(null)}>
+            <button type="button" aria-label="Overview" title="Overview" aria-current={!active && screen === "Overview" ? "page" : undefined}
+                onClick={() => onScreen("Overview")}>
                 <LayoutGrid size={17}/><span>Overview</span>
             </button>
             <h2>Job sites</h2>
@@ -49,7 +44,18 @@ export function Sidebar({ active, browser, children }: {
                 </button>)}
         </nav>
         {children}
-        <footer title="Local profile"><ShieldCheck size={17}/><span>Local profile</span></footer>
+        <footer>
+            <button type="button" aria-label="Career profile" title="Career profile"
+                aria-current={!active && screen === "Career profile" ? "page" : undefined}
+                onClick={() => onScreen("Career profile")}>
+                <UserRound size={17}/><span>Career profile</span>
+            </button>
+            <button type="button" aria-label="Settings" title="Settings"
+                aria-current={!active && screen === "Settings" ? "page" : undefined}
+                onClick={() => onScreen("Settings")}>
+                <Settings size={17}/><span>Settings</span>
+            </button>
+        </footer>
     </aside>;
 }
 

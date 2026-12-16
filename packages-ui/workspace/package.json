@@ -4,8 +4,13 @@
   "type": "module",
   "exports": "./src/index.tsx",
   "dependencies": {
+    "@get-hired/agent-assistant": "workspace:*",
+    "@get-hired/agent-settings": "workspace:*",
     "@get-hired/browser-core": "workspace:*",
+    "@get-hired/career-profile": "workspace:*",
     "@get-hired/ui-browser": "workspace:*",
+    "@get-hired/ui-career": "workspace:*",
+    "@get-hired/ui-settings": "workspace:*",
     "@sudoui-react/button": "catalog:",
     "@sudoui-react/native-select": "catalog:",
     "@sudoui-react/tooltip": "catalog:",

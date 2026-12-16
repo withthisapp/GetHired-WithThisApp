@@ -147,6 +147,8 @@ button.gh-export:hover { background:var(--primary-hover); }
     .gh-matrix thead th { height:40px; }
     .gh-matrix tbody tr { height:clamp(54px,8.3vh,64px); }
     .gh-note { margin-top:12px; }
+}
+@media(max-height:870px) {
     .gh-checklist > div { margin-block:5px; }
     .gh-checklist p { margin-block:7px; }
 }

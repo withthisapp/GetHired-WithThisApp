@@ -1,0 +1,48 @@
+.gh-settings {
+    max-width:820px;
+    margin:auto;
+    padding:clamp(24px,4vh,44px) clamp(24px,3.4vw,54px);
+    color:var(--foreground);
+}
+.gh-settings h1 { font-size:30px; line-height:1.24; font-weight:690; letter-spacing:-1px; }
+.gh-settings p { color:var(--muted-foreground); line-height:1.55; }
+.gh-settings > p { margin-top:6px; }
+.gh-settings section {
+    background:var(--card-background);
+    border:1px solid var(--border);
+    border-radius:var(--panel-radius);
+    margin:26px 0 18px;
+    padding:0 28px 24px;
+}
+.gh-settings header, .gh-settings-actions, .gh-settings-privacy, .gh-settings header span {
+    display:flex; align-items:center; gap:12px;
+}
+.gh-settings header { padding:22px 0; border-bottom:1px solid var(--border); }
+.gh-settings header > svg { color:var(--pass); background:color-mix(in srgb,var(--pass) 9%,transparent); padding:10px; width:42px; height:42px; border-radius:11px; }
+.gh-settings h2 { font-size:18px; font-weight:640; letter-spacing:-.35px; }
+.gh-settings header p, .gh-settings-privacy p { font-size:13px; }
+.gh-settings header span {
+    margin-left:auto; gap:5px; padding:5px 10px; border-radius:16px; font-size:12px; font-weight:550;
+    color:var(--muted-foreground); background:var(--muted-background);
+}
+.gh-settings [data-state=configured] { color:var(--pass); background:color-mix(in srgb,var(--pass) 10%,transparent); }
+.gh-settings :is([data-state=locked],[data-state=unavailable]) { color:var(--blocked); }
+.gh-setting, .gh-settings-message { margin-top:22px; }
+.gh-setting label { display:block; margin-bottom:7px; font-size:14px; font-weight:570; }
+.gh-settings .gh-model-note { margin-top:20px; text-wrap:pretty; }
+.gh-model-note strong { color:var(--foreground); font-weight:620; }
+.gh-setting input {
+    width:100%; min-width:0; padding:10px 12px; border:1px solid var(--input);
+    font:400 14px/1.5 var(--font-sans); color:var(--foreground);
+    background:var(--background); border-radius:var(--control-radius);
+}
+.gh-setting input:focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+.gh-settings-actions { justify-content:flex-end; margin-top:24px; }
+.gh-settings button[data-slot=button] { border-radius:var(--control-radius); font-weight:550; gap:7px; }
+.gh-settings .gh-remove-key { margin-right:auto; color:var(--fail); }
+.gh-settings .gh-settings-error, .gh-settings .gh-settings-notice { font-size:13px; margin-top:14px; }
+.gh-settings .gh-settings-error { color:var(--fail); }
+.gh-settings .gh-settings-notice { color:var(--pass); }
+.gh-settings-privacy { color:var(--muted-foreground); align-items:flex-start; gap:8px; }
+.gh-settings-privacy svg { margin-top:2px; }
+.gh-settings-message h3 { font-weight:600; margin-bottom:5px; }

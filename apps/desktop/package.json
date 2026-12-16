@@ -10,17 +10,23 @@
     "build": "vite build --base ./ --outDir dist/ui && esbuild main=src/main/index.ts preload=src/preload/index.ts --platform=node --bundle --external:electron --outdir=dist --out-extension:.js=.cjs"
   },
   "dependencies": {
+    "@get-hired/agent-assistant": "workspace:*",
+    "@get-hired/agent-settings": "workspace:*",
     "@get-hired/browser-core": "workspace:*",
     "@get-hired/browser-environment": "workspace:*",
     "@get-hired/browser-navigation": "workspace:*",
     "@get-hired/browser-permissions": "workspace:*",
     "@get-hired/browser-session": "workspace:*",
+    "@get-hired/career-profile": "workspace:*",
+    "@get-hired/career-storage": "workspace:*",
     "@get-hired/ui-theme": "workspace:*",
     "@get-hired/ui-workspace": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@get-hired/ui-brand": "workspace:*",
+    "@resvg/resvg-js": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "electron": "catalog:",

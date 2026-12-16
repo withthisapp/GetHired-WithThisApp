@@ -23,7 +23,7 @@ function collect(directory: string) {
         if (["node_modules", "dist", "coverage", ".git", ".turbo"].includes(entry.name)) continue;
         const file = directory + "/" + entry.name;
         if (entry.isDirectory()) collect(file);
-        else if (entry.isFile() && /\.(?:[cm]?[jt]sx?|css|html|mk|json)$/.test(file)) paths.push(file);
+        else if (entry.isFile() && /\.(?:[cm]?[jt]sx?|css|html|mk|json|svg)$/.test(file)) paths.push(file);
     }
 }
 
@@ -50,7 +50,8 @@ function header(path: string) {
         !/^ \* @(author|package|namespace|description) /.test(line));
     const parts = dirname(path).split("/");
     const scripts = parts[0] === "scripts";
-    const family = parts[0] === "packages-ui" ? "UI " : parts[0] === "packages-browser" ? "Browser " : "";
+    const family = parts[0] === "packages-ui" ? "UI " :
+        parts[0].startsWith("packages-") ? title(parts[0].slice("packages-".length)) + " " : "";
     const group = scripts ? "Scripts" : family + title(parts[1]);
     const namespace = parts.slice(scripts ? 0 : 2).filter(part => part !== "src")
         .map(part => title(part).replaceAll(" ", "")).join("_") || "Root";
@@ -62,7 +63,7 @@ function header(path: string) {
     ].join("\n"));
 }
 
-for (const dir of ["apps", "packages-browser", "packages-ui", "scripts", "make"]) collect(dir);
+for (const dir of ["apps", "packages-agent", "packages-browser", "packages-career", "packages-ui", "scripts", "make"]) collect(dir);
 paths.sort();
 if (sort || action === "sort-dependencies") {
     for (const path of paths.filter(path => basename(path) === "package.json")) {

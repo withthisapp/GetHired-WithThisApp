@@ -1,0 +1,12 @@
+{
+  "name": "@get-hired/agent-settings",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./store": "./src/store.ts"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

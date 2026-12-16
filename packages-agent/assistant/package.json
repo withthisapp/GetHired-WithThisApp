@@ -1,0 +1,14 @@
+{
+  "name": "@get-hired/agent-assistant",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./service": "./src/service.ts"
+  },
+  "dependencies": {
+    "@get-hired/agent-settings": "workspace:*",
+    "@get-hired/career-profile": "workspace:*",
+    "zod": "catalog:"
+  }
+}

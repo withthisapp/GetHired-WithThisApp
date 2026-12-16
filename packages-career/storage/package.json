@@ -1,0 +1,10 @@
+{
+  "name": "@get-hired/career-storage",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@get-hired/career-profile": "workspace:*",
+    "@get-hired/career-tags": "workspace:*"
+  }
+}

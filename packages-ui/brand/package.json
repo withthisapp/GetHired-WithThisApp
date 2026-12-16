@@ -1,0 +1,8 @@
+{
+  "name": "@get-hired/ui-brand",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./wordmark.svg": "./src/wordmark.svg"
+  }
+}

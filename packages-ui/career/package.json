@@ -1,0 +1,21 @@
+{
+  "name": "@get-hired/ui-career",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.tsx",
+  "dependencies": {
+    "@get-hired/career-profile": "workspace:*",
+    "@get-hired/career-tags": "workspace:*",
+    "@sudoui-react/button": "catalog:",
+    "@sudoui-react/native-select": "catalog:",
+    "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:"
+  }
+}

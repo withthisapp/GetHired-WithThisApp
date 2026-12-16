@@ -1,0 +1,230 @@
+/**
+ * @author GetHired Contributers
+ * @package Career Profile
+ * @namespace Root
+ * @description Index
+ */
+
+import { z } from "zod";
+import { displayName, matchesTag, nameKey, nameLimit, separator, tagLimit, tagTypes, type TagName } from "@get-hired/career-tags";
+
+const id = z.uuid();
+const revision = z.int().nonnegative();
+const timestamp = z.iso.datetime();
+const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
+const label = z.string().trim().min(1).max(150);
+
+const experienceFields = z.strictObject({
+    title: label,
+    organization: label,
+    start: month.or(z.literal("")),
+    end: month.or(z.literal("")).or(z.literal("present")),
+}).refine(({ start, end }) => !end || !start || end === "present" || end >= start, {
+    message: "End month must be on or after the start month.", path: ["end"],
+});
+
+const name = z.string().refine(value => !separator.test(value)).transform(displayName).pipe(z.string().min(1).max(nameLimit));
+const type = z.enum(tagTypes);
+const kind = z.enum([...tagTypes, "unclassified"]);
+const tagName = z.strictObject({ name, type });
+const tagFields = tagName.extend({
+    aliases: z.array(name).max(tagLimit),
+    description: z.string().trim().max(500),
+});
+const tag = tagFields.extend({ id, type: kind });
+const link = z.strictObject({
+    tagId: id,
+    origin: z.enum(["user", "agent"]),
+    status: z.enum(["suggested", "accepted", "rejected"]),
+});
+const factFields = z.strictObject({
+    statement: z.string().trim().min(1).max(1500),
+    tags: z.array(tagName).max(tagLimit),
+    source: z.strictObject({
+        type: z.enum(["personal", "resume", "conversation", "document"]),
+        reference: z.string().trim().max(500),
+    }).refine(s => s.type === "personal" || s.reference.length > 0),
+});
+
+const status = z.enum(["unconfirmed", "confirmed", "disputed", "rejected"]);
+const experience = experienceFields.safeExtend({ id });
+const record = factFields.omit({ tags: true }).extend({
+    id, experienceId: id, status, confirmedAt: timestamp.nullable(),
+    createdAt: timestamp, updatedAt: timestamp,
+});
+const fact = record.extend({ tags: z.array(link) })
+    .refine(f => (f.status === "confirmed") === (f.confirmedAt !== null));
+
+export const profileSchema = z.strictObject({
+    revision, experiences: z.array(experience), facts: z.array(fact), tags: z.array(tag),
+}).refine(profile => {
+    const owners = new Set(profile.experiences.map(e => e.id));
+    const ids = new Set(profile.tags.map(t => t.id));
+    const keys = profile.tags.flatMap(t => [t.name, ...t.aliases].map(word => t.type + ":" + nameKey(word)));
+    return ids.size === profile.tags.length && new Set(keys).size === keys.length &&
+        owners.size === profile.experiences.length && new Set(profile.facts.map(f => f.id)).size === profile.facts.length &&
+        profile.facts.every(f => owners.has(f.experienceId) && f.tags.every(t => ids.has(t.tagId)) &&
+            new Set(f.tags.map(t => t.tagId)).size === f.tags.length);
+});
+
+export type CareerTag = z.infer<typeof tag>;
+export type TagLink = z.infer<typeof link>;
+
+function resolveTag(tags: CareerTag[], input: TagName) {
+    let tag = tags.find(t => matchesTag(t, input));
+    if (!tag) {
+        tag = { ...input, id: crypto.randomUUID(), aliases: [], description: "" };
+        tags.push(tag);
+    }
+    return tag.id;
+}
+
+// Both historical formats are accepted only during the SQLite migration.
+export function migrateProfile(input: unknown): CareerProfile {
+    const old = z.strictObject({
+        revision, experiences: z.array(experience), facts: z.array(z.union([
+            record.extend({ keywords: z.array(name).max(tagLimit) }),
+            record.extend({ category: z.enum(["contribution", "outcome", "skill"]) })
+                .transform(({ category, ...values }) => ({ ...values, keywords: [] as string[] })),
+        ])),
+    }).parse(input);
+    const tags: CareerTag[] = [];
+    const facts = old.facts.map(({ keywords, ...values }) => {
+        const ids = new Set(keywords.map(name => resolveTag(tags, { type: "unclassified", name })));
+        return { ...values, tags: [...ids].map(tagId => ({ tagId, origin: "user", status: "accepted" })) };
+    });
+    return profileSchema.parse({ ...old, facts, tags });
+}
+
+const changeSchema = z.discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("editTag"), id, fields: tagFields }),
+    z.strictObject({ action: z.literal("deleteTag"), id }),
+    z.strictObject({ action: z.literal("suggestTag"), id, tag: tagName }),
+    z.strictObject({ action: z.literal("reviewTag"), id, tagId: id, status: z.enum(["accepted", "rejected"]) }),
+    z.strictObject({ action: z.literal("addExperience"), fields: experienceFields }),
+    z.strictObject({ action: z.literal("editExperience"), id, fields: experienceFields }),
+    z.strictObject({ action: z.literal("deleteExperience"), id }),
+    z.strictObject({ action: z.literal("addFact"), experienceId: id, fields: factFields }),
+    z.strictObject({ action: z.literal("editFact"), id, fields: factFields }),
+    z.strictObject({ action: z.literal("reviewFact"), id, status }),
+    z.strictObject({ action: z.literal("deleteFact"), id }),
+]);
+
+export const updateSchema = z.strictObject({ revision, change: changeSchema });
+export type CareerProfile = z.infer<typeof profileSchema>;
+export type Experience = z.infer<typeof experience>;
+export type CareerFact = z.infer<typeof fact>;
+export type CareerChange = z.infer<typeof changeSchema>;
+export type CareerUpdate = z.infer<typeof updateSchema>;
+export type CareerResult = { ok: true; profile: CareerProfile } |
+    { ok: false; reason: "conflict" | "duplicateTag" | "invalid" | "unavailable" };
+
+export interface CareerAPI {
+    read(): Promise<CareerResult>;
+    update(request: CareerUpdate): Promise<CareerResult>;
+}
+
+export class DuplicateTag extends Error {}
+
+// Only an explicit review can confirm a statement. A correction never inherits approval.
+export function applyChange(current: CareerProfile, change: CareerChange): CareerProfile {
+    const now = new Date().toISOString();
+    const profile = structuredClone(current);
+    const reset = { status: "unconfirmed", confirmedAt: null, updatedAt: now } as const;
+    function find<T extends { id: string }>(records: T[], id: string) {
+        const item = records.find(record => record.id === id);
+        if (!item) throw new Error("Unknown career record");
+        return item;
+    }
+    function assignTags(inputs: TagName[], previous: TagLink[] = []) {
+        const selected = new Set(inputs.map(input => resolveTag(profile.tags, input)));
+        const links: TagLink[] = [];
+        for (const link of previous) {
+            const tag = find(profile.tags, link.tagId);
+            if (tag.type === "unclassified") links.push(link);
+            else if (selected.delete(link.tagId)) links.push({ ...link, status: "accepted" });
+            else if (link.origin === "agent") {
+                links.push(link.status === "accepted" ? { ...link, status: "rejected" } : link);
+            }
+        }
+        for (const tagId of selected) links.push({ tagId, origin: "user", status: "accepted" });
+        return links;
+    }
+    switch (change.action) {
+        case "editTag": {
+            const { type, name, aliases } = change.fields;
+            const keys = [name, ...aliases].map(nameKey);
+            if (new Set(keys).size !== keys.length || profile.tags.some(t => t.id !== change.id &&
+                t.type === type && [t.name, ...t.aliases].some(word => keys.includes(nameKey(word))))) {
+                throw new DuplicateTag();
+            }
+            Object.assign(find(profile.tags, change.id), change.fields);
+            break;
+        }
+        case "deleteTag":
+            find(profile.tags, change.id);
+            profile.tags = profile.tags.filter(t => t.id !== change.id);
+            for (const fact of profile.facts) fact.tags = fact.tags.filter(t => t.tagId !== change.id);
+            break;
+        case "suggestTag": {
+            const fact = find(profile.facts, change.id);
+            const tagId = resolveTag(profile.tags, change.tag);
+            if (!fact.tags.some(t => t.tagId === tagId)) fact.tags.push({ tagId, origin: "agent", status: "suggested" });
+            break;
+        }
+        case "reviewTag": {
+            const fact = find(profile.facts, change.id);
+            const link = fact.tags.find(t => t.tagId === change.tagId && t.status === "suggested");
+            if (!link) throw new Error("Unknown suggestion");
+            link.status = change.status;
+            break;
+        }
+        case "addExperience":
+            profile.experiences.unshift({ ...change.fields, id: crypto.randomUUID() });
+            break;
+        case "editExperience": {
+            const item = find(profile.experiences, change.id);
+            const { title, organization, start, end } = change.fields;
+            if (item.title === title && item.organization === organization && item.start === start && item.end === end) break;
+            Object.assign(item, change.fields);
+            for (const fact of profile.facts) {
+                if (fact.experienceId === change.id && fact.status === "confirmed") Object.assign(fact, reset);
+            }
+            break;
+        }
+        case "deleteExperience":
+            find(profile.experiences, change.id);
+            profile.experiences = profile.experiences.filter(e => e.id !== change.id);
+            profile.facts = profile.facts.filter(f => f.experienceId !== change.id);
+            break;
+        case "addFact":
+            find(profile.experiences, change.experienceId);
+            profile.facts.push({
+                ...change.fields, tags: assignTags(change.fields.tags), id: crypto.randomUUID(), experienceId: change.experienceId, createdAt: now, ...reset,
+            });
+            break;
+        case "editFact": {
+            const item = find(profile.facts, change.id);
+            const { statement, source } = change.fields;
+            const tags = assignTags(change.fields.tags, item.tags);
+            if (item.statement !== statement || item.source.type !== source.type || item.source.reference !== source.reference) {
+                Object.assign(item, { statement, source, tags }, reset);
+            } else if (tags.length !== item.tags.length || tags.some((t, i) => t.tagId !== item.tags[i].tagId || t.status !== item.tags[i].status)) {
+                // Tags help retrieve a statement and never change its review status.
+                Object.assign(item, { tags, updatedAt: now });
+            }
+            break;
+        }
+        case "reviewFact":
+            Object.assign(find(profile.facts, change.id), {
+                status: change.status, updatedAt: now, confirmedAt: change.status === "confirmed" ? now : null,
+            });
+            break;
+        case "deleteFact":
+            find(profile.facts, change.id);
+            profile.facts = profile.facts.filter(f => f.id !== change.id);
+            break;
+    }
+    profile.revision++;
+    return profile;
+}

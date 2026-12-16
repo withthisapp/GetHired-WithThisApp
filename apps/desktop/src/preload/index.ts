@@ -6,11 +6,33 @@
  */
 
 import { contextBridge, ipcRenderer } from "electron";
+import type { AssistantAPI } from "@get-hired/agent-assistant";
+import type { SettingsAPI } from "@get-hired/agent-settings";
 import type { BrowserAPI, PageState, Shortcut } from "@get-hired/browser-core";
+import type { CareerAPI } from "@get-hired/career-profile";
+
+const assistant: AssistantAPI = {
+    run: request => ipcRenderer.invoke("assistant:run", request),
+    cancel: () => ipcRenderer.send("assistant:cancel"),
+};
+contextBridge.exposeInMainWorld("assistant", assistant);
+
+const aiSettings: SettingsAPI = {
+    read: () => ipcRenderer.invoke("ai:settings", { action: "read" }),
+    save: input => ipcRenderer.invoke("ai:settings", { action: "save", input }),
+    remove: () => ipcRenderer.invoke("ai:settings", { action: "remove" }),
+};
+contextBridge.exposeInMainWorld("aiSettings", aiSettings);
+
+const career: CareerAPI = {
+    read: () => ipcRenderer.invoke("career:read"),
+    update: request => ipcRenderer.invoke("career:update", request),
+};
+contextBridge.exposeInMainWorld("career", career);
 
 const browser: BrowserAPI = {
     modifier: process.platform === "darwin" ? "⌘" : "Ctrl+",
-    setViewport: (left, top) => ipcRenderer.send("viewport", left, top),
+    setViewport: (left, top, width) => ipcRenderer.send("viewport", left, top, width),
     onShortcut(listener) {
         const receive = (_: unknown, action: Shortcut) => listener(action);
         ipcRenderer.on("shortcut", receive);

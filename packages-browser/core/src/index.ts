@@ -32,7 +32,7 @@ export type Shortcut = "toggle-sidebar" | "focus-address";
 export interface BrowserAPI {
     modifier: string;
     onShortcut(listener: (action: Shortcut) => void): () => void;
-    setViewport(left: number, top: number): void;
+    setViewport(left: number, top: number, width: number): void;
     versions: { electron: string; chromium: string };
     select(site: Site | null): void;
     navigate(url: string): void;
