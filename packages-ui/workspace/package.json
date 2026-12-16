@@ -1,0 +1,22 @@
+{
+  "name": "@get-hired/ui-workspace",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.tsx",
+  "dependencies": {
+    "@get-hired/browser-core": "workspace:*",
+    "@get-hired/ui-browser": "workspace:*",
+    "@sudoui-react/button": "catalog:",
+    "@sudoui-react/native-select": "catalog:",
+    "@sudoui-react/tooltip": "catalog:",
+    "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:"
+  }
+}

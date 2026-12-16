@@ -1,0 +1,47 @@
+@import "@sudoui-react/theme/styles.css";
+
+:root {
+    color-scheme: light dark;
+    font: 14px/1.45 var(--font-sans);
+    --background: light-dark(#f7f9fb, #111719);
+    --foreground: light-dark(#19292e, #e6efef);
+    --card-background: light-dark(#fff, #1a2226);
+    --card-foreground: var(--foreground);
+    --muted-background: light-dark(#f2f5f7, #222e32);
+    --muted-foreground: light-dark(#5e7079, #a7b9c1);
+    --accent-background: light-dark(#eaf1f2, #29393f);
+    --accent-foreground: var(--foreground);
+    --primary-background: light-dark(#116957, #76e1be);
+    --primary-foreground: light-dark(#fff, #0a322c);
+    --primary-hover: light-dark(#0c5246, #a5eed6);
+    --border: light-dark(#dee5e8, #334045);
+    --input: light-dark(#d5dfe3, #45565e);
+    --ring: light-dark(#117864, #72e0bd);
+    --sidebar: light-dark(#152c30, #101e22);
+    --sidebar-foreground: #d5e1e2;
+    --sidebar-muted: #9fb6b9;
+    --sidebar-primary: #7ae9bf;
+    --sidebar-accent: #234844;
+    --sidebar-border: #30484d;
+    --sidebar-ring: var(--sidebar-primary);
+    --pass: light-dark(#087558, #79e6bf);
+    --fail: light-dark(#bb3647, #ff939c);
+    --blocked: light-dark(#a05a04, #f7bd76);
+    --na: light-dark(#596783, #bbcaec);
+    --panel-radius: 14px;
+    --control-radius: 8px;
+    --sidebar-width: 228px;
+    --rail-width: 64px;
+    --bar-height: 54px;
+}
+
+body { margin:0; overflow:hidden; background:var(--background); color:var(--foreground); }
+button, select { cursor:pointer; }
+button:disabled { cursor:default; opacity:.42; }
+button:focus-visible, select:focus-visible {
+    outline:2px solid var(--ring);
+    outline-offset:2px;
+}
+svg { flex:none; }
+button, kbd, h1, h2, th, .gh-brand { user-select:none; }
+kbd { font:500 12px var(--font-sans); font-variant-numeric:tabular-nums; }

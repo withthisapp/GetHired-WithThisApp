@@ -1,0 +1,40 @@
+{
+  "name": "@get-hired/root",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.3.4",
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "scripts": {
+    "dev": "pnpm build && pnpm --filter @get-hired/desktop start",
+    "build": "pnpm --filter @get-hired/desktop build",
+    "compile": "tsc --noEmit",
+    "test": "node --test \"packages-browser/*/test/*.test.ts\"",
+    "smoke": "pnpm build && node scripts/testing/smoke.ts",
+    "validate": "pnpm compile && pnpm test && pnpm build && node scripts/maintenance/organize.ts check",
+    "changeset": "node scripts/release/changeset.ts",
+    "version:dry-run": "changeset status --verbose --allow-no-changes",
+    "version:packages": "changeset version --allow-no-changes",
+    "comment": "node scripts/maintenance/organize.ts comment",
+    "refresh-cloc": "node scripts/maintenance/organize.ts refresh-cloc",
+    "cloc": "node scripts/maintenance/organize.ts cloc",
+    "sort-all": "node scripts/maintenance/organize.ts sort-all",
+    "sort-workspace": "node scripts/maintenance/organize.ts sort-workspace",
+    "sort-dependencies": "node scripts/maintenance/organize.ts sort-dependencies",
+    "organize": "node scripts/maintenance/organize.ts organize",
+    "sort": "pnpm sort-all",
+    "depcheck": "pnpm outdated -r",
+    "update-dependencies": "pnpm update -r --latest --save-exact",
+    "update-all": "pnpm update-dependencies",
+    "ud": "pnpm update -r && pnpm dedupe",
+    "iud": "pnpm install --no-frozen-lockfile && pnpm ud"
+  },
+  "devDependencies": {
+    "@changesets/cli": "catalog:",
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "yaml": "catalog:"
+  }
+}

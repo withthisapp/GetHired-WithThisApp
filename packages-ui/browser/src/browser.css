@@ -1,0 +1,97 @@
+.gh-sidebar {
+    --ring:var(--sidebar-ring);
+    background:var(--sidebar);
+    color:var(--sidebar-foreground);
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    overflow:auto;
+    padding:0 12px;
+}
+.gh-sidebar > * { flex:none; }
+.gh-brand, .gh-sidebar nav button, .gh-sidebar footer { display:flex; align-items:center; gap:12px; }
+.gh-brand { padding:0 10px; height:66px; font-size:20px; color:#fff; letter-spacing:-.7px; font-weight:700; }
+.gh-sidebar nav button {
+    font:500 14px var(--font-sans);
+    height:40px;
+    padding:0 12px;
+    width:100%;
+    margin:2px 0;
+    border-radius:var(--control-radius);
+    white-space:nowrap;
+}
+.gh-sidebar nav button:first-child svg { margin-inline:2px; }
+.gh-sidebar nav button:hover { background:#ffffff0d; color:white; }
+.gh-sidebar nav button[aria-current] { background:var(--sidebar-accent); color:var(--sidebar-primary); }
+.gh-sidebar nav kbd { color:var(--sidebar-muted); margin-left:auto; }
+.gh-sidebar h2 {
+    color:var(--sidebar-muted);
+    padding:0 12px;
+    margin:22px 0 10px;
+    text-transform:uppercase;
+    font-size:11px;
+    font-weight:620;
+    letter-spacing:1.25px;
+}
+.gh-sidebar footer {
+    margin-top:auto;
+    height:56px;
+    padding:0 12px;
+    color:#bbced0;
+    border-top:1px solid var(--sidebar-border);
+    font-size:13px;
+}
+.gh-sidebar footer svg { color:var(--sidebar-primary); }
+.gh-mark {
+    width:34px;
+    aspect-ratio:1;
+    display:grid;
+    flex:none;
+    place-items:center;
+    color:white;
+    border-radius:26%;
+    font:bold 22px/1 Arial,sans-serif;
+    letter-spacing:-.04em;
+}
+.gh-sidebar .gh-mark { width:21px; font-size:15px; }
+.gh-mark[data-site=LinkedIn] { background:#0a66c2; }
+.gh-mark[data-site=Indeed] { background:#2646a2; font-style:italic; }
+.gh-mark[data-site=Workday] { background:#097eb4; }
+.gh-mark[data-site=Greenhouse] { background:#097661; font-family:Georgia,serif; padding-bottom:.16em; }
+.gh-mark[data-site=Lever] { background:#39394c; }
+.gh-mark[data-site=Ashby] { background:#7153be; font-family:Georgia,serif; }
+
+.gh-compact .gh-sidebar :is(.gh-brand span, nav button span:not(.gh-mark), kbd, footer span, section) { display:none; }
+.gh-compact .gh-sidebar :is(.gh-brand, nav button, footer) { justify-content:center; padding:0; }
+.gh-compact .gh-sidebar h2 { font-size:0; margin-block:12px; border-top:1px solid var(--sidebar-border); }
+
+.gh-toolbar { display:flex; align-items:center; gap:3px; min-width:0; flex:1; }
+.gh-tool, .gh-close { color:var(--muted-foreground); }
+button.gh-tool { width:32px; height:32px; border-radius:var(--control-radius); }
+.gh-tool:enabled:hover, .gh-close:hover { background:var(--accent-background); color:var(--foreground); }
+.gh-toolbar .address {
+    display:flex;
+    align-items:center;
+    gap:9px;
+    min-width:0;
+    flex:1;
+    margin:0 5px 0 10px;
+    padding:0 12px;
+    border-radius:var(--control-radius);
+    background:var(--muted-background);
+    color:var(--muted-foreground);
+    height:35px;
+}
+.gh-toolbar input { flex:1; min-width:0; font:400 14px var(--font-sans); color:var(--foreground); outline:none; }
+.gh-toolbar .address:focus-within { background:var(--card-background); outline:2px solid var(--ring); }
+.gh-toolbar .address:focus-within kbd { display:none; }
+.gh-toolbar .address:has([aria-invalid=true]) { outline-color:var(--fail); }
+.gh-toolbar small { color:var(--fail); }
+
+@media (max-height:800px) {
+    .gh-sidebar { gap:7px; }
+    .gh-brand { height:55px; }
+    .gh-sidebar nav button { height:34px; }
+    .gh-sidebar h2 { margin-block:12px 7px; }
+    .gh-sidebar footer { height:42px; }
+}

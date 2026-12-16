@@ -1,0 +1,77 @@
+# Common Skills Repository Policy
+
+## Repository profile
+
+Get Hired is a desktop browser for manual job application checks. Write artifacts
+in English and follow the user's language in conversation. Consult README.md and
+any applicable AGENTS.md. Run make validate from the root for standard checks.
+
+## Documentation and terminology
+
+README.md indexes the project and defines terminology and user workflows.
+Check apps/desktop, packages-browser and packages-ui for implementation details.
+Update relevant sections inline within the authorized scope. Future working/
+notes are temporary and non-authoritative. Audit context and prohibited
+documentation patterns are not configured.
+
+## Decision records
+
+Not configured. Follow the touched document for replacement links and keep
+README.md current independently of historical decisions.
+
+## Git repositories and commits
+
+Only Get Hired at `.` is included. No nested repositories or gitlink ordering
+apply. Exclude other roots, secrets and ignored paths (.gitignore) from inspection
+and staging. Inspect root status, diffs and recent subjects for authorized commit
+planning. Offer Compact, Balanced (default) and Detailed. Use the configured
+identity and English subjects matching recent history. Stage reviewed paths
+with git add -- or selected hunks only. Review the cached diff before committing.
+Push, amend and rebase require separate authorization.
+
+## Dependency maintenance
+
+From the root run nvm use (.nvmrc) and make install (frozen install and Electron
+download). See README.md, make/maintenance.mk, package.json and pnpm-workspace.yaml.
+All commands below run at the root.
+
+| Operation | Apply | Preview | Effects |
+| --- | --- | --- | --- |
+| Upgrade dependencies | make update-all | make depcheck reports outdated packages | Runs update-dependencies recursively with latest exact versions including majors |
+| Install/update/deduplicate | make iud | make iud ARGS=--dry-run prints the script only | Writable install then make ud for constrained updates and deduplication |
+| Update package manager/toolchain | Manual package.json pnpm pin review | Not supported | Automated update-self and update-actions are unconfigured |
+
+Do not repeat bundled steps. Observe the one-day release age and manual
+TypeScript review. Review affected manifests, strict workspace catalog and
+pnpm-lock.yaml together and run make validate. No additional recovery rules.
+
+## Version management
+
+README.md and make/release.mk describe the private desktop version owned by
+apps/desktop/package.json. Run from the full checkout root.
+
+| Operation | Command | Effects |
+| --- | --- | --- |
+| Record release input | make changeset TARGET=apps/desktop | Record desktop and shared browser changes under .changeset, default patch |
+| Preview versions | make version-dry-run | List pending notes and resulting version |
+| Apply versions | make version-packages | Changesets updates the desktop manifest and changelog and consumes notes |
+
+No notes leave versions unchanged. Review these outputs together and check for
+lockfile impact. No commit, tag or publication is bundled.
+
+## Push and CI
+
+Discover branch and upstream during authorized push work. No push effects
+documented. CI, workflow selection and completion rules are not configured
+(README.md).
+
+## Plan discussion and review
+
+Consult README.md, applicable instructions and source before asking. Keep
+authorized documentation updates inline. Independent plan review is disabled.
+
+## Handoff
+
+Use a descriptive Markdown filename in the OS temporary directory. Include
+outcome, verification and remaining work. Prefer repository-relative links
+and omit secrets and private local paths.

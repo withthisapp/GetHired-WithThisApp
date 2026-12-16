@@ -1,0 +1,35 @@
+packages:
+  - apps/*
+  - packages-browser/*
+  - packages-ui/*
+
+catalogMode: strict
+
+allowBuilds:
+  electron: true
+  esbuild: true
+
+catalog:
+  "@changesets/cli": 3.2.0
+  "@sudoui-react/button": 1.0.0
+  "@sudoui-react/native-select": 1.0.0
+  "@sudoui-react/theme": 1.0.0
+  "@sudoui-react/tooltip": 1.0.0
+  "@types/node": 24.13.2
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  electron: 45.7.0
+  esbuild: 0.28.2
+  lucide-react: 1.89.0
+  playwright: 1.66.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  typescript: 6.0.3
+  vite: 8.4.2
+  yaml: 2.9.1
+
+minimumReleaseAge: 1440
+
+update:
+  ignoreDeps:
+    - typescript

@@ -1,0 +1,30 @@
+{
+  "name": "@get-hired/desktop",
+  "productName": "Get Hired",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "vite build --base ./ --outDir dist/ui && esbuild main=src/main/index.ts preload=src/preload/index.ts --platform=node --bundle --external:electron --outdir=dist --out-extension:.js=.cjs"
+  },
+  "dependencies": {
+    "@get-hired/browser-core": "workspace:*",
+    "@get-hired/browser-environment": "workspace:*",
+    "@get-hired/browser-navigation": "workspace:*",
+    "@get-hired/browser-permissions": "workspace:*",
+    "@get-hired/browser-session": "workspace:*",
+    "@get-hired/ui-theme": "workspace:*",
+    "@get-hired/ui-workspace": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "electron": "catalog:",
+    "esbuild": "catalog:",
+    "vite": "catalog:"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@get-hired/browser-navigation",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./url": "./src/url.ts"
+  },
+  "dependencies": {
+    "@get-hired/browser-core": "workspace:*",
+    "@get-hired/browser-permissions": "workspace:*"
+  },
+  "peerDependencies": {
+    "electron": "catalog:"
+  }
+}

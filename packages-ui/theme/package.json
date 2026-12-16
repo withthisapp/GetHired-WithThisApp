@@ -1,0 +1,11 @@
+{
+  "name": "@get-hired/ui-theme",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./styles.css": "./src/styles.css"
+  },
+  "dependencies": {
+    "@sudoui-react/theme": "catalog:"
+  }
+}
