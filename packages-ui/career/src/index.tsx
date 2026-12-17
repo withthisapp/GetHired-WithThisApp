@@ -136,7 +136,6 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
     const item = entries.find(e => e.id === selected) ?? entries[0];
     const facts = profile.facts.filter(f => f.experienceId === item?.id);
     const confirmed = profile.facts.filter(f => f.status === "confirmed");
-    const defaults = confirmed.filter(f => !f.alternate).length;
     const browsing = view === "facts" || view === "addExperience" || view === "editExperience" || view === "addFact" || typeof view === "object";
     const editing = browsing && view !== "facts";
     const title = view === "details" ? "Personal information" : view === "preview" ? "Confirmed highlights" :
@@ -218,10 +217,7 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
                                 <p>{profile.facts.length ? "Confirmed " + confirmed.length + " of " + profile.facts.length :
                                     "Add bullets to jobs and projects, then confirm them for resumes and answers."}</p>
                                 {!!confirmed.length && <>
-                                    <div className="cp-stats">
-                                        <div><strong>{defaults}</strong>Default</div>
-                                        <div><strong>{confirmed.length - defaults}</strong>Optional</div>
-                                    </div>
+                                    <p>{confirmed.filter(f => f.starred).length} starred · AI prefers starred bullets when relevant.</p>
                                     <button type="button" className="cp-link" onClick={() => preview()}>View confirmed highlights <ArrowRight size={15}/></button>
                                 </>}
                             </section>}
@@ -266,7 +262,7 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
                                     </div>
                                     {related && <button type="button" className="cp-link cp-related" onClick={() => show("work", related.id)}>
                                         Related work · {related.title} · {related.organization}<ArrowRight size={14}/></button>}
-                                    {hasHighlights(item) && <Highlights key={item.id} {...controls} library={profile.tags} facts={facts} saved={savedFact}
+                                    {hasHighlights(item) && <Highlights key={item.id} {...controls} library={profile.tags} facts={facts}
                                         edit={fact => navigate(fact ?? "addFact")}/>}
                                 </>)}
                     </section>

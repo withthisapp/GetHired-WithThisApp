@@ -79,7 +79,7 @@ export function Suggestions({ career, version, profile, plan, details, change }:
     return <div className="rv-suggest">
         <h2>Resume suggestions</h2>
         {!result ? <>
-            <p>Review the highlights below. OpenAI receives their full text, section types and measured heights,
+            <p>Review the highlights below. OpenAI receives their full text, stars, section types and measured heights,
                 page usage, paper size, page limit, template, section order and any job description you add.
                 Contact fields and source files are excluded.</p>
             <details><summary>Review {points.length} highlights</summary>

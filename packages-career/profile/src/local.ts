@@ -9,7 +9,7 @@ import { names } from "@get-hired/career-tags";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import { contacts, hasHighlights, type Contact, type EntryKind } from "./index.ts";
-import { documentSchema, draftSchema, structuredFile, type ResumeDraft } from "./import.ts";
+import { documentSchema, extractedDocumentSchema, draftSchema, structuredFile, type ResumeDraft } from "./import.ts";
 
 // Read only explicit JSON Resume fields from the edited preview. Never follow
 // schema URLs, expand aliases, or treat unrelated config keys as career facts.
@@ -49,7 +49,7 @@ function month(value: string) {
 
 // Local import favors explicit labels and conventional resume headings over inferred facts.
 export function localDraft(input: unknown, folder = false): ResumeDraft {
-    const doc = documentSchema.parse(input);
+    const doc = (folder ? extractedDocumentSchema : documentSchema).parse(input);
     const draft: ResumeDraft = { id: crypto.randomUUID(), file: doc.file, skipped: 0, contacts: [], experiences: [], skills: [] };
     const schema = draftSchema.shape;
     function contact(field: Contact, value: string | undefined, page: number) {
@@ -91,7 +91,7 @@ export function localDraft(input: unknown, folder = false): ResumeDraft {
             if (!source) return;
             const bullets = [
                 ...source.highlights.map((statement, i) => ({ statement, sourceId: source.highlightIds[i] })),
-                ...(source.optionalHighlights ?? []).map(h => ({ statement: h.text, sourceId: h.id, alternate: true, keywords: h.tags })),
+                ...(source.optionalHighlights ?? []).map(h => ({ statement: h.text, sourceId: h.id, keywords: h.tags })),
             ];
             for (const b of bullets) {
                 const result = schema.experiences.element.shape.bullets.element.safeParse({

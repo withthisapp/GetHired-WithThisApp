@@ -9,7 +9,7 @@ import { entryLabels, type CareerFact, type CareerProfile, type CareerTag, type 
 import { confirmedTags, resumeEvidence } from "@get-hired/career-profile/evidence";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { SudoNativeSelect } from "@sudoui-react/native-select/styled";
-import { Check, Pencil, Plus } from "lucide-react";
+import { Check, Pencil, Plus, Star } from "lucide-react";
 import { useState } from "react";
 import { labels, sources, type Controls } from "./editors.tsx";
 import { BulletTags, kinds } from "./tags.tsx";
@@ -61,7 +61,14 @@ function Highlight({ fact, library, edit, save, busy }: Controls & {
     fact: CareerFact; library: CareerTag[]; edit: () => void;
 }) {
     return <li className="cp-fact" data-fact={fact.id}>
-        <p className="cp-statement">{fact.statement}</p>
+        <div className="cp-row cp-point">
+            <p id={"point-" + fact.id} className="cp-statement">{fact.statement}</p>
+            <button type="button" className="cp-star" aria-pressed={!!fact.starred} aria-label="Star bullet"
+                aria-describedby={"point-" + fact.id} title="Prefer this bullet when relevant in AI drafts"
+                aria-disabled={busy} onClick={() => !busy && save({ action: "starFact", id: fact.id, starred: !fact.starred })}>
+                <Star size={17} aria-hidden="true" fill={fact.starred ? "currentColor" : "none"}/>
+            </button>
+        </div>
         <BulletTags save={save} busy={busy} library={library} fact={fact}/>
         {!!fact.keywords?.length && <small className="cp-keywords">{fact.keywords.join(" · ")}</small>}
         <div className="cp-row cp-fact-actions">
@@ -88,13 +95,10 @@ function Highlight({ fact, library, edit, save, busy }: Controls & {
     </li>;
 }
 
-export function Highlights({ facts, library, edit, saved, ...controls }: Controls & {
-    facts: CareerFact[]; library: CareerTag[]; saved?: string; edit: (fact?: CareerFact) => void;
+export function Highlights({ facts, library, edit, ...controls }: Controls & {
+    facts: CareerFact[]; library: CareerTag[]; edit: (fact?: CareerFact) => void;
 }) {
-    const [group, choose] = useState<"Default" | "Optional" | "Needs review">(() => {
-        const target = facts.find(f => f.id === saved);
-        return (target ? target.alternate : facts.every(f => f.alternate)) ? "Optional" : "Default";
-    });
+    const [group, choose] = useState<"All" | "Needs review">("All");
     const [query, search] = useState("");
     const [skill, filter] = useState("");
     const tags = library.filter(t => facts.some(f => f.tags.some(l => l.tagId === t.id && l.status === "accepted")));
@@ -107,8 +111,7 @@ export function Highlights({ facts, library, edit, saved, ...controls }: Control
             [f.statement, ...keywords, ...linked.flatMap(t => t.aliases)].some(s => s.toLowerCase().includes(query.trim().toLowerCase()));
     });
     const groups = {
-        Default: matches.filter(f => !f.alternate),
-        Optional: matches.filter(f => f.alternate),
+        All: matches,
         "Needs review": matches.filter(f => f.status === "unconfirmed" || f.status === "disputed"),
     };
     const shown = groups[group];
@@ -118,7 +121,7 @@ export function Highlights({ facts, library, edit, saved, ...controls }: Control
             <SudoButton type="button" isDisabled={controls.busy} onClick={() => edit()}><Plus size={16}/>Add bullet</SudoButton>
         </div>
         {!facts.length ? <p>Describe a contribution or result, then confirm it to use it in resumes.</p> : <>
-            <div className="cp-filters" role="group" aria-label="Highlight type">
+            <div className="cp-filters" role="group" aria-label="Highlight review status">
                 {(Object.keys(groups) as (keyof typeof groups)[]).map(g => <button key={g} type="button"
                     aria-pressed={group === g} onClick={() => choose(g)}>{g} <span>{groups[g].length}</span></button>)}
             </div>

@@ -6,8 +6,8 @@
  */
 
 import type { CareerAPI } from "@get-hired/career-profile";
-import { documentFile, documentSchema, excludedFolder, type DiscoveryEvent, type ResumeDocument, type SourceDraft } from "@get-hired/career-profile/import";
-import { readResume } from "./document.ts";
+import { documentFile, documentSchema, excludedFolder, extractedDocumentSchema, type DiscoveryEvent, type ResumeDocument, type SourceDraft } from "@get-hired/career-profile/import";
+import { extractPages, readResume } from "./document.ts";
 
 const career = /r[ée]sum[ée]|\bcv\b|career|portfolio|promotion|performance|review|achievement|certificate|project|简历|履历|项目|述职|绩效|证书/i;
 const evidence = /experience|education|skills?|accomplishments?|responsibilities|contributions?|delivered|implemented|led\s|经历|负责|主导|成果|技能/i;
@@ -25,23 +25,17 @@ async function fingerprint(pages: string[]) {
     return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
 }
 
-// The agent only requested these files. Parse them locally for review, never
-// returning text to the loop until the user approves an explicit selection.
-export async function previewBatch(files: Extract<DiscoveryEvent, { kind: "preview" }>["files"], api: CareerAPI, signal: AbortSignal) {
-    const candidates: Candidate[] = [];
-    const skipped: string[] = [];
+export async function extractBatch(files: Extract<DiscoveryEvent, { kind: "extract" }>["files"], signal: AbortSignal) {
+    const documents: ResumeDocument[] = [];
     for (const { file, bytes } of files) {
         signal.throwIfAborted();
         try {
             const local = new File([new Uint8Array(bytes)], file.split("/").at(-1)!);
-            const { pages } = await readResume(local, signal);
-            const doc = documentSchema.parse({ file, pages });
-            candidates.push({ doc, hash: await fingerprint(pages), score: 1, reviewed: false });
-        } catch { skipped.push(file + " · Unreadable, empty or over the document limits"); }
+            const pages = await extractPages(local, signal);
+            documents.push(extractedDocumentSchema.parse({ file, pages }));
+        } catch { signal.throwIfAborted(); }
     }
-    const reviewed = new Set(await api.reviewedDocuments(candidates.map(c => c.hash)).catch(() => []));
-    for (const c of candidates) c.reviewed = reviewed.has(c.hash);
-    return { candidates, skipped, remaining: 0 };
+    return documents;
 }
 
 // Only the separate offline picker enumerates a tree in advance.

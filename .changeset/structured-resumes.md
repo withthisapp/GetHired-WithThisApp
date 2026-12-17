@@ -2,9 +2,9 @@
 "apps/desktop": minor
 ---
 
-Explore JSON and YAML documents, review JSON Resume data offline and choose whether to include build folders when looking for resume files. Save independent projects without an organization and keep parenthesized skill lists together in a single tag.
+Explore folders on this device and review suggested changes by experience. Expand sources and star highlights before importing. Authorize OpenAI once per exploration to read up to eight documents automatically with no character cap. Explore JSON and YAML documents, review JSON Resume data offline and choose whether to include build folders when looking for resume files. Save independent projects without an organization and keep parenthesized skill lists together in a single tag.
 
-Store work, projects, education and certifications separately, with shared highlights and optional links between jobs and projects. Import grouped skills and alternate highlights. Save editable resume selections, tailor a draft to a job and export one- or two-page PDFs and editable DOCX files.
+Store work, projects, education and certifications separately, with shared highlights and optional links between jobs and projects. Import grouped skills and keep all highlights together. Star bullets to tell the AI which ones you prefer when relevant. Save editable resume selections, tailor a draft to a job and export one- or two-page PDFs and editable DOCX files.
 
 Organize Career profile into a contact card, five sections and grouped review questions. Search and filter highlights, manage skill groups and open Resumes directly from the sidebar.
 

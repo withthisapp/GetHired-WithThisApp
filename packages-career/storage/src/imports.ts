@@ -54,7 +54,7 @@ export function importStore(db: DatabaseSync, transaction: Transaction,
             const review = pending();
             if (!review || review.draft.id !== id || review.profile.revision !== revision ||
                 !isDeepStrictEqual(details, review.details)) return { ok: false, reason: "conflict" };
-            const next = applyReview(review, selected);
+            const next = applyReview(review, selected, parsed.data.starred);
             if (next.profile.revision !== revision) writeChanges(db, review.profile, next.profile);
             if (!isDeepStrictEqual(details, next.details)) saveDetails(next.details);
             discardImport(id);

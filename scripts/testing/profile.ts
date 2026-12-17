@@ -6,7 +6,7 @@
  */
 
 import { strict as assert } from "node:assert";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Session } from "./smoke.ts";
 
@@ -23,7 +23,8 @@ export async function checkSettings({ app, shell, open, storage }: Session, prof
         await usage.getByRole("row", { name: /Match fields gpt-6-luna/ }).waitFor();
         await usage.getByText("Import resume").waitFor();
         await usage.getByText("Profile chat").waitFor();
-        await usage.getByText("7 successful", { exact: false }).waitFor();
+        await usage.getByText("Explore folder").waitFor();
+        await usage.getByText("11 successful", { exact: false }).waitFor();
         await usage.getByText((480 + 3 * (200 + 50)).toLocaleString(), { exact: true }).waitFor();
     } else {
         await usage.getByText("No AI requests recorded for this period.").waitFor();
@@ -79,7 +80,26 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         await shell.getByRole("button", { name: "Save bullet" }).click();
         await shell.getByRole("button", { name: "Confirm bullet" }).click();
         await shell.getByText("1 of 1 confirmed").waitFor();
+        const star = shell.getByRole("button", { name: "Star bullet" });
+        await star.press("Space");
+        await shell.getByRole("button", { name: "Star bullet", pressed: true }).waitFor();
+        assert.ok(await star.evaluate(button => button === document.activeElement));
         await shell.getByRole("button", { name: "Back to profile" }).click();
+        const folder = join(await app.evaluate(({ app }) => app.getPath("userData")), "sample-career");
+        await mkdir(folder);
+        await writeFile(join(folder, "resume.md"), "Engineer | Example\n- Built a local index.");
+        await writeFile(join(folder, "project-notes.md"), "Engineer | Example\n- Added a second source.");
+        await shell.getByRole("button", { name: "Explore folder" }).click();
+        await shell.locator(".cp-file input[type=file]").setInputFiles(folder);
+        const group = shell.getByRole("region", { name: "Engineer", exact: true });
+        await group.getByText("Built a local index.").waitFor();
+        await group.getByText("Added a second source.").waitFor();
+        await group.getByRole("button", { name: "2 sources" }).click();
+        await group.getByText(/project-notes\.md/).waitFor();
+        assert.ok(await shell.getByRole("button", { name: /Confirm & import/ }).isDisabled());
+        await shell.getByRole("button", { name: "Discard review" }).click();
+        await shell.getByRole("button", { name: "Discard suggestions" }).click();
+        if (storage) await checkExploration(app, shell, folder);
         await shell.getByRole("button", { name: "Import resume" }).click();
         const quote = fields.title + " | " + fields.organization;
         const text = quote + "\n- " + imported;
@@ -116,10 +136,14 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         await shell.getByText("My recollection · Private note").waitFor();
         await shell.getByRole("button", { name: "Back to profile" }).click();
         await shell.getByRole("button", { name: "Review import" }).click();
+        await shell.getByRole("button", { name: "Star bullet" }).click();
+        assert.ok(await shell.getByRole("button", { name: /Confirm & import/ }).isDisabled());
         await shell.getByRole("checkbox", { name: imported }).check();
+        await shell.getByText("1 starred for AI drafts").waitFor();
         await shell.getByRole("button", { name: "Confirm & import (1)" }).click();
         await shell.getByRole("button", { name: /^Work experience/ }).click();
         await shell.getByText("2 of 2 confirmed").waitFor();
+        assert.equal(await shell.getByRole("button", { name: "Star bullet", pressed: true }).count(), 2);
         await shell.getByText("Confirmed · Source & review").last().click();
         await shell.getByText("Existing resume · private.md").waitFor();
         await shell.getByRole("button", { name: "Back to profile" }).click();
@@ -128,6 +152,49 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         await shell.getByText(statement, { exact: true }).waitFor();
         assert.equal(await shell.getByText("Private note").count(), 0);
     }
+}
+
+async function checkExploration(app: Session["app"], shell: Session["shell"], folder: string) {
+    const root = join(folder, "agent");
+    await mkdir(root);
+    const content = "Career ".repeat(12000) + "end of document";
+    await writeFile(join(root, "resume.json"), JSON.stringify({
+        metadata: content, projects: [{ name: "Index", highlights: ["Shipped offline search."] }],
+    }));
+    await writeFile(join(root, "notes.md"), "Project: Index\n- Documented search syntax.");
+    await app.evaluate(({ dialog }, { root, content }) => {
+        const picker = dialog.showOpenDialog;
+        dialog.showOpenDialog = async () => {
+            dialog.showOpenDialog = picker;
+            return { canceled: false, filePaths: [root] };
+        };
+        const turns = [
+            ["list_directory", { directory: 0, offset: 0 }],
+            ["read_documents", { files: [1] }],
+            ["read_documents", { files: [2] }],
+            ["propose_profile_change", { sources: [] }],
+        ] as const;
+        let call = 0;
+        globalThis.fetch = async (_url, init) => {
+            const body = String(init?.body);
+            const [name, args] = turns[call++];
+            if (body.includes(root) || body.includes("Private note") || (call === 4 &&
+                (!body.includes(content) || !body.includes("Documented search syntax.")))) throw new Error("Unexpected discovery input");
+            const item = { type: "function_call", id: "fc_" + call, call_id: "read_" + call, name, arguments: JSON.stringify(args) };
+            const response = { status: "completed", output: [item] };
+            const events = [{ type: "response.output_item.done", output_index: 0, item }, { type: "response.completed", response }];
+            return new Response(events.map(event => "data: " + JSON.stringify(event) + "\n\n").join(""),
+                { headers: { "Content-Type": "text/event-stream" } });
+        };
+    }, { root, content });
+    const button = (name: string) => shell.getByRole("button", { name, exact: true });
+    await button("Explore folder").click();
+    await button("Explore with OpenAI instead").click();
+    await button("Choose a folder").click();
+    await button("Allow & start exploration").click();
+    await shell.getByText("Shipped offline search.").waitFor();
+    await button("Discard review").click();
+    await button("Discard suggestions").click();
 }
 
 export async function checkChat({ app, shell, open, storage }: Session) {

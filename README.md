@@ -313,7 +313,8 @@ Review the selection before saving or exporting. No profile edits are made.
 The main process calls the [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
 with `gpt-6-luna` for classifications and evidence ranking. For writing and
 analysis, up to 100 confirmed bullet texts and titles are considered by Luna.
-Sol receives the top four bullets with their roles, organizations and dates.
+Sol receives the top four bullets with their roles, organizations, dates and
+star preferences.
 It can search the remaining ranked evidence twice, retrieving up to eight
 more bullets each time. Only evidence it has seen can be cited. Requests
 use the Responses API with `store: false`. Source notes and
@@ -323,8 +324,8 @@ or confidential information. Only use these features on trusted sites.
 ## Career profile
 
 Open **Career profile** from the sidebar. The overview shows your contact
-card, record counts by section, outstanding questions and the breakdown of
-confirmed highlights. **Add details** or **Edit details** updates the same
+card, record counts by section, outstanding questions and the number of
+confirmed and starred highlights. **Add details** or **Edit details** updates the same
 local contact fields used in **Assistant → My details**. Select a section
 to browse its records or create the first one. Open **Resumes** separately
 from the sidebar to prepare documents.
@@ -410,8 +411,8 @@ or ask about individual contributions and outcomes. Your answers stay on this de
    `Engineer | Example | 2021-08 – 2023-10`, bulleted lines and comma-separated
    skills. For JSON Resume data in JSON, YAML or YML, local review reads
    contacts, work, education, projects, certificates and grouped skills.
-   Projects without an entity are independent. Default and optional highlights
-   are available for review separately. Entries missing required fields are skipped. YAML aliases are disabled. Keep the edited preview valid
+   Projects without an entity are independent. Highlights from both
+   `highlights` and `optionalHighlights` appear together. Entries missing required fields are skipped. YAML aliases are disabled. Keep the edited preview valid
    JSON or YAML for local review. This route works offline without a key.
 4. Alternatively, check the consent box and choose **Send to OpenAI for review**.
    Supported JSON Resume data is parsed locally first. When extraction is
@@ -423,61 +424,57 @@ or ask about individual contributions and outcomes. Your answers stay on this de
 
 ### Explore a folder
 
-Choose **Career profile → Explore folder → Choose a folder**. The native
-picker grants access for one session. Choosing a folder does not enumerate
-its contents. Review the folder name and allow OpenAI to see file and
-directory names and relative paths before choosing **Start discovery**.
-Names can contain personal information. Your absolute path stays local.
+Choose **Career profile → Explore folder → Choose a folder** to explore
+on this device. No key is needed. The app ranks up to 32 files (40 MB)
+by name and text, prioritizing source resumes such as `resume.json`. It
+prepares a local review automatically from up to eight suggested documents
+and 80,000 characters. It skips identical text, documents in the current
+review and previously imported text. If no review can be prepared, you can
+inspect the available files and select them manually. Local extraction
+recognizes structured text, including consecutive role and company or degree
+and school lines. Only **Confirm & import** updates the profile.
 
-The Discovery Agent lists directories on demand, searches filenames and
-requests batches of PDF, DOCX, Markdown, TXT, JSON and YAML documents.
-It can follow leads from approved text into other folders. **Exploration
-activity** shows recent actions. JSON and YAML previews show the source
-text. Remove secrets and sensitive fields before sharing.
+Choose **Explore with OpenAI instead** and pick a folder. The native
+picker grants access for one session. Choosing a folder alone does not
+start a request. Remove private documents and secrets before starting.
+**Allow & start exploration** authorizes OpenAI to receive file and folder
+names, relative paths and the full extracted text of up to eight documents
+in this session. The absolute folder path, original files and saved profile
+stay on this device. Text can be reused in later requests in this session.
+
+The Discovery Agent lists directories, searches names and reads relevant
+PDF, DOCX, Markdown, TXT, JSON and YAML files without further prompts.
+It can follow leads into other subfolders. **Exploration activity** shows
+recent actions. AI exploration has no per-document or total character cap.
+The model's context window still applies. Large requests can fail or cost
+more. Local reading is limited to 40 MB per session, 10 MB per file and
+20 pages per PDF. Fewer slots are available when a pending review is nearly full.
 
 **Include build folders** lets listings and searches enter dist, build, out
 and target subfolders for this session. It starts off for each new folder.
-Changing it clears the name-sharing checkbox. Hidden entries, symbolic links,
-temporary Word files, dependencies, caches and coverage directories stay excluded.
-
-For each batch, the app prepares previews locally and pauses. Expand each
-preview to check or edit it. Select the documents to share and confirm
-**Send selected to OpenAI** or choose **Skip this batch**. Changing a selection
-or editing text clears consent. Approved text, including any personal details
-you leave in it, can be used again in subsequent requests within this session.
-Original files, unselected text and saved profile records stay on the device.
-A session reads at most 40 MB locally and accepts up to 8 approved documents
-and 80,000 characters in total. Single-file limits still apply.
+Hidden entries, symbolic links, temporary Word files, dependencies, caches
+and coverage directories stay excluded.
 
 Discovery uses up to 12 billable requests to
 `https://api.openai.com/v1/responses` with `store: false`. Cancelling stops
 further work but cannot recall data already sent. Only completed suggestions
 with verified source text join **Profile review**.
 
-**Scan locally without AI** is a separate offline option. It ranks files
-by career-related names and text, prioritizing source resumes such as
-resume.json and inspecting up to 32 files and 40 MB. Choose whether to
-include build folders before scanning. Changing this option clears the scan.
-Choose files individually or use **Select suggested**. **Review locally**
-recognizes structured text, including consecutive role and company or degree
-and school lines. No key or sharing consent is needed for this option.
-
 After a confirmed import the app remembers a SHA-256 fingerprint of each
-preview that contributed an accepted item in `operations.sqlite`. Matching
-previews are marked **Previously imported** and remain available for manual
-selection. Changes to the text allow a file to be suggested again.
+preview that contributed an accepted item in `operations.sqlite`. In manual selection, matching previews are marked **Previously imported**. Changes to the text allow a file to be suggested again.
 
 ### Profile review
 
 The app keeps one pending review of up to 16 documents in `career.sqlite`.
 It includes filenames relative to the chosen folder, suggested values and
 source excerpts without extra encryption. **Add folder** appends documents
-before you start selecting items. Each suggestion identifies its source
-and PDF page where applicable. When documents disagree about a contact field,
+before you start selecting or starring items. Suggestions with the same
+section, title, organization and dates appear under one heading. Expand
+the source count to see filenames, source quotes and PDF pages. When documents disagree about a contact field,
 choose one value. The app checks for duplicate bullets and conflicting dates
 across documents and against the saved profile. **Review later**
 keeps the suggestions available through **Review import** after a restart.
-Selections reset when you leave the review. **Discard review** removes the
+Selections and unsaved stars reset when you leave the review. **Discard review** removes the
 pending suggestions without changing your saved profile.
 
 Check source excerpts, PDF page numbers, dates and tags before selecting
@@ -490,6 +487,8 @@ a separate experience. Standalone skills enter the tag library.
 
 **Confirm & import** saves the selected items together and discards the rest.
 Selected bullets and their tags become confirmed evidence immediately.
+Stars on selected bullets are saved as preferences. Starring a bullet alone
+never selects it for import.
 If the profile or contacts changed during review, reload and check again.
 
 ### Enter information manually
@@ -510,9 +509,11 @@ If the profile or contacts changed during review, reload and check again.
    Redis, **Skill** for techniques such as performance optimization and
    **Competency** for behaviors such as teamwork. Each bullet can have several
    tags of any type.
-4. Search within an entry or filter by skill or keyword. **Default** and
-   **Optional** separate standard and alternative statements. **Needs review**
-   includes unconfirmed and disputed bullets from either group.
+4. Search within an entry or filter by skill or keyword. **Needs review**
+   includes unconfirmed and disputed bullets. Use the star next to a bullet
+   to mark or clear a preference without changing its review status. When
+   writing resumes or answers and suggesting cuts, the AI can favor starred
+   bullets among equally relevant options. A star never guarantees inclusion.
    Expand **Source & review** to see the source and review status. Choose **Confirm bullet** if it is
    accurate. Use the status menu to flag a dispute or reject a bullet.
 5. From the overview, open **View confirmed highlights** to read the original text. **Filter by tag**
@@ -529,8 +530,8 @@ Deleting an experience deletes its bullets.
 Open **Resumes** from the sidebar. Switching sidebar destinations keeps
 the current draft open during the session. Save changes before restarting. A new version starts with up to six jobs,
 three projects, four education entries and four certificates in profile
-order, up to two confirmed default highlights per job or project, and grouped
-skills. Select alternate highlights, summaries and coursework as needed.
+order, up to two confirmed highlights per job or project, and grouped
+skills. Select other highlights, summaries and coursework as needed.
 Choose contact fields from **My details** and use the arrows to change order
 within sections. Use **Save version** or **Save a copy** to keep a selection.
 
@@ -547,7 +548,7 @@ increase the limit before exporting. No highlights are removed automatically.
 
 **Suggest shorter content** opens an optional review. Check the highlights
 and optionally paste a job description. Only **Send to OpenAI** sends those
-texts along with highlight types and heights, page usage, page limit, paper,
+texts along with stars, highlight types and heights, page usage, page limit, paper,
 template and section order. Contact fields, source files and other profile
 records are excluded. Remove any sensitive text from your selection first.
 Review proposed cuts, shorter wording, template and section order individually.
@@ -752,11 +753,12 @@ have a two-minute deadline. Ranking or classification and subsequent turns
 share a task ID. AI usage counts each request separately.
 
 In folder discovery the model can repeat directory listings, filename searches
-and requests to read documents. Only session-local entry numbers are accepted. Waiting for a
-preview decision pauses the loop outside the model timeout. All requests
+and requests to read documents. Only session-local entry numbers are accepted.
+The renderer extracts the requested text locally and the main process checks
+the session, filenames, duplicates and remaining document slots. All requests
 share a task ID and appear under **Explore folder** in AI usage. A final
 proposal ends the loop. The main process checks proposed quotes against
-approved previews and pages. Only the local review handler commits selections.
+the extracted text and page numbers. Only the local review handler commits selections.
 
 The workspace measures the available page area. The desktop window validates
 the IPC sender and positions the native web view below the toolbar and beside

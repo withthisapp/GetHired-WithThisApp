@@ -140,7 +140,7 @@ export function FactEditor({ item, owner, library, ...controls }: Controls & { i
             return;
         }
         const data = new FormData(event.currentTarget);
-        const fields = { statement: String(data.get("statement")), tags, ...(data.has("alternate") ? { alternate: true } : item?.alternate ? { alternate: false } : {}),
+        const fields = { statement: String(data.get("statement")), tags,
             source: { type: source, reference: String(data.get("reference")) } };
         controls.save(item ? { action: "editFact", id: item.id, fields } :
             { action: "addFact", experienceId: owner.id, fields });
@@ -155,7 +155,6 @@ export function FactEditor({ item, owner, library, ...controls }: Controls & { i
                 placeholder="Describe one thing you did in your own words."
                 onChange={e => e.currentTarget.setCustomValidity(e.target.value.trim() ? "" : "Enter a bullet point.")}/>
         </div>
-        <label className="cp-check"><input type="checkbox" name="alternate" defaultChecked={item?.alternate}/>Optional highlight · use for tailored versions only</label>
         <fieldset className="cp-tag-fields">
             <legend>Tags (optional)</legend>
             <small id="cp-tags-help">Separate tags with commas. Commas inside parentheses stay in the same tag.</small>

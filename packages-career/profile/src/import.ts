@@ -34,10 +34,11 @@ const filename = z.string().max(420).refine(value => {
     return parts.every(p => p && !p.startsWith(".") && !/[:\\\x00-\x1f]/.test(p)) &&
         basename.safeParse(parts.at(-1)).success;
 });
-export const documentSchema = z.strictObject({
+export const extractedDocumentSchema = z.strictObject({
     file: filename,
     pages: z.array(z.string()).min(1).max(maxPages),
-}).refine(doc => doc.pages.join("").length <= documentLimit(doc.file) && !!doc.pages.join("").trim());
+}).refine(doc => doc.pages.some(page => page.trim().length > 0));
+export const documentSchema = extractedDocumentSchema.refine(doc => doc.pages.join("").length <= documentLimit(doc.file));
 export type ResumeDocument = z.infer<typeof documentSchema>;
 
 export const folderSchema = z.strictObject({
@@ -48,9 +49,11 @@ export type FolderInput = z.infer<typeof folderSchema>;
 
 const page = z.int().min(1).max(maxPages);
 const bullet = z.strictObject({
-    alternate: z.literal(true).optional(), sourceId: originId.optional(), keywords: searchTerms.optional(),
+    sourceId: originId.optional(), keywords: searchTerms.optional(),
     statement: z.string().trim().min(1).max(1500), page, tags: z.array(tagName).max(10),
-});
+    // Older pending reviews may still carry this field.
+    alternate: z.literal(true).optional(),
+}).transform(({ alternate, ...values }) => values);
 const role = z.strictObject({
     fields: experienceFields, page, quote: z.string().trim().min(1).max(400), bullets: z.array(bullet).max(200),
 }).refine(e => hasHighlights(e.fields) || !e.bullets.length);
@@ -75,6 +78,7 @@ export function reviewSources(draft: ResumeDraft): SourceDraft[] {
 export const decisionSchema = z.strictObject({
     id: z.uuid(), revision: z.int().nonnegative(), details: detailsSchema,
     selected: z.array(z.int().nonnegative()).min(1).max(reviewLimit * 8200),
+    starred: z.array(z.int().nonnegative()).max(reviewLimit * 8200).optional(),
 });
 export interface Review {
     draft: ResumeDraft;
@@ -85,13 +89,12 @@ export type ImportResult = { ok: true; review: Review | null } | { ok: false; me
 export type ReviewResult = { ok: true; profile: CareerProfile; details: Details } | { ok: false; reason: "conflict" | "unavailable" };
 export type FolderGrant = { token: string; name: string };
 export type DiscoveryEvent = { kind: "activity"; message: string } |
-    { kind: "preview"; ticket: string; files: { file: string; bytes: Uint8Array }[]; limit: number; characters: number };
-export type DiscoveryAnswer = { ticket: string; mode: "skip" } |
-    { ticket: string; mode: "send-selected-previews-to-openai"; documents: ResumeDocument[] };
+    { kind: "extract"; ticket: string; files: { file: string; bytes: Uint8Array }[] };
+export type DiscoveryAnswer = { ticket: string; documents: ResumeDocument[] };
 
 export interface ResumeImportAPI {
     chooseFolder(): Promise<FolderGrant | null>;
-    startDiscovery(token: string, previous: string | null, consent: "share-relative-names", includeBuild: boolean): Promise<ImportResult>;
+    startDiscovery(token: string, previous: string | null, consent: "share-relative-names-and-document-text", includeBuild: boolean): Promise<ImportResult>;
     onDiscovery(receive: (event: DiscoveryEvent) => void): () => void;
     answerDiscovery(answer: DiscoveryAnswer): Promise<boolean>;
     pendingImport(): Promise<ImportResult>;
@@ -106,7 +109,7 @@ export interface ResumeImportAPI {
 type Item =
     | { kind: "contact"; contact: ResumeDraft["contacts"][number] }
     | { kind: "skill"; skill: ResumeDraft["skills"][number] }
-    | { kind: "experience"; role: z.infer<typeof role>; bullet?: z.infer<typeof bullet> };
+    | { kind: "experience"; group: string; role: z.infer<typeof role>; bullet?: z.infer<typeof bullet> };
 type Row = Item & { fingerprint?: string; file: string; duplicate: boolean; conflict?: string };
 type Fields = z.infer<typeof experienceFields>;
 const sameRole = (a: Fields, b: Fields) => a.kind === b.kind && nameKey(a.title) === nameKey(b.title) && nameKey(a.organization ?? "") === nameKey(b.organization ?? "");
@@ -138,13 +141,13 @@ export function reviewRows({ draft, profile, details }: Review) {
             const existing = similar.find(e => sameDates(e, fields));
             const different = roles.some(r => sameRole(r.fields, fields) && !sameDates(r.fields, fields));
             const conflict = !existing && (similar.length || different) ? "Different dates. Adds a separate experience." : undefined;
+            const group = JSON.stringify([fields.kind, nameKey(fields.title), nameKey(fields.organization ?? ""), fields.start, fields.end]);
             for (const bullet of role.bullets.length ? role.bullets : [undefined]) {
-                const key = JSON.stringify([fields.kind, nameKey(fields.title), nameKey(fields.organization ?? ""), fields.start, fields.end,
-                    bullet && nameKey(bullet.statement)]);
+                const key = JSON.stringify([group, bullet && nameKey(bullet.statement)]);
                 const duplicate = seen.has(key) || !!existing && (!bullet || profile.facts.some(f =>
                     f.experienceId === existing.id && nameKey(f.statement) === nameKey(bullet.statement)));
                 seen.add(key);
-                rows.push({ kind: "experience", role, bullet, file, fingerprint, duplicate, conflict });
+                rows.push({ kind: "experience", group, role, bullet, file, fingerprint, duplicate, conflict });
             }
         }
         for (const skill of source.skills) {
@@ -157,13 +160,14 @@ export function reviewRows({ draft, profile, details }: Review) {
     return rows;
 }
 
-export function applyReview(review: Review, selected: number[]) {
+export function applyReview(review: Review, selected: number[], starred: number[] = []) {
     const rows = reviewRows(review);
     const profile = structuredClone(review.profile);
     const details = { ...review.details };
     const now = new Date().toISOString();
     const chosen = new Set<Contact>();
     const fingerprints = new Set<string>();
+    const stars = new Set(starred);
     for (const index of new Set(selected)) {
         const row = rows[index];
         if (!row || row.duplicate) throw new Error("Invalid review selection");
@@ -187,6 +191,7 @@ export function applyReview(review: Review, selected: number[]) {
             const tagIds = new Set(tags.map(t => resolveTag(profile.tags, t)));
             profile.facts.push({
                 id: crypto.randomUUID(), experienceId: owner.id, statement, ...metadata,
+                ...(stars.has(index) && { starred: true as const }),
                 tags: Array.from(tagIds, tagId => ({ tagId, origin: "agent", status: "accepted" })),
                 source: { type: row.fingerprint ? "document" : "resume", reference: sourceLabel(row.file, page) },
                 status: "confirmed", confirmedAt: now, createdAt: now, updatedAt: now,

@@ -106,7 +106,7 @@ async function request<T>({ key, signal, record, rateLimited }: Pick<ModelClient
 // Local operations are never advertised as model tools. A grant is consumed
 // before execution, including when a page operation fails or a request times out.
 function scope(client: TaskContext, action: keyof typeof policies) {
-    // Discovery can wait for a person to review files between requests.
+    // Discovery can take up to twelve requests plus local document extraction.
     const signal = action === "explore" ? client.signal : AbortSignal.any([client.signal, AbortSignal.timeout(120000)]);
     const available = new Set<string>(policies[action].tools);
     function check() {

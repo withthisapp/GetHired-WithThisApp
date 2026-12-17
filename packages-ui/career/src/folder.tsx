@@ -6,11 +6,11 @@
  */
 
 import type { CareerAPI } from "@get-hired/career-profile";
-import { documentSchema, folderCharacters, folderLimit, reviewLimit, reviewSources, type DiscoveryEvent, type FolderGrant, type ResumeDocument, type Review } from "@get-hired/career-profile/import";
+import { documentSchema, folderCharacters, folderLimit, reviewLimit, reviewSources, type FolderGrant, type ResumeDocument, type Review } from "@get-hired/career-profile/import";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { FolderSearch, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { previewBatch, scanFolder } from "./discovery.ts";
+import { extractBatch, scanFolder } from "./discovery.ts";
 
 type Scan = Awaited<ReturnType<typeof scanFolder>>;
 
@@ -19,28 +19,21 @@ export function FolderDiscovery({ career, previous, close, done }: {
 }) {
     const [scan, setScan] = useState<Scan>();
     const [selected, setSelected] = useState<number[]>([]);
-    const [approved, setApproved] = useState<ResumeDocument[]>();
     const [grant, setGrant] = useState<FolderGrant>();
     const [includeBuild, setIncludeBuild] = useState(false);
-    const [shareNames, setShareNames] = useState(false);
     const [running, setRunning] = useState(false);
     const [activity, setActivity] = useState<string[]>([]);
-    const [batch, setBatch] = useState<Pick<Extract<DiscoveryEvent, { kind: "preview" }>, "ticket" | "limit" | "characters">>();
-    const [offline, setOffline] = useState(false);
-    const batchHeading = useRef<HTMLHeadingElement>(null);
+    const [offline, setOffline] = useState(true);
     const [reading, setReading] = useState(false);
     const [status, setStatus] = useState("");
     const [error, setError] = useState("");
     const scanning = useRef<AbortController | null>(null);
     const sources = previous ? reviewSources(previous.draft) : [];
-    const characterLimit = batch?.characters ?? folderCharacters;
-    const limit = batch?.limit ?? Math.min(folderLimit, reviewLimit - sources.length);
+    const limit = Math.min(folderLimit, reviewLimit - sources.length);
     const documents = selected.map(i => scan!.candidates[i].doc);
     const characters = documents.reduce((n, doc) => n + doc.pages.join("").length, 0);
-    const valid = selected.length > 0 && selected.length <= limit && characters <= characterLimit &&
+    const valid = selected.length > 0 && selected.length <= limit && characters <= folderCharacters &&
         documents.every(doc => documentSchema.safeParse(doc).success);
-
-    const consent = !!approved && approved.length === documents.length && approved.every((doc, i) => doc === documents[i]);
 
     useEffect(() => {
         let active = true;
@@ -50,16 +43,16 @@ export function FolderDiscovery({ career, previous, close, done }: {
                 setStatus(update.message);
                 return;
             }
-            const controller = new AbortController();
-            scanning.current = controller;
-            setStatus("Preparing requested previews locally…");
-            void previewBatch(update.files, career, controller.signal).then(result => {
+            const controller = scanning.current;
+            if (!controller || controller.signal.aborted) return;
+            setStatus("Extracting document text…");
+            void extractBatch(update.files, controller.signal).then(async documents => {
                 if (!active || controller.signal.aborted) return;
-                select([]);
-                setScan(result);
-                setBatch({ ticket: update.ticket, limit: update.limit, characters: update.characters });
-                setStatus("");
-            }).catch(() => { if (active && !controller.signal.aborted) career.cancelImport(); });
+                const accepted = await career.answerDiscovery({ ticket: update.ticket, documents });
+                if (!accepted) throw new Error();
+            }).catch(() => {
+                if (active && !controller.signal.aborted) career.cancelImport();
+            });
         });
         return () => {
             active = false;
@@ -68,11 +61,9 @@ export function FolderDiscovery({ career, previous, close, done }: {
             career.cancelImport();
         };
     }, [career]);
-    useEffect(() => { if (batch) batchHeading.current?.focus(); }, [batch]);
 
     async function choose() {
         setGrant(undefined);
-        setShareNames(false);
         setError("");
         setIncludeBuild(false);
         setActivity([]);
@@ -82,47 +73,26 @@ export function FolderDiscovery({ career, previous, close, done }: {
         finally { setStatus(""); }
     }
     async function start() {
-        if (!grant || !shareNames || status || running) return;
+        if (!grant || status || running) return;
+        scanning.current = new AbortController();
         setRunning(true);
-        setShareNames(false);
         setError("");
         setStatus("Discovery Agent is planning its first step…");
         try {
-            const result = await career.startDiscovery(grant.token, previous?.draft.id ?? null, "share-relative-names", includeBuild);
+            const result = await career.startDiscovery(grant.token, previous?.draft.id ?? null, "share-relative-names-and-document-text", includeBuild);
             if (result.ok && result.review) done(result.review);
             else setError(result.ok ? "No suggestions found." : result.message);
         } catch { setError("Could not complete discovery. Try again."); }
         finally {
             scanning.current?.abort();
+            scanning.current = null;
             setRunning(false);
-            setBatch(undefined);
-            setScan(undefined);
-            setApproved(undefined);
-            setSelected([]);
             setGrant(undefined);
             setStatus("");
         }
     }
-    async function respond(skip: boolean) {
-        if (!batch || status || (!skip && (!valid || !consent))) return;
-        setStatus("Continuing discovery…");
-        setApproved(undefined);
-        setError("");
-        try {
-            const accepted = await career.answerDiscovery(skip ? { ticket: batch.ticket, mode: "skip" } :
-                { ticket: batch.ticket, mode: "send-selected-previews-to-openai", documents });
-            if (!accepted) throw new Error();
-            setBatch(undefined);
-            setScan(undefined);
-            setSelected([]);
-        } catch {
-            setStatus("");
-            setError("Remove duplicate previews or files already in this review, then confirm again.");
-        }
-    }
 
     function select(indices: number[]) {
-        setApproved(undefined);
         setSelected(indices);
         setError("");
     }
@@ -141,7 +111,14 @@ export function FolderDiscovery({ career, previous, close, done }: {
         setReading(true);
         setStatus("Finding documents on this device…");
         try {
-            setScan(await scanFolder(files, sources, career, controller.signal, setStatus, includeBuild));
+            const result = await scanFolder(files, sources, career, controller.signal, setStatus, includeBuild);
+            controller.signal.throwIfAborted();
+            setReading(false);
+            const indices = suggested(result);
+            if (indices.length && await prepareLocal(indices.map(i => result.candidates[i].doc))) return;
+            if (!indices.length) setError("No new career documents found. Choose another folder or review files manually.");
+            setScan(result);
+            setSelected(indices);
         } catch {
             setError(controller.signal.aborted ? "Scan cancelled." : "Could not scan the folder. Try a smaller folder.");
         } finally {
@@ -150,26 +127,28 @@ export function FolderDiscovery({ career, previous, close, done }: {
             setStatus("");
         }
     }
-    function suggest() {
+    function suggested(result: Scan) {
         const indices: number[] = [];
         let size = 0;
-        scan?.candidates.forEach(({ doc, score, reviewed }, i) => {
+        result.candidates.forEach(({ doc, score, reviewed }, i) => {
             const length = doc.pages.join("").length;
             if (!reviewed && score && indices.length < limit && size + length <= folderCharacters) {
                 size += length;
                 indices.push(i);
             }
         });
-        select(indices);
+        return indices;
     }
-    async function prepareLocal() {
-        if (!valid || status || running) return;
+    async function prepareLocal(documents: ResumeDocument[]) {
         setError("");
         setStatus("Preparing local suggestions…");
         try {
             const result = await career.reviewLocalFolder({ previous: previous?.draft.id ?? null, documents });
-            if (result.ok && result.review) done(result.review);
-            else setError(result.ok ? "No suggestions found." : result.message);
+            if (result.ok && result.review) {
+                done(result.review);
+                return true;
+            }
+            setError(result.ok ? "No suggestions found." : result.message);
         } catch { setError("Could not prepare suggestions. Please try again."); }
         finally { setStatus(""); }
     }
@@ -177,7 +156,6 @@ export function FolderDiscovery({ career, previous, close, done }: {
     const buildOption = <label className="cp-check">
         <input type="checkbox" disabled={!!status} checked={includeBuild} onChange={event => {
             setIncludeBuild(event.target.checked);
-            setShareNames(false);
             select([]);
             setScan(undefined);
         }}/>
@@ -186,51 +164,52 @@ export function FolderDiscovery({ career, previous, close, done }: {
 
     return <article className="cp cp-import">
         <div className="cp-row cp-heading">
-            <div><h1 tabIndex={-1}>Explore folder</h1><p>Discover career evidence across documents.</p></div>
+            <div><h1 tabIndex={-1}>Explore folder</h1><p>Review suggested changes before adding them to your profile.</p></div>
             <SudoButton type="button" variant="outline" isDisabled={!!status || running} onClick={close}>
                 {previous ? "Back to review" : "Back to profile"}</SudoButton>
         </div>
         <section className="cp-panel cp-editor">
             {previous && <p>New suggestions will join your saved review of {sources.length} documents.</p>}
             {!!limit && !offline && <>
-                <div><h2><Sparkles size={17} aria-hidden="true"/> Discovery Agent</h2>
-                    <p>Let the agent explore one directory at a time. It can follow leads, search filenames and ask to read a batch.
-                        It can read PDF, DOCX, Markdown, TXT, JSON and YAML. Check previews for personal data and secrets before sharing.</p></div>
-                {!running && <>
-                    <SudoButton type="button" variant="outline" isDisabled={!!status} onClick={choose}>
-                        <FolderSearch size={16}/>{grant ? "Change folder" : "Choose a folder"}</SudoButton>
+                <div>
+                    <h2><Sparkles size={17} aria-hidden="true"/> Explore with OpenAI</h2>
+                    <p>{running ? grant?.name : "The agent searches subfolders and reads relevant PDF, DOCX, Markdown, TXT, JSON and YAML files automatically."}</p>
+                </div>
+                {!running ? <>
+                    <div className="cp-row cp-tools">
+                        {grant && <strong>{grant.name}</strong>}
+                        <SudoButton type="button" variant="outline" isDisabled={!!status} onClick={choose}>
+                            <FolderSearch size={16}/>{grant ? "Change folder" : "Choose a folder"}</SudoButton>
+                    </div>
                     {grant && <>
-                        <strong>{grant.name}</strong>
                         {buildOption}
-                        <p>Up to 12 OpenAI requests. Filenames and subfolder names may contain personal information.
-                            The absolute path and original files stay on this device.</p>
-                        <label className="cp-check"><input type="checkbox" checked={shareNames}
-                            onChange={e => setShareNames(e.target.checked)}/>
-                            Allow OpenAI to see names and relative paths within this folder for this session.</label>
-                        <SudoButton type="button" isDisabled={!shareNames || !!status} onClick={start}>Start discovery</SudoButton>
+                        <div className="cp-consent">
+                            <strong>Share with OpenAI for this exploration</strong>
+                            <p>Allow OpenAI to receive file and folder names, relative paths and the full extracted text of up to {limit} {limit === 1 ? "document" : "documents"}.
+                                The agent chooses files without asking again. Remove sensitive files before starting.</p>
+                            <p>Up to 12 billable requests. Cancelling stops future requests but cannot recall shared text.</p>
+                            <SudoButton type="button" isDisabled={!!status} onClick={start}>Allow &amp; start exploration</SudoButton>
+                        </div>
                     </>}
                     <button type="button" disabled={!!status} className="cp-link" onClick={() => {
                         career.cancelImport();
                         setGrant(undefined);
-                        setShareNames(false);
                         setError("");
                         setIncludeBuild(false);
                         setOffline(true);
-                    }}>Scan locally without AI</button>
-                </>}
-                {!!activity.length && <details><summary>Exploration activity</summary>
-                    <ol>{activity.map((line, i) => <li key={i}>{line}</li>)}</ol></details>}
-                {running && <div className="cp-row">
-                    <p role="status">{status || "Waiting for your review"}</p>
+                    }}>Explore on this device</button>
+                </> : <div className="cp-row cp-tools">
+                    <p role="status">{status}</p>
                     <SudoButton type="button" variant="outline" onClick={() => {
                         scanning.current?.abort();
                         career.cancelImport();
-                    }}>Cancel discovery</SudoButton>
+                    }}>Cancel exploration</SudoButton>
                 </div>}
+                {!!activity.length && <details className="cp-exploration" open><summary>Exploration activity</summary>
+                    <ol>{activity.map((line, i) => <li key={i}>{line}</li>)}</ol></details>}
             </>}
             {limit === 0 ? <p role="status">This review is full. Finish it before adding more files.</p> : offline && <>
-                <button className="cp-link" type="button" disabled={!!status} onClick={() => { select([]); setScan(undefined); setIncludeBuild(false); setOffline(false); }}>Back to Discovery Agent</button>
-                {buildOption}
+                <h2>Explore on this device</h2>
                 <label className="cp-file">
                     <FolderSearch size={26} aria-hidden="true"/>Choose a folder
                     <small>Local scan · PDF, DOCX, Markdown, TXT, JSON and YAML · Includes subfolders</small>
@@ -240,8 +219,15 @@ export function FolderDiscovery({ career, previous, close, done }: {
                         void explore(files);
                     }}/>
                 </label>
-                <p>Checks up to 32 matching documents and 40 MB, prioritizing career-related names.
-                    Hidden and dependency folders are skipped. Changing the folder option clears the scan. No files are changed.</p>
+                <p>Automatically checks up to 32 files (40 MB) and prepares a review from up to {limit} new documents.
+                    Nothing is sent to OpenAI.</p>
+                {buildOption}
+                <button className="cp-link" type="button" disabled={!!status} onClick={() => {
+                    select([]);
+                    setScan(undefined);
+                    setIncludeBuild(false);
+                    setOffline(false);
+                }}><Sparkles size={15}/>Explore with OpenAI instead</button>
             </>}
             {status && offline && <div className="cp-row">
                 <p role="status">{status}</p>
@@ -249,7 +235,7 @@ export function FolderDiscovery({ career, previous, close, done }: {
                     onClick={() => scanning.current?.abort()}>Cancel scan</SudoButton>}
             </div>}
             {scan && <>
-                <div><h2 ref={batchHeading} tabIndex={-1}>{scan.candidates.length} documents available</h2>
+                <div><h2>{scan.candidates.length} documents available</h2>
                     <p>Choose up to {limit} files. Expand each preview to check or edit the text.
                         Previously imported documents can be selected again.</p>
                     {scan.remaining > 0 && <p className="cp-conflict">{scan.remaining} files beyond the scan limit. Choose a smaller folder to include them.</p>}
@@ -258,8 +244,8 @@ export function FolderDiscovery({ career, previous, close, done }: {
                 </div>
                 {!!scan.candidates.length && <>
                     <div className="cp-row cp-select">
-                        <span role="status">{selected.length} selected · {characters.toLocaleString()} / {characterLimit.toLocaleString()} characters</span>
-                        {offline && <button type="button" disabled={!!status} className="cp-link" onClick={suggest}>Select suggested</button>}
+                        <span role="status">{selected.length} selected · {characters.toLocaleString()} / {folderCharacters.toLocaleString()} characters</span>
+                        <button type="button" disabled={!!status} className="cp-link" onClick={() => select(suggested(scan))}>Select suggested</button>
                         <button type="button" disabled={!!status} className="cp-link" onClick={() => select([])}>Clear</button>
                     </div>
                     <fieldset className="cp-documents" disabled={!!status}>
@@ -288,31 +274,13 @@ export function FolderDiscovery({ career, previous, close, done }: {
                     </fieldset>
                     {!!selected.length && !valid && <p role="alert" className="cp-error">
                         Check the selection limit and remove empty previews. JSON and YAML allow 80,000 characters each, other files 40,000.</p>}
-                    {offline && <div className="cp-method">
+                    <div className="cp-method">
                         <h2>On this device</h2>
                         <p>Extract labeled contacts, structured experience, bullets and skills without an API key.</p>
-                        <SudoButton type="button" variant="outline" isDisabled={!valid || !!status} onClick={prepareLocal}>
+                        <SudoButton type="button" variant="outline" isDisabled={!valid || !!status} onClick={() => prepareLocal(documents)}>
                             Review locally</SudoButton>
-                    </div>}
-                    {batch && <div className="cp-method cp-discovery">
-                        <h2>Approve this batch</h2>
-                        {documents.length > 0 && <div className="cp-batch">
-                            <strong>Selected for this batch · {characters.toLocaleString()} characters</strong>
-                            <ul>{documents.map(doc => <li key={doc.file}>{doc.file}</li>)}</ul>
-                        </div>}
-                        <p>OpenAI can receive all selected text, including personal information, with document and page numbers.
-                            Approved text may be used again in later requests in this exploration. Unselected text and saved profile data stay local.</p>
-                        <label className="cp-check">
-                            <input type="checkbox" checked={consent} disabled={!valid || !!status}
-                                onChange={e => setApproved(e.target.checked ? documents : undefined)}/>
-                            I agree to send the selected preview text to OpenAI for this batch.
-                        </label>
-                        <SudoButton type="button" isDisabled={!valid || !consent || !!status} onClick={() => respond(false)}>
-                            Send selected to OpenAI ({documents.length})</SudoButton>
-                    </div>}
+                    </div>
                 </>}
-                {batch && <button type="button" className="cp-link" disabled={!!status} onClick={() => respond(true)}>
-                    Skip this batch</button>}
             </>}
             {error && <div className="cp-alert" role="alert">{error}</div>}
         </section>

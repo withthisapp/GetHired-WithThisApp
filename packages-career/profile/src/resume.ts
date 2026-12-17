@@ -88,7 +88,7 @@ export function newVersion(profile: CareerProfile, preferences = defaults): Resu
     const entries = resumeSections.flatMap(kind => profile.experiences.filter(e => e.kind === kind)
         .slice(0, kind === "work" ? 6 : kind === "project" ? 3 : 4));
     const highlights = entries.flatMap(e => profile.facts.filter(f =>
-        f.experienceId === e.id && confirmed(f) && !f.alternate).slice(0, 2));
+        f.experienceId === e.id && confirmed(f)).slice(0, 2));
     return applyPreferences({
         id: crypto.randomUUID(), version: 0, revision: profile.revision, name: "My resume", pages: 2,
         entries: entries.map(e => e.id),

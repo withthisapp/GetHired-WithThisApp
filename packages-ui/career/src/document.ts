@@ -54,7 +54,7 @@ async function wordText(bytes: Uint8Array) {
     }).join("\n").trim();
 }
 
-export async function readResume(file: File, cancel?: AbortSignal): Promise<ResumeDocument> {
+export async function extractPages(file: File, cancel?: AbortSignal) {
     if (!documentFile.test(file.name)) throw new Error("Choose a PDF, DOCX, Markdown, TXT, JSON or YAML file.");
     if (file.size > 10 * 1024 * 1024) throw new Error("Choose a file under 10 MB.");
     let pages: string[];
@@ -74,6 +74,11 @@ export async function readResume(file: File, cancel?: AbortSignal): Promise<Resu
         throw new Error("Could not read this file. Use an unlocked text PDF (up to 20 pages), DOCX or UTF-8 text.");
     }
     if (!pages.join("").trim()) throw new Error("No text found. Convert scanned pages to searchable text first.");
+    return pages;
+}
+
+export async function readResume(file: File, cancel?: AbortSignal): Promise<ResumeDocument> {
+    const pages = await extractPages(file, cancel);
     const limit = documentLimit(file.name);
     if (pages.join("").length > limit) throw new Error("Shorten the resume to " + limit.toLocaleString() + " characters or fewer.");
     return { file: file.name, pages };

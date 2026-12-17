@@ -42,7 +42,7 @@ export function applicationHistory(profile: CareerProfile, job: Application) {
     const ranking = new Map(report.ranking.map((id, i) => [id, report.ranking.length - i]));
     const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\d+#.]{3,}/gu) ?? []);
     const terms = words(description);
-    const ranked = profile.facts.filter(f => confirmed(f) && (!f.alternate || selected.has(f.id)))
+    const ranked = profile.facts.filter(confirmed)
         .map(f => ({ f, score: (selected.has(f.id) ? 1000 : cited.has(f.id) ? 500 : 0) +
             (ranking.get(f.id) ?? 0) * 10 +
             [...words(f.statement)].filter(term => terms.has(term)).length }))

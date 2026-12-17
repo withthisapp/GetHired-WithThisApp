@@ -108,7 +108,6 @@ export async function runLoop<T>(task: AgentTask, instructions: string, input: s
         return response;
     };
 
-    // A sequential tool can wait for approval without starting another request.
     const timestamp = Date.now();
     await runAgentLoop([{ role: "user", content: input, timestamp }],
         { messages: [{ role: "system", content: instructions, timestamp }], tools }, {

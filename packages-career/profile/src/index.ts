@@ -80,7 +80,7 @@ const link = z.strictObject({
 export const searchTerms = z.array(label).max(50);
 const factFields = z.strictObject({
     keywords: searchTerms.optional(),
-    alternate: z.boolean().optional(), sourceId: originId.optional(),
+    sourceId: originId.optional(),
     statement: z.string().trim().min(1).max(1500),
     tags: z.array(tagName).max(tagLimit),
     source: z.strictObject({
@@ -92,7 +92,7 @@ const factFields = z.strictObject({
 const status = z.enum(["unconfirmed", "confirmed", "disputed", "rejected"]);
 const experience = entry.safeExtend({ id }).transform(section).refine(validEntry);
 const record = factFields.omit({ tags: true }).extend({
-    id, experienceId: id, status, confirmedAt: timestamp.nullable(),
+    id, experienceId: id, starred: z.literal(true).optional(), status, confirmedAt: timestamp.nullable(),
     createdAt: timestamp, updatedAt: timestamp,
 });
 const fact = record.extend({ tags: z.array(link) })
@@ -151,6 +151,7 @@ const changeSchema = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("deleteExperience"), id }),
     z.strictObject({ action: z.literal("addFact"), experienceId: id, fields: factFields }),
     z.strictObject({ action: z.literal("editFact"), id, fields: factFields }),
+    z.strictObject({ action: z.literal("starFact"), id, starred: z.boolean() }),
     z.strictObject({ action: z.literal("reviewFact"), id, status }),
     z.strictObject({ action: z.literal("deleteFact"), id }),
 ]);
@@ -306,9 +307,7 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
             break;
         case "editFact": {
             const item = find(profile.facts, change.id);
-            const { statement, source, alternate } = change.fields;
-            if (alternate) item.alternate = true;
-            else if (alternate === false) delete item.alternate;
+            const { statement, source } = change.fields;
             const tags = assignTags(change.fields.tags, item.tags);
             if (item.statement !== statement || item.source.type !== source.type || item.source.reference !== source.reference) {
                 Object.assign(item, { statement, source, tags }, reset);
@@ -316,6 +315,13 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
                 // Tags help retrieve a statement and never change its review status.
                 Object.assign(item, { tags, updatedAt: now });
             }
+            break;
+        }
+        case "starFact": {
+            const item = find(profile.facts, change.id);
+            if (change.starred) item.starred = true;
+            else delete item.starred;
+            item.updatedAt = now;
             break;
         }
         case "reviewFact":

@@ -82,6 +82,14 @@ test("only the current confirmed statement enters resume evidence, without priva
     commit({ action: "editExperience", id: experienceId, fields: role });
     const unchanged = commit({ action: "editFact", id, fields });
     assert.deepEqual(unchanged.facts, confirmed.facts);
+    commit({ action: "starFact", id, starred: true });
+    const starred = store.read();
+    assert.equal(starred.facts[0].starred, true);
+    assert.equal(starred.facts[0].confirmedAt, confirmed.facts[0].confirmedAt);
+    assert.deepEqual(newVersion(starred).highlights, [id]);
+    commit({ action: "starFact", id, starred: false });
+    assert.equal(store.read().facts[0].starred, undefined);
+    assert.deepEqual(newVersion(store.read()).highlights, [id]);
     const retagged = commit({ action: "editFact", id, fields: { ...fields, tags: [tech("C++"), skill("Distributed systems")] } });
     assert.equal(retagged.facts[0].confirmedAt, confirmed.facts[0].confirmedAt);
     assert.deepEqual(resumeEvidence(retagged, skill("distributed  SYSTEMS")), resumeEvidence(retagged));
@@ -374,7 +382,7 @@ test("review survives restart, protects concurrent edits, and only confirms sele
     assert.deepEqual(store.read(), saved.profile);
 });
 
-test("structured previews keep default evidence and share the folder text budget", () => {
+test("structured previews combine all highlights and share the folder text budget", () => {
     const job = { name: role.organization, position: role.title, startDate: role.start + "-01", endDate: role.end,
         highlights: [fields.statement], optionalHighlights: [{ text: "Alternate wording" }] };
     const json = { file: "resume.json", pages: [JSON.stringify({ work: [job], metadata: "x".repeat(60000) })] };
@@ -386,8 +394,7 @@ test("structured previews keep default evidence and share the folder text budget
     assert.equal(folderSchema.safeParse({ ...batch, documents: [json, json] }).success, false);
     const [item] = localDraft(json, true).experiences;
     assert.deepEqual(item.fields, role);
-    assert.deepEqual(item.bullets.filter(b => !b.alternate).map(b => b.statement), job.highlights);
-    assert.equal(item.bullets.find(b => b.alternate)?.statement, job.optionalHighlights[0].text);
+    assert.deepEqual(item.bullets.map(b => b.statement), [...job.highlights, job.optionalHighlights[0].text]);
     const other = localDraft(yaml, true);
     assert.equal(other.contacts[0].value, "01234");
     assert.deepEqual(other.skills[0].tag, skill("Redis"));

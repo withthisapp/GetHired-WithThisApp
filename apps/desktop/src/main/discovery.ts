@@ -5,7 +5,7 @@
  * @description Discovery
  */
 
-import { documentFile, excludedFolder, folderCharacters, folderLimit, folderSchema, type DiscoveryEvent, type ResumeDocument,
+import { documentFile, excludedFolder, extractedDocumentSchema, folderLimit, type DiscoveryEvent, type ResumeDocument,
     type SourceDraft } from "@get-hired/career-profile/import";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
@@ -26,7 +26,6 @@ export function createDiscovery(root: string, slots: number, previous: SourceDra
     const requested = new Set<number>();
     const seen = new Set(previous.map(d => d.fingerprint));
     let bytesLeft = 40 * megabyte;
-    let characters = folderCharacters;
     let limit = Math.min(slots, folderLimit);
     let waiting: ((raw: unknown) => boolean) | undefined;
     const progress = (message: string) => send({ kind: "activity", message });
@@ -98,15 +97,15 @@ export function createDiscovery(root: string, slots: number, previous: SourceDra
         } finally { await handle.close(); }
     }
 
-    async function review(selection: number[]) {
-        const empty = { approved: [], remainingFiles: limit, remainingCharacters: characters };
-        if (!limit || !characters || waiting) return empty;
+    async function readDocuments(selection: number[]) {
+        const empty = { approved: [], remainingFiles: limit };
+        if (!limit || waiting) return empty;
         const files: { file: string; bytes: Uint8Array }[] = [];
         for (const id of selection) {
             const entry = entries[id];
             if (!entry || entry.directory || requested.has(id)) continue;
             requested.add(id);
-            progress("Preparing local preview · " + entry.path);
+            progress("Reading · " + entry.path);
             try { files.push(await read(entry.path)); }
             catch { progress("Skipped unavailable or oversized file · " + entry.path); }
         }
@@ -114,36 +113,41 @@ export function createDiscovery(root: string, slots: number, previous: SourceDra
         if (!files.length) return empty;
         const ticket = crypto.randomUUID();
         const allowed = new Set(files.map(f => f.file));
-        const approved = await new Promise<ResumeDocument[]>((accept, reject) => {
+        const extracted = await new Promise<ResumeDocument[]>((accept, reject) => {
             const cancel = () => { waiting = undefined; reject(signal.reason); };
             signal.addEventListener("abort", cancel, { once: true });
             waiting = raw => {
                 if (signal.aborted || !raw || typeof raw !== "object" || !("ticket" in raw) || raw.ticket !== ticket ||
-                    !("mode" in raw)) return false;
-                let docs: ResumeDocument[] = [];
-                if (raw.mode === "send-selected-previews-to-openai" && "documents" in raw) {
-                    const parsed = folderSchema.safeParse({ previous: null, documents: raw.documents });
-                    if (!parsed.success) return false;
-                    docs = parsed.data.documents;
-                    const hashes = docs.map(fingerprint);
-                    const size = docs.reduce((n, doc) => n + doc.pages.join("").length, 0);
-                    if (docs.length > limit || size > characters || docs.some(d => !allowed.has(d.file)) ||
-                        new Set(docs.map(d => d.file)).size !== docs.length || new Set(hashes).size !== docs.length ||
-                        hashes.some(hash => seen.has(hash))) return false;
-                    for (const hash of hashes) seen.add(hash);
-                    characters -= size;
-                    limit -= docs.length;
-                } else if (raw.mode !== "skip") return false;
+                    !("documents" in raw)) return false;
+                const parsed = extractedDocumentSchema.array().max(files.length).safeParse(raw.documents);
+                if (!parsed.success || parsed.data.some(doc => !allowed.has(doc.file)) ||
+                    new Set(parsed.data.map(doc => doc.file)).size !== parsed.data.length) return false;
                 waiting = undefined;
                 signal.removeEventListener("abort", cancel);
-                accept(docs);
+                accept(parsed.data);
                 return true;
             };
-            send({ kind: "preview", ticket, files, limit, characters });
+            send({ kind: "extract", ticket, files });
         });
+        signal.throwIfAborted();
+        const approved = [];
+        for (const doc of extracted) {
+            if (!limit) break;
+            const hash = fingerprint(doc);
+            if (seen.has(hash)) {
+                progress("Skipped duplicate · " + doc.file);
+                continue;
+            }
+            seen.add(hash);
+            limit--;
+            approved.push({ id: ids.get(doc.file)!, doc });
+            progress("Sharing text · " + doc.file);
+        }
+        for (const { file } of files) {
+            if (!extracted.some(doc => doc.file === file)) progress("Skipped unreadable document · " + file);
+        }
         progress("Discovery Agent is deciding what to explore next…");
-        return { approved: approved.map(doc => ({ id: ids.get(doc.file)!, doc })),
-            remainingFiles: limit, remainingCharacters: characters };
+        return { approved, remainingFiles: limit };
     }
-    return { list, review, answer: (raw: unknown) => waiting?.(raw) ?? false };
+    return { list, readDocuments, answer: (raw: unknown) => waiting?.(raw) ?? false };
 }

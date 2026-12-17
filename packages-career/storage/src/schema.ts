@@ -33,7 +33,7 @@ const schema = `
 // Every version change and the legacy JSON import share the caller's transaction.
 export function initialize(db: DatabaseSync) {
     const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
-    if (version > 8) throw new Error("Unsupported career database version");
+    if (version > 9) throw new Error("Unsupported career database version");
     if (version < 4) initializeSections(db, version);
     if (version < 5) db.exec(`CREATE TABLE resumes (
         id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version > 0), selection TEXT NOT NULL CHECK(json_valid(selection))
@@ -64,6 +64,11 @@ export function initialize(db: DatabaseSync) {
     ) STRICT;
     CREATE UNIQUE INDEX answer_scope ON application_answers(normalized,review,ifnull(job_id,''));
     PRAGMA user_version = 8;`);
+    if (version >= 4 && version < 9) db.exec(`
+        ALTER TABLE highlights DROP COLUMN is_default;
+        ALTER TABLE highlights ADD COLUMN starred INTEGER NOT NULL DEFAULT 0 CHECK(starred IN (0,1));
+    `);
+    if (version < 9) db.exec("PRAGMA user_version = 9");
 }
 
 function initializeSections(db: DatabaseSync, version: number) {
@@ -109,7 +114,8 @@ function createSections(db: DatabaseSync) {
             content TEXT NOT NULL, source_type TEXT NOT NULL CHECK(source_type IN ('personal','resume','conversation','document')),
             source_reference TEXT NOT NULL, review_status TEXT NOT NULL CHECK(review_status IN ('unconfirmed','confirmed','disputed','rejected')),
             confirmed_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-            source_id TEXT, keywords TEXT CHECK(json_valid(keywords)), is_default INTEGER NOT NULL DEFAULT 1 CHECK(is_default IN (0,1)), sort_order INTEGER NOT NULL,
+            source_id TEXT, keywords TEXT CHECK(json_valid(keywords)), sort_order INTEGER NOT NULL,
+            starred INTEGER NOT NULL DEFAULT 0 CHECK(starred IN (0,1)),
             CHECK((work_id IS NULL) <> (project_id IS NULL)),
             CHECK((review_status = 'confirmed') = (confirmed_at IS NOT NULL))
         ) STRICT;

@@ -138,12 +138,16 @@ test("Sol gets only ranked confirmed evidence and drafts cannot cite unknown sou
         assert.equal(body.reasoning.effort, "medium");
         assert.equal(body.store, false);
         assert.equal(body.stream, true);
+        assert.match(JSON.stringify(body), /user preference/);
+        const prompt = body.input.find((message: { role: string }) => message.role === "user");
+        assert.equal(JSON.parse(prompt.content[0].text).evidence[0].starred, true);
         assert.equal(body.tools[0].name, "draft_answer");
         assert.equal(body.tools[0].strict, true);
         return toolResponse("draft_answer", answer);
     });
     const events: UsageEvent[] = [];
-    const draft = () => writeWithEvidence({ ...client, record: e => { events.push(e); usage.record(e); } }, profile, "draft", "Describe a project.");
+    const draft = () => writeWithEvidence({ ...client, record: e => { events.push(e); usage.record(e); } },
+        { ...profile, facts: [{ ...fact, starred: true }, profile.facts[1]] }, "draft", "Describe a project.");
     const result = await draft();
     assert.ok(result.kind === "answer");
     assert.equal(events[0].agent, "resume");

@@ -56,10 +56,10 @@ export function readProfile(db: DatabaseSync): CareerProfile {
     }));
     const links = groupBy(db.prepare("SELECT highlight_id AS bullet_id, tag_id, origin, status FROM highlight_tags ORDER BY rowid").all(),
         link => link.bullet_id);
-    const facts = db.prepare(`SELECT id, COALESCE(work_id,project_id) AS experienceId, content AS statement, source_type, source_reference, is_default, source_id, keywords,
+    const facts = db.prepare(`SELECT id, COALESCE(work_id,project_id) AS experienceId, content AS statement, source_type, source_reference, starred, source_id, keywords,
         review_status AS status, confirmed_at AS confirmedAt, created_at AS createdAt, updated_at AS updatedAt
-        FROM highlights ORDER BY sort_order`).all().map(({ source_type, source_reference, source_id, is_default, keywords, ...bullet }) => ({
-        ...(source_id ? { sourceId: source_id } : {}), ...(is_default ? {} : { alternate: true }),
+        FROM highlights ORDER BY sort_order`).all().map(({ source_type, source_reference, source_id, starred, keywords, ...bullet }) => ({
+        ...(source_id ? { sourceId: source_id } : {}), ...(starred ? { starred: true } : {}),
         ...(keywords ? { keywords: JSON.parse(String(keywords)) } : {}),
         ...bullet, source: { type: source_type, reference: source_reference },
         tags: links.get(bullet.id)?.map(t => ({ tagId: t.tag_id, origin: t.origin, status: t.status })) ?? [],
@@ -118,9 +118,9 @@ export function writeChanges(db: DatabaseSync, before: CareerProfile, after: Car
             ON CONFLICT(id) DO UPDATE SET work_id=excluded.work_id, project_id=excluded.project_id,
             content=excluded.content, source_type=excluded.source_type, source_reference=excluded.source_reference,
             review_status=excluded.review_status, confirmed_at=excluded.confirmed_at, updated_at=excluded.updated_at,
-            keywords=excluded.keywords, is_default=excluded.is_default, source_id=excluded.source_id`)
+            keywords=excluded.keywords, starred=excluded.starred, source_id=excluded.source_id`)
             .run(f.id, project ? null : f.experienceId, project ? f.experienceId : null, f.statement, f.source.type,
-                f.source.reference, f.status, f.confirmedAt, f.createdAt, f.updatedAt, f.sourceId ?? null, f.keywords ? JSON.stringify(f.keywords) : null, f.alternate ? 0 : 1, ++order);
+                f.source.reference, f.status, f.confirmedAt, f.createdAt, f.updatedAt, f.sourceId ?? null, f.keywords ? JSON.stringify(f.keywords) : null, ++order, f.starred ? 1 : 0);
         db.prepare("DELETE FROM highlight_tags WHERE highlight_id=?").run(f.id);
         for (const t of f.tags) {
             db.prepare("INSERT INTO highlight_tags VALUES (?, ?, ?, ?)").run(f.id, t.tagId, t.origin, t.status);

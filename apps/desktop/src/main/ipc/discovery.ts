@@ -66,7 +66,7 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
     });
     ipc.handle("resume:answer", (event, answer) => (discovery?.answer(answer) ?? false));
     ipc.handle("resume:discover", async (event, token, previous, consent, includeBuild): Promise<ImportResult> => {
-        if (importing || !grant || grant.token !== token || consent !== "share-relative-names") return unavailable;
+        if (importing || !grant || grant.token !== token || consent !== "share-relative-names-and-document-text") return unavailable;
         const { root } = grant;
         grant = undefined;
         importing = new AbortController();

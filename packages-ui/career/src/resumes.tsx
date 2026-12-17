@@ -213,10 +213,10 @@ export default function Resumes({ career, preferences, profile, details, active,
                                     <Pick id={e.id} text={[e.title, e.organization].filter(Boolean).join(" · ")} selected={v.entries}
                                         peers={entries.map(x => x.id)} change={entries => change({ entries,
                                             highlights: enabled ? v.highlights.filter(id => !bullets.some(b => b.id === id)) :
-                                                [...v.highlights, ...bullets.filter(f => !f.alternate).map(f => f.id)] })}/>
+                                                [...v.highlights, ...bullets.map(f => f.id)] })}/>
                                     {enabled && !!bullets.length && <details><summary>{bullets.filter(f => v.highlights.includes(f.id)).length} highlights selected</summary>
-                                        {bullets.map(f => <Pick key={f.id} text={wording.has(f.id)
-                                            ? "Edited · " + wording.get(f.id) : (f.alternate ? "Optional · " : "") + f.statement}
+                                        {bullets.map(f => <Pick key={f.id} text={(f.starred ? "★ " : "") +
+                                            (wording.has(f.id) ? "Edited · " + wording.get(f.id) : f.statement)}
                                             id={f.id} selected={v.highlights} peers={bullets.map(x => x.id)} change={highlights => change({ highlights })}/>)}
                                     </details>}
                                 </div>;
