@@ -1,0 +1,20 @@
+name: Desktop CI
+on:
+  pull_request:
+  push:
+    branches: ["**"]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make validate
+      - name: Exercise built desktop with an isolated profile
+        run: node scripts/testing/smoke.ts

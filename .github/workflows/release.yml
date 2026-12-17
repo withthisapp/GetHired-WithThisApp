@@ -1,0 +1,59 @@
+name: Desktop release
+on:
+  push:
+    branches: [main]
+    paths: [apps/desktop/version.json]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-release
+  queue: max
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/release/prepare.ts
+  validate:
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    uses: ./.github/workflows/ci.yml
+  package:
+    needs: [prepare, validate]
+    uses: ./.github/workflows/package.yml
+    with:
+      release: true
+      version: ${{ needs.prepare.outputs.version }}
+      build: ${{ needs.prepare.outputs.build }}
+  publish:
+    needs: [prepare, package]
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: installers
+      - name: Verify artifacts and publish the prepared version
+        env:
+          DESTINATION: ${{ vars.RELEASE_REPOSITORY || github.repository }}
+          SOURCE_TOKEN: ${{ github.token }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: node scripts/release/publish.ts

@@ -160,6 +160,10 @@ scripts/release/assets.ts
 scripts/release/changeset.ts
 scripts/release/github.test.ts
 scripts/release/github.ts
+scripts/release/prepare.ts
+scripts/release/publish.ts
+scripts/release/transition.test.ts
+scripts/release/transition.ts
 scripts/release/version.ts
 scripts/testing/artifacts.ts
 scripts/testing/authentication.ts

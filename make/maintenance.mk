@@ -18,4 +18,4 @@ else
 endif
 
 update-self update-actions:
-	$(error $@ is unconfigured. Review the pnpm pin manually. No GitHub Actions are configured)
+	$(error $@ is unconfigured. Review pinned toolchain and GitHub Actions versions manually)

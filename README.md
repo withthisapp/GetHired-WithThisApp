@@ -807,6 +807,50 @@ Set `GET_HIRED_MAC_ARCHS=both` on macOS for the same two-architecture
 build and verification as CI. Keep the ZIPs, update manifests and block
 maps alongside the installers. Windows uninstall preserves application data.
 
+- [Desktop CI](.github/workflows/ci.yml) runs on branch pushes and pull
+  requests. It runs `make validate` and then the isolated Electron smoke
+  scenarios against the built app on macOS.
+- [Desktop packages](.github/workflows/package.yml) builds test installers
+  on demand without release credentials. It verifies each manifest, launches
+  the host app on macOS and Windows, and extracts the AppImage on Linux.
+- [Desktop release](.github/workflows/release.yml) runs when a push to
+  `main` changes `apps/desktop/version.json`. It skips the initial migration
+  at the same version and build. Both values must advance for a release.
+  After validation and signed packaging, it creates the source tag, verifies
+  uploaded assets in a draft and publishes automatically. Beta versions
+  become prereleases. Only a newer stable build matching the current `main`
+  manifest can replace Latest.
+
+### Release setup
+
+Configure the GitHub environments below. Restrict signing and release jobs
+to protected `main` and require review before granting access to secrets.
+The `preview` and `signing-ubuntu-24.04` environments require no credentials.
+
+| Environment | Actions secrets |
+| --- | --- |
+| `signing-macos-15` | `MAC_CERTIFICATE` (base64 Developer ID Application P12), `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` |
+| `signing-windows-2025` | `WINDOWS_CERTIFICATE` (base64 Authenticode PFX), `WINDOWS_CERTIFICATE_PASSWORD` |
+| `release` | `RELEASE_TOKEN` with contents write access for a separate public releases repository only |
+
+The source repository is the default destination when public. For a private
+source repository, set the repository variable `RELEASE_REPOSITORY` to the
+public `owner/repo` used for downloads and configure `RELEASE_TOKEN`.
+The updater reads public assets without a token. Review the release notes
+for public distribution, particularly when using a separate repository.
+
+The workflow requires macOS signing and notarization and Windows signing.
+Run a signed install and upgrade with a test profile before promoting a new
+release channel. Verify that settings, an existing profile, saved jobs and
+website sessions survive the upgrade.
+
+Rerun the failed workflow for the same commit after a transient failure.
+A matching draft reuses files verified by size and SHA-256. Conflicting
+source tags or draft identities stop the run. A retry leaves published
+assets untouched. With a separate public repository, the source tag points
+to the original commit and the public release references that commit and
+build in its notes.
+
 ### Stable installer links
 
 Use `https://github.com/<owner>/<repo>/releases/latest/download/<filename>`

@@ -62,9 +62,11 @@ history and consumed notes together. Local commands do not commit, tag or publis
 
 ## Push and CI
 
-Discover branch and upstream during authorized push work. No push effects
-documented. CI, workflow selection and completion rules are not configured
-(README.md).
+Discover branch and upstream during authorized push work. Branch pushes and
+pull requests run Desktop CI. Advancing the desktop version and build on
+main triggers validation, signing, source tagging and automatic publication.
+Desktop packages can be dispatched manually for preview builds. See README.md
+for release requirements and retries.
 
 ## Plan discussion and review
 

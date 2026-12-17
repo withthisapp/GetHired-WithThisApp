@@ -1,0 +1,67 @@
+name: Desktop packages
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        required: true
+      version:
+        type: string
+        required: true
+      build:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    environment: ${{ inputs.release && format('signing-{0}', matrix.os) || 'preview' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - name: Build installers without publishing
+        env:
+          GET_HIRED_MAC_ARCHS: both
+          GET_HIRED_RELEASE: ${{ inputs.release || false }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_BUILD: ${{ inputs.build }}
+          GET_HIRED_RELEASE_REPOSITORY: ${{ vars.RELEASE_REPOSITORY || github.repository }}
+          CSC_LINK: ${{ inputs.release && runner.os == 'macOS' && secrets.MAC_CERTIFICATE || '' }}
+          CSC_KEY_PASSWORD: ${{ inputs.release && runner.os == 'macOS' && secrets.MAC_CERTIFICATE_PASSWORD || '' }}
+          APPLE_ID: ${{ inputs.release && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ inputs.release && runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ inputs.release && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          WIN_CSC_LINK: ${{ inputs.release && runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ inputs.release && runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
+        run: pnpm --filter @get-hired/desktop run dist
+      - name: Verify update metadata and checksums
+        env:
+          GET_HIRED_MAC_ARCHS: both
+        run: node scripts/testing/artifacts.ts
+      - name: Check packaged app
+        if: runner.os != 'Linux'
+        run: node scripts/testing/packaged.ts
+      - name: Inspect Linux AppImage
+        if: runner.os == 'Linux'
+        run: |
+          apps/desktop/dist/release/*.AppImage --appimage-extract
+          test -s squashfs-root/resources/app.asar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.os }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            apps/desktop/dist/release/Get-Hired-*
+            apps/desktop/dist/release/latest*.yml
+            apps/desktop/dist/release/beta*.yml
