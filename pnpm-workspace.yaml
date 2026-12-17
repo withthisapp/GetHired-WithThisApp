@@ -3,16 +3,20 @@ packages:
   - packages-agent/*
   - packages-browser/*
   - packages-career/*
+  - packages-tools/*
   - packages-ui/*
 
 catalogMode: strict
 
 allowBuilds:
   electron: true
+  electron-winstaller: set this to true or false
   esbuild: true
+  protobufjs: set this to true or false
 
 catalog:
-  "@changesets/cli": 3.2.0
+  "@earendil-works/pi-agent-core": 1.10.0
+  "@earendil-works/pi-ai": 1.10.0
   "@resvg/resvg-js": 2.6.2
   "@sudoui-react/button": 1.0.0
   "@sudoui-react/native-select": 1.0.0
@@ -20,7 +24,10 @@ catalog:
   "@types/node": 24.13.2
   "@types/react": 19.3.4
   "@types/react-dom": 19.3.0
+  "@vitejs/plugin-react": 6.3.1
   electron: 45.7.0
+  electron-builder: 26.18.0
+  electron-updater: 6.8.11
   esbuild: 0.28.2
   fflate: 0.8.4
   lucide-react: 1.92.0

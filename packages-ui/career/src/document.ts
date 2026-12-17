@@ -5,7 +5,7 @@
  * @description Document
  */
 
-import { maxCharacters, maxPages, type ResumeDocument } from "@get-hired/career-profile/import";
+import { documentFile, documentLimit, maxPages, type ResumeDocument } from "@get-hired/career-profile/import";
 
 async function pdfPages(bytes: Uint8Array, signal: AbortSignal) {
     const [pdf, { default: Worker }] = await Promise.all([
@@ -55,7 +55,7 @@ async function wordText(bytes: Uint8Array) {
 }
 
 export async function readResume(file: File, cancel?: AbortSignal): Promise<ResumeDocument> {
-    if (!/\.(pdf|docx|txt|md|markdown)$/i.test(file.name)) throw new Error("Choose a PDF, DOCX, Markdown or TXT file.");
+    if (!documentFile.test(file.name)) throw new Error("Choose a PDF, DOCX, Markdown, TXT, JSON or YAML file.");
     if (file.size > 10 * 1024 * 1024) throw new Error("Choose a file under 10 MB.");
     let pages: string[];
     try {
@@ -74,6 +74,7 @@ export async function readResume(file: File, cancel?: AbortSignal): Promise<Resu
         throw new Error("Could not read this file. Use an unlocked text PDF (up to 20 pages), DOCX or UTF-8 text.");
     }
     if (!pages.join("").trim()) throw new Error("No text found. Convert scanned pages to searchable text first.");
-    if (pages.join("").length > maxCharacters) throw new Error("Shorten the resume to 40,000 characters or fewer.");
+    const limit = documentLimit(file.name);
+    if (pages.join("").length > limit) throw new Error("Shorten the resume to " + limit.toLocaleString() + " characters or fewer.");
     return { file: file.name, pages };
 }

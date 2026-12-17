@@ -14,7 +14,7 @@ export const resumeModel = {
 export type SettingsState = { state: "empty" | "locked" | "unavailable" | "configured" };
 export type SettingsResult = SettingsState | { state: "error"; reason: "invalidKey" | "storage" };
 
-export type Feature = "match" | "option" | "analyze" | "draft" | "import" | "explore" | "profile";
+export type Feature = "match" | "option" | "analyze" | "fit" | "draft" | "import" | "explore" | "profile";
 export interface UsageEvent {
     taskId: string;
     agent: "profile" | "discovery" | "resume" | "application";

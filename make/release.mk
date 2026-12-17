@@ -1,4 +1,5 @@
 BUMP ?= patch
+export GET_HIRED_CHANNEL := $(value CHANNEL)
 export GET_HIRED_CHANGESET_TARGET := $(value TARGET)
 export GET_HIRED_CHANGESET_BUMP := $(value BUMP)
 export GET_HIRED_CHANGESET_SUMMARY := $(value SUMMARY)
@@ -8,7 +9,7 @@ changeset:
 	pnpm run changeset
 
 version-dry-run:
-	node node_modules/@changesets/cli/bin.js status --verbose --allow-no-changes
+	node scripts/release/version.ts plan
 
 version-packages:
 	pnpm run version:packages

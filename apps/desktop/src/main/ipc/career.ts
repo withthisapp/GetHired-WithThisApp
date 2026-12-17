@@ -1,0 +1,67 @@
+/**
+ * @author GetHired Contributers
+ * @package Desktop
+ * @namespace Main_Ipc
+ * @description Career
+ */
+
+import { AssistantError } from "@get-hired/agent-assistant/service";
+import { checkProfile } from "@get-hired/agent-assistant/profile";
+import { profileCheckSchema, type CareerResult, type ProfileCheckResult } from "@get-hired/career-profile";
+import type { ShellIPC, Workflow } from "./shell.ts";
+
+export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record, invalidateTasks }: Workflow) {
+    let checking: AbortController | undefined;
+    ipc.handle("career:check-profile", async (event, raw): Promise<ProfileCheckResult> => {
+        const input = profileCheckSchema.safeParse(raw);
+        if (!input.success) return { ok: false, message: "Invalid profile selection." };
+        const controller = new AbortController();
+        if (input.data.mode !== "local") {
+            if (checking) return { ok: false, message: "A profile check is already running." };
+            checking = controller;
+        }
+        try {
+            const store = getCareer();
+            const profile = store.read();
+            const check = () => {
+                if (store.revision() !== profile.revision) throw new AssistantError("Profile changed. Reload it and try again.");
+            };
+            const client = { key: getKey, signal: controller.signal, record, check };
+            const questions = input.data.mode === "local" ? await checkProfile(client, profile, input.data) :
+                await pool.run({ label: "Profile questions", priority: 3, controller, revision: profile.revision },
+                    ticket => checkProfile({ ...client, ...ticket }, profile, input.data));
+            return { ok: true, questions };
+        } catch (error) {
+            return { ok: false, message: controller.signal.aborted ? "Profile check cancelled." :
+                error instanceof AssistantError ? error.message : "Could not check this profile. Try again." };
+        } finally {
+            if (checking === controller) checking = undefined;
+        }
+    });
+    ipc.handle("career:cancel-check", event => { checking?.abort(); });
+    function accessCareer(update?: unknown): CareerResult {
+        try {
+            if (update === undefined) return { ok: true, profile: getCareer().read() };
+            const result = getCareer().update(update);
+            if (result.ok) invalidateTasks();
+            return result;
+        } catch {
+            return { ok: false, reason: "unavailable" };
+        }
+    }
+    ipc.handle("career:answers", (event, change) => {
+        try { return getCareer().answers(change); }
+        catch { return null; }
+    });
+    ipc.handle("career:read-details", (event, legacy) => {
+        try { return getCareer().readDetails(legacy); }
+        catch { return null; }
+    });
+    ipc.handle("career:save-details", (event, details) => {
+        try { getCareer().saveDetails(details); return true; }
+        catch { return false; }
+    });
+    ipc.handle("career:read", event => accessCareer());
+    ipc.handle("career:update", (event, update) => accessCareer(update ?? null));
+    ipc.onReset(() => checking?.abort());
+}

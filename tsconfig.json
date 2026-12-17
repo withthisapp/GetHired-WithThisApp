@@ -3,6 +3,7 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
@@ -12,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["apps/*/src", "apps/*/vite.config.ts", "packages-agent", "packages-browser", "packages-career", "packages-ui", "scripts"]
+  "include": ["apps/*/src", "apps/*/test", "apps/*/vite.config.ts", "apps/*/scripts", "packages-agent", "packages-browser", "packages-career", "packages-ui", "packages-tools", "scripts"]
 }

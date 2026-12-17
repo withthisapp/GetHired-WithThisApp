@@ -34,6 +34,15 @@
 .gh-tab[data-drop=before]::before { top:-4px; }
 .gh-tab[data-drop=after]::before { bottom:-4px; }
 .gh-tab .gh-tab-link { text-align:left; padding-right:34px; height:54px; scroll-margin:5px; }
+.gh-sidebar .gh-count { margin-left:auto; color:var(--sidebar-primary); font-size:12px; }
+.gh-compact .gh-count { display:none; }
+.gh-tab-link [data-task] { color:var(--sidebar-primary); flex:none; }
+.gh-tab-link [data-task=queued] { color:var(--sidebar-muted); }
+.gh-tab-link :is([data-task=failed],[data-task=interrupted]) { color:#ffbf78; }
+@media (prefers-reduced-motion:no-preference) {
+    .gh-tab-link [data-task=running] { animation:gh-rotate 1.4s linear infinite; }
+}
+@keyframes gh-rotate { to { transform:rotate(1turn); } }
 .gh-tab-link img { flex:none; object-fit:contain; border-radius:4px; }
 .gh-tab-link span { min-width:0; }
 .gh-tab-link :is(bdi,small) { display:block; overflow:hidden; text-overflow:ellipsis; }

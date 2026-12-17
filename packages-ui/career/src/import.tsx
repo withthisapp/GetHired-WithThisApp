@@ -6,7 +6,7 @@
  */
 
 import type { CareerAPI, CareerProfile } from "@get-hired/career-profile";
-import { maxCharacters, type ResumeDocument, type Review } from "@get-hired/career-profile/import";
+import { documentLimit, type ResumeDocument, type Review } from "@get-hired/career-profile/import";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { FileUp, HardDrive, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -14,7 +14,7 @@ import { readResume } from "./document.ts";
 import { FolderDiscovery } from "./folder.tsx";
 import { ProfileReview } from "./review.tsx";
 
-export function ResumeImport({ career, close, finish, initialFolder }: {
+export default function ResumeImport({ career, close, finish, initialFolder }: {
     initialFolder: boolean;
     career: CareerAPI; close: () => void; finish: (profile: CareerProfile) => void;
 }) {
@@ -26,7 +26,8 @@ export function ResumeImport({ career, close, finish, initialFolder }: {
     const [error, setError] = useState("");
     const top = useRef<HTMLDivElement>(null);
     const size = doc?.pages.join("").length ?? 0;
-    const valid = doc && size <= maxCharacters && !!doc.pages.join("").trim();
+    const limit = doc ? documentLimit(doc.file) : 0;
+    const valid = doc && size <= limit && !!doc.pages.join("").trim();
 
     async function reload() {
         setReview(undefined);
@@ -80,8 +81,8 @@ export function ResumeImport({ career, close, finish, initialFolder }: {
             <section className="cp-panel cp-editor">
                 <label className="cp-file">
                     <FileUp size={26} aria-hidden="true"/>Choose a resume
-                    <small>PDF, DOCX, Markdown or TXT · Up to 10 MB and 20 PDF pages</small>
-                    <input type="file" accept=".pdf,.docx,.md,.markdown,.txt" disabled={!!busy}
+                    <small>PDF, DOCX, Markdown, TXT, JSON or YAML · Up to 10 MB and 20 PDF pages</small>
+                    <input type="file" accept=".pdf,.docx,.md,.markdown,.txt,.json,.yaml,.yml" disabled={!!busy}
                         onChange={e => {
                             const file = e.currentTarget.files?.[0];
                             e.currentTarget.value = "";
@@ -100,10 +101,10 @@ export function ResumeImport({ career, close, finish, initialFolder }: {
                             setConsent(false);
                         }}/>
                     </label>)}
-                    <small className={valid ? undefined : "cp-error"}>{size.toLocaleString()} / {maxCharacters.toLocaleString()} characters</small>
+                    <small className={valid ? undefined : "cp-error"}>{size.toLocaleString()} / {limit.toLocaleString()} characters</small>
                     <div className="cp-method">
                         <h2><HardDrive size={18}/>On this device</h2>
-                        <p>Recognizes labeled contacts, “Role | Organization | YYYY-MM – YYYY-MM”, bullet lists and “Skills” lines.
+                        <p>Recognizes JSON Resume fields in JSON or YAML, labeled contacts, “Role | Organization | YYYY-MM – YYYY-MM”, bullet lists and “Skills” lines.
                             No API key needed.</p>
                         <SudoButton type="button" variant="outline" isDisabled={!valid || !!busy} onClick={() => prepare(false)}>
                             Review locally</SudoButton>

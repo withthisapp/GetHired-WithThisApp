@@ -47,11 +47,25 @@ export function openUsageStore(file: string) {
             PRAGMA user_version = 2;
             COMMIT;
         `);
-        else if (version !== 2 && version !== 3) throw new Error("Unsupported operations database version");
-        if (version !== 3) db.exec(`
+        else if (version !== 2 && version !== 3 && version !== 4) throw new Error("Unsupported operations database version");
+        if (version < 3) db.exec(`
             BEGIN IMMEDIATE;
             CREATE TABLE reviewed_documents (fingerprint TEXT PRIMARY KEY) STRICT;
             PRAGMA user_version = 3;
+            COMMIT;
+        `);
+        if (version < 4) db.exec(`
+            BEGIN IMMEDIATE;
+            CREATE TABLE task_settings (
+                id INTEGER PRIMARY KEY CHECK(id=1), concurrency INTEGER NOT NULL CHECK(concurrency BETWEEN 1 AND 8),
+                paused INTEGER NOT NULL CHECK(paused IN (0,1))
+            ) STRICT;
+            INSERT INTO task_settings VALUES (1,3,0);
+            CREATE TABLE task_history (
+                id TEXT PRIMARY KEY, label TEXT NOT NULL, job_id TEXT, revision INTEGER, requests INTEGER NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('queued','running','failed','completed','cancelled','interrupted'))
+            ) STRICT;
+            PRAGMA user_version = 4;
             COMMIT;
         `);
         const insert = db.prepare(`INSERT INTO ai_usage (
@@ -65,6 +79,26 @@ export function openUsageStore(file: string) {
             CASE WHEN count(estimated_usd) = count(input_tokens) THEN sum(estimated_usd) END AS cost
             FROM ai_usage WHERE started_at >= ? GROUP BY model, feature ORDER BY model, feature`);
         return {
+            recoverTasks() {
+                db.exec("UPDATE task_history SET status='interrupted' WHERE status IN ('queued','running')");
+                const settings = db.prepare("SELECT concurrency, paused FROM task_settings").get()!;
+                const history = db.prepare("SELECT * FROM task_history ORDER BY rowid DESC LIMIT 50").all().map(row => ({
+                    id: String(row.id), label: String(row.label), jobId: row.job_id ? String(row.job_id) : undefined,
+                    revision: row.revision === null ? undefined : Number(row.revision), requests: Number(row.requests),
+                    status: row.status as "completed" | "failed" | "cancelled" | "interrupted",
+                }));
+                return { history, limit: Number(settings.concurrency), paused: settings.paused === 1 };
+            },
+            configureTasks(limit: number, paused: boolean) {
+                db.prepare("UPDATE task_settings SET concurrency=?, paused=?").run(limit, Number(paused));
+            },
+            saveTask(task: { id: string; label: string; jobId?: string; revision?: number; requests: number; status: string }) {
+                // Only fixed action names and opaque IDs. Job titles and content stay in career.sqlite.
+                db.prepare("INSERT OR REPLACE INTO task_history VALUES (?,?,?,?,?,?)").run(task.id, task.label,
+                    task.jobId ?? null, task.revision ?? null, task.requests, task.status);
+                if (!["running", "queued"].includes(task.status)) db.exec(`DELETE FROM task_history WHERE rowid IN
+                    (SELECT rowid FROM task_history WHERE status NOT IN ('running','queued') ORDER BY rowid DESC LIMIT -1 OFFSET 50)`);
+            },
             reviewed(hashes: string[]) {
                 const lookup = db.prepare("SELECT 1 FROM reviewed_documents WHERE fingerprint = ?");
                 return hashes.filter(hash => !!lookup.get(hash));

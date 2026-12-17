@@ -8,7 +8,7 @@
 import { matchesTag, type TagName } from "@get-hired/career-tags";
 import type { CareerFact, CareerProfile } from "./index.ts";
 
-function confirmed(fact: CareerFact) {
+export function confirmed(fact: CareerFact) {
     return fact.status === "confirmed" && fact.confirmedAt !== null;
 }
 

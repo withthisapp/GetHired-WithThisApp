@@ -6,6 +6,7 @@
 }
 .gh-shell.gh-compact { grid-template-columns:var(--rail-width) minmax(0, 1fr); }
 .gh-shell main { display:grid; grid-template-rows:var(--bar-height) minmax(0, 1fr); min-width:0; }
+.gh-loading { padding:24px; color:var(--muted-foreground); }
 .gh-viewport { min-width:0; overflow:auto; }
 .gh-bar, .gh-storage, .gh-crumb {
     display:flex;
@@ -21,3 +22,18 @@
 .gh-crumb { color:var(--muted-foreground); font-size:13px; gap:10px; }
 .gh-crumb strong { color:var(--foreground); font-weight:590; }
 .gh-storage { gap:7px; margin-left:auto; font-size:12px; color:var(--muted-foreground); }
+.gh-shell main.gh-with-assistant { grid-template-columns:minmax(0,1fr) clamp(340px,30vw,420px); }
+.gh-with-assistant .gh-bar { grid-column:1/-1; }
+.gh-assist-toggle,.ga-link {
+    display:flex;
+    align-items:center;
+    gap:7px;
+    color:var(--primary-background);
+    font-size:13px;
+    font-weight:590;
+}
+.ga-link { margin-top:13px; }
+.ga-link:hover { text-decoration:underline; }
+.gh-assist-toggle { flex:none; padding:8px 11px; border-radius:var(--control-radius); }
+.gh-assist-toggle:hover,.gh-assist-toggle[aria-pressed=true] { background:var(--accent-background); }
+.ga { display:flex; flex-direction:column; min-height:0; background:var(--background); border-left:1px solid var(--border); overflow-wrap:anywhere; }

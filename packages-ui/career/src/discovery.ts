@@ -6,12 +6,11 @@
  */
 
 import type { CareerAPI } from "@get-hired/career-profile";
-import { documentSchema, type ResumeDocument, type SourceDraft } from "@get-hired/career-profile/import";
+import { documentFile, documentSchema, excludedFolder, type DiscoveryEvent, type ResumeDocument, type SourceDraft } from "@get-hired/career-profile/import";
 import { readResume } from "./document.ts";
 
 const career = /r[ée]sum[ée]|\bcv\b|career|portfolio|promotion|performance|review|achievement|certificate|project|简历|履历|项目|述职|绩效|证书/i;
 const evidence = /experience|education|skills?|accomplishments?|responsibilities|contributions?|delivered|implemented|led\s|经历|负责|主导|成果|技能/i;
-const excluded = /^(node_modules|dist|build|coverage|vendor|__pycache__|target|out|cache|__MACOSX)$/i;
 
 export interface Candidate {
     doc: ResumeDocument;
@@ -26,18 +25,40 @@ async function fingerprint(pages: string[]) {
     return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
 }
 
-// The picker supplies individual read-only File objects. Never resolve a path from the model or page.
+// The agent only requested these files. Parse them locally for review, never
+// returning text to the loop until the user approves an explicit selection.
+export async function previewBatch(files: Extract<DiscoveryEvent, { kind: "preview" }>["files"], api: CareerAPI, signal: AbortSignal) {
+    const candidates: Candidate[] = [];
+    const skipped: string[] = [];
+    for (const { file, bytes } of files) {
+        signal.throwIfAborted();
+        try {
+            const local = new File([new Uint8Array(bytes)], file.split("/").at(-1)!);
+            const { pages } = await readResume(local, signal);
+            const doc = documentSchema.parse({ file, pages });
+            candidates.push({ doc, hash: await fingerprint(pages), score: 1, reviewed: false });
+        } catch { skipped.push(file + " · Unreadable, empty or over the document limits"); }
+    }
+    const reviewed = new Set(await api.reviewedDocuments(candidates.map(c => c.hash)).catch(() => []));
+    for (const c of candidates) c.reviewed = reviewed.has(c.hash);
+    return { candidates, skipped, remaining: 0 };
+}
+
+// Only the separate offline picker enumerates a tree in advance.
 export async function scanFolder(files: File[], existing: SourceDraft[], api: CareerAPI,
-    signal: AbortSignal, progress: (message: string) => void) {
+    signal: AbortSignal, progress: (message: string) => void, includeBuild: boolean) {
     const candidates: Candidate[] = [];
     const skipped: string[] = [];
     const known = new Set(existing.map(s => s.fingerprint));
     const eligible = files.flatMap(file => {
         const parts = file.webkitRelativePath.split("/").slice(1);
-        if (!parts.length || parts.some(p => !p || p.startsWith(".") || excluded.test(p)) ||
-            !/\.(pdf|docx|txt|md|markdown)$/i.test(file.name) || file.name.startsWith("~$")) return [];
+        if (!parts.length || parts.some(p => !p || p.startsWith(".")) ||
+            parts.slice(0, -1).some(p => excludedFolder(p, includeBuild)) ||
+            !documentFile.test(file.name) || file.name.startsWith("~$")) return [];
         const path = parts.join("/");
-        const score = Number(career.test(file.name)) * 3 + Number(career.test(path));
+        // Keep the source resume ahead of generated editions in the 32-file offline scan.
+        const source = /^(resume|cv)\.(json|ya?ml)$/i.test(file.name);
+        const score = source ? (parts.length === 1 ? 6 : 5) : Number(career.test(file.name)) * 3 + Number(career.test(path));
         return [{ file, path, score }];
     }).sort((a, b) => b.score - a.score || b.file.lastModified - a.file.lastModified);
     let bytes = 0;

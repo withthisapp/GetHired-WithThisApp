@@ -5,7 +5,7 @@
  * @description Review
  */
 
-import { contacts, type CareerAPI, type CareerProfile } from "@get-hired/career-profile";
+import { contacts, entryLabels, type CareerAPI, type CareerProfile } from "@get-hired/career-profile";
 import { reviewLimit, reviewRows, reviewSources, sourceLabel, type Review } from "@get-hired/career-profile/import";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Check, Trash2 } from "lucide-react";
@@ -21,16 +21,19 @@ function Suggestion({ row, file }: { row: Row; file: string }) {
         {row.conflict && <span className="cp-conflict">{row.conflict}</span>}
     </>;
     if (row.kind === "skill") return <>
-        <small>{labels[row.skill.tag.type]} · {sourceLabel(file, row.skill.page)}</small>
+        <small>{row.skill.category ?? labels[row.skill.tag.type]} · {sourceLabel(file, row.skill.page)}</small>
         <strong>{row.skill.tag.name}</strong>
     </>;
-    const { title, organization, start, end } = row.role.fields;
+    const { kind, title, organization, start, end, location, area, score, courses, role, url, summary, keywords } = row.role.fields;
     return <>
-        <small>{sourceLabel(file, row.role.page)} · {row.role.quote}</small>
-        <strong>{title} · {organization} {[start, end].filter(Boolean).join(" – ")}</strong>
+        <small>{entryLabels[kind]} · {sourceLabel(file, row.role.page)} · {row.role.quote}</small>
+        <strong>{title} · {organization ?? "Independent project"} {[start, end].filter(Boolean).join(" – ")}</strong>
+        <small>{[location, role, area, score, courses?.join(", "), url, summary, keywords?.join(", ")].filter(Boolean).join(" · ")}</small>
         {row.conflict && <span className="cp-conflict">{row.conflict}</span>}
+        {row.bullet?.alternate && <small>Optional highlight · available for tailoring</small>}
         {row.bullet && <>
             <span>{row.bullet.statement}</span>
+            {!!row.bullet.keywords?.length && <small>Search terms · {row.bullet.keywords.join(", ")}</small>}
             {row.bullet.page !== row.role.page && <small>{sourceLabel(file, row.bullet.page)}</small>}
             {!!row.bullet.tags.length && <small>Tags · {row.bullet.tags.map(t => t.name).join(", ")}</small>}
         </>}
@@ -106,7 +109,7 @@ export function ProfileReview({ review, career, close, finish, reload, addFolder
             </div>
             {(["contact", "experience", "skill"] as const).map(kind =>
                 rows.some(r => r.kind === kind) && <fieldset key={kind} disabled={busy}>
-                    <legend>{{ contact: "My details", experience: "Experience & education", skill: "Tag library" }[kind]}</legend>
+                    <legend>{{ contact: "My details", experience: "Experience, projects, education & certifications", skill: "Tag library" }[kind]}</legend>
                     {rows.map((row, i) => row.kind === kind && <label key={i} className="cp-proposal">
                         <input type="checkbox" checked={checked.has(i)} disabled={row.duplicate}
                             onChange={() => toggle(i)}/>

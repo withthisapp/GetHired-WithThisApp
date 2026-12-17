@@ -63,7 +63,7 @@ function header(path: string) {
     ].join("\n"));
 }
 
-for (const dir of ["apps", "packages-agent", "packages-browser", "packages-career", "packages-ui", "scripts", "make"]) collect(dir);
+for (const dir of ["apps", "packages-agent", "packages-browser", "packages-career", "packages-ui", "packages-tools", "scripts", "make"]) collect(dir);
 paths.sort();
 if (sort || action === "sort-dependencies") {
     for (const path of paths.filter(path => basename(path) === "package.json")) {

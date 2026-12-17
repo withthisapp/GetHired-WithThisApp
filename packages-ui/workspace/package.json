@@ -7,6 +7,7 @@
     "@get-hired/agent-assistant": "workspace:*",
     "@get-hired/agent-settings": "workspace:*",
     "@get-hired/browser-core": "workspace:*",
+    "@get-hired/career-application": "workspace:*",
     "@get-hired/career-profile": "workspace:*",
     "@get-hired/ui-browser": "workspace:*",
     "@get-hired/ui-career": "workspace:*",

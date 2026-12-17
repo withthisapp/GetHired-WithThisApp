@@ -5,7 +5,7 @@
  * @description Index
  */
 
-export type LocalScreen = "Environment" | "Career profile" | "Settings";
+export type LocalScreen = "Environment" | "Career profile" | "Resumes" | "Settings" | "Background tasks";
 export type WorkspaceScreen = "Browser" | LocalScreen;
 export interface SiteShortcut {
     name: string;
@@ -22,6 +22,8 @@ export type Command = "back" | "forward" | "reload" | "stop" | "close";
 export type TabAction = { action: "new"; url: string } | { action: "select" | "close"; id: number }
     | { action: "move"; id: number; target: number };
 export interface TabInfo {
+    journey: number;
+    openerJourney?: number;
     id: number;
     title: string;
     host: string;
@@ -36,6 +38,7 @@ export interface WorkspaceState {
 
 export interface PageState {
     activeId: number;
+    journey: number;
     pageId: number;
     url: string;
     loading: boolean;
@@ -46,10 +49,82 @@ export interface PageState {
     popup: boolean;
 }
 
+export type PageKind = "ordinary" | "application" | "step" | "sign-in" | "register" | "verify" | "submitted";
+export interface PageContext {
+    version: number;
+    kind: PageKind;
+    document: string;
+    scope: string;
+    method?: "email" | "password";
+    automatic?: string;
+}
+
+export interface SiteAccount {
+    id: string;
+    scope: string;
+    email: string;
+    method: "email" | "password";
+    automatic: boolean;
+    used: number;
+}
+export type AccountCommand =
+    | { action: "list" }
+    | { action: "save"; scope: string; email: string; password?: string; id?: string }
+    | { action: "remove" | "clear"; id: string }
+    | { action: "automatic"; id: string; enabled: boolean }
+    | { action: "fill"; id: string; document: string; pageId: number; kind: PageKind };
+export interface AccountResult {
+    accounts?: SiteAccount[];
+    sites?: Record<string, string>;
+    message?: string;
+    error?: string;
+}
+
+export type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted";
+export interface TaskInfo {
+    id: string;
+    label: string;
+    status: TaskStatus;
+    jobId?: string;
+    revision?: number;
+    requests: number;
+    message?: string;
+}
+export interface TaskState {
+    limit: number;
+    paused: boolean;
+    blockedUntil: number;
+    items: TaskInfo[];
+    tabs: Record<number, TaskStatus>;
+}
+export type TaskCommand = { action: "cancel" | "retry"; id: string } | { action: "pause" | "resume" }
+    | { action: "limit"; limit: number };
+
 export type Shortcut = "focus-address";
 
+export type UpdateChannel = "stable" | "beta";
+export type UpdateCommand = { action: "check" | "download" | "install" }
+    | { action: "automatic"; enabled: boolean } | { action: "channel"; channel: UpdateChannel };
+export interface UpdateState {
+    version: string;
+    build: number;
+    channel: UpdateChannel;
+    automatic: boolean;
+    phase: "disabled" | "idle" | "checking" | "current" | "available" | "downloading" | "ready" | "installing" | "error";
+    checked?: number;
+    target?: string;
+    notes?: string;
+    progress?: number;
+    error?: string;
+}
+
 export interface BrowserAPI {
+    updates(listener: (state: UpdateState) => void): () => void;
+    update(command: UpdateCommand): void;
     modifier: string;
+    observe(listener: (id: number, url: string, page: PageContext) => void): () => void;
+    context(pageId: number): Promise<PageContext | null>;
+    accounts(command: AccountCommand): Promise<AccountResult>;
     onShortcut(listener: (action: Shortcut) => void): () => void;
     setViewport(left: number, top: number, width: number): void;
     show(screen: LocalScreen): void;
@@ -59,5 +134,7 @@ export interface BrowserAPI {
     tab(action: TabAction): void;
     navigate(url: string): void;
     command(action: Command): void;
+    tasks(listener: (state: TaskState) => void): () => void;
+    task(command: TaskCommand): void;
     subscribe(listener: (state: WorkspaceState) => void): () => void;
 }

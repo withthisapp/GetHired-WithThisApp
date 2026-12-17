@@ -11,18 +11,30 @@ import type { UsageEvent } from "@get-hired/agent-settings";
 import { extractResume } from "../src/import.ts";
 import { openUsageStore } from "@get-hired/agent-settings/usage";
 import type { CareerProfile } from "@get-hired/career-profile";
-import { localMapping, type Field } from "../src/index.ts";
-import { AssistantError, matchFields, matchOption, writeWithEvidence } from "../src/service.ts";
+import { localMapping, savedForField, type Field } from "@get-hired/career-application";
+import { AssistantError, matchFields, matchOption, runAssistant, writeWithEvidence } from "../src/service.ts";
+
+// Pi consumes a Responses event stream, including the terminal usage record.
+function toolResponse(name: string, args: unknown) {
+    const item = { type: "function_call", id: "fc_example", call_id: "call_example", name, arguments: JSON.stringify(args) };
+    const response = { status: "completed", output: [item], usage: {
+        input_tokens: 200, output_tokens: 50, total_tokens: 250, output_tokens_details: { reasoning_tokens: 30 },
+    } };
+    const events = [{ type: "response.output_item.done", output_index: 0, item }, { type: "response.completed", response }];
+    return new Response(events.map(event => "data: " + JSON.stringify(event) + "\n\n").join(""),
+        { headers: { "Content-Type": "text/event-stream" } });
+}
 
 const client = { key: "fixture", signal: new AbortController().signal, record: () => {} };
 const field: Field = { id: "test", label: "Preferred contact number", kind: "text", autocomplete: "", options: [] };
+const role = { title: "Engineer", organization: "Example", start: "", end: "" };
 const fact = {
     id: "bullet", experienceId: "role", statement: "Implemented Redis caching.", status: "confirmed" as const,
     source: { type: "personal" as const, reference: "private note" }, createdAt: "2026", updatedAt: "2026", confirmedAt: "2026",
     tags: [{ tagId: "tag", origin: "user" as const, status: "accepted" as const }],
 };
 const profile: CareerProfile = {
-    revision: 1, experiences: [{ id: "role", title: "Engineer", organization: "Example", start: "", end: "" }],
+    revision: 1, experiences: [{ id: "role", kind: "work", ...role }],
     facts: [fact, { ...fact, id: "pending", statement: "Unverified claim", status: "unconfirmed", confirmedAt: null }],
     tags: [{ id: "tag", type: "technology", name: "Redis", aliases: ["Redis DB"], description: "" }],
 };
@@ -34,6 +46,10 @@ test("form decisions exclude sensitive fields and fail closed on low confidence 
     let confidence = 0.5;
     let choice = "phone";
     t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+        if (String(url).endsWith("/responses")) {
+            assert.doesNotMatch(String(init.body), /sponsorship|Desired salary|Gender|Work authorization/);
+            return toolResponse("review_matches", { accept: ["f0"] });
+        }
         assert.equal(url, "https://api.openai.com/v1/decisions");
         const body = JSON.parse(String(init.body));
         assert.equal(body.model, "gpt-6-luna");
@@ -49,10 +65,52 @@ test("form decisions exclude sensitive fields and fail closed on low confidence 
     assert.deepEqual(await match(), { kind: "matches", matches: { test: "manual" } });
 });
 
+test("only equivalent shared question labels reach Luna and Sol, and Sol can veto reuse", async t => {
+    const saved = { id: "local-id", question: "What is your notice period?", answer: "Private answer", review: false };
+    const next = { ...field, label: "How much notice must you give?" };
+    let accept = true;
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+        assert.doesNotMatch(String(init.body), /Private answer|local-id|Salary/);
+        assert.match(String(init.body), /notice period/);
+        if (url.endsWith("/decisions")) return Response.json({
+            answers: [{ name: "f0", type: "choice", confidence: 0.98, choice: "m0" }],
+        });
+        return toolResponse("review_matches", { accept: accept ? ["f0"] : [] });
+    });
+    const decide = () => matchFields(client, [next], [saved, { id: "hidden", question: "Salary" }]);
+    const match = await decide();
+    assert.ok(match.kind === "matches");
+    assert.equal(savedForField(next, [saved], undefined, match.matches.test)?.answer, saved.answer);
+    assert.equal(savedForField(next, [{ ...saved, jobId: "other" }], "current", match.matches.test), undefined);
+    assert.equal(savedForField({ ...next, label: "Why this company?" }, [saved], undefined, match.matches.test), undefined);
+    accept = false;
+    assert.deepEqual(await decide(), { kind: "matches", matches: { test: "manual" } });
+});
+
+test("sensitive fields require individual confirmation and declarations stay manual", async () => {
+    let label = "Expected salary";
+    let writes = 0;
+    const tools = {
+        inspectFields: async () => ({ fields: [{ ...field, label }], add: [] }), readJob: async () => null,
+        fillField: async () => { writes++; return true; },
+    };
+    const fill = (confirmed?: true) => runAssistant(client, { action: "fill", id: field.id, value: "reviewed", confirmed }, tools, () => profile);
+    await assert.rejects(fill(), AssistantError);
+    assert.equal((await fill(true)).kind, "filled");
+    for (label of ["I certify my work authorization", "Voluntary self-identification", "Gender", "Passport number"]) {
+        await assert.rejects(fill(true), AssistantError);
+    }
+    assert.equal(writes, 1);
+});
+
 test("a dropdown can only suggest displayed options backed by accepted tags", async t => {
     const menu = { ...field, kind: "select", label: "Which database have you used?",
         options: [{ text: "Unknown product", value: "1" }, { text: "Redis DB", value: "2" }] };
-    t.mock.method(globalThis, "fetch", async (_: string, init: RequestInit) => {
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+        if (String(url).endsWith("/responses")) {
+            assert.doesNotMatch(String(init.body), /Unknown product|private note|Unverified claim/);
+            return toolResponse("review_option", { accept: true });
+        }
         const body = JSON.parse(String(init.body));
         assert.deepEqual(body.questions[0].choices, [{ value: "skip" }, { value: "t0", description: "Redis" }]);
         return Response.json({ answers: [{ name: "skill", type: "choice", choice: "t0", confidence: 0.99 }] });
@@ -67,7 +125,7 @@ test("Sol gets only ranked confirmed evidence and drafts cannot cite unknown sou
     let answer = { text: "I implemented Redis caching.", sources: ["bullet"] };
     t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
         const body = JSON.parse(String(init.body));
-        assert.doesNotMatch(body.input, /private note|Unverified claim/);
+        assert.doesNotMatch(String(init.body), /private note|Unverified claim/);
         if (url.endsWith("/decisions")) {
             assert.equal(body.model, "gpt-6-luna");
             return Response.json({ usage: { input_tokens: 100, output_tokens: 0,
@@ -78,12 +136,10 @@ test("Sol gets only ranked confirmed evidence and drafts cannot cite unknown sou
         assert.equal(body.model, "gpt-6.2-sol");
         assert.equal(body.reasoning.effort, "medium");
         assert.equal(body.store, false);
-        assert.equal(body.text.format.strict, true);
-        return Response.json({ status: "completed", usage: {
-            input_tokens: 200, output_tokens: 50, output_tokens_details: { reasoning_tokens: 30 },
-        }, output: [
-            { type: "message", content: [{ type: "output_text", text: JSON.stringify(answer) }] },
-        ] });
+        assert.equal(body.stream, true);
+        assert.equal(body.tools[0].name, "draft_answer");
+        assert.equal(body.tools[0].strict, true);
+        return toolResponse("draft_answer", answer);
     });
     const events: UsageEvent[] = [];
     const draft = () => writeWithEvidence({ ...client, record: e => { events.push(e); usage.record(e); } }, profile, "draft", "Describe a project.");
@@ -132,10 +188,10 @@ test("usage excludes local matches and distinguishes missing counts, failed and 
 
 test("resume tool accepts only cited preview text and cannot dispatch a different action", async t => {
     const file = "private-resume.pdf";
-    const pages = ["Engineer at Example", "Built a queue."];
+    const pages = [role.title + " at " + role.organization, fact.statement];
     const data = {
         contacts: [{ field: "email", value: "invented@example.com", page: 1 }], skills: [],
-        experiences: [{ page: 1, quote: pages[0], fields: { title: "Engineer", organization: "Example", start: "", end: "" },
+        experiences: [{ page: 1, quote: pages[0], fields: { kind: "work", ...role },
             bullets: [{ page: 1, statement: pages[1], tags: [] }, { page: 2, statement: pages[1], tags: [] }] }],
     };
     let name = "propose_profile_change";

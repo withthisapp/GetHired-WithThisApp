@@ -7,15 +7,26 @@
 
 import { z } from "zod";
 import { matchesTag, nameKey } from "@get-hired/career-tags";
-import { contacts, detailsSchema, experienceFields, profileSchema, resolveTag, tagName,
+import { contacts, hasHighlights, originId, searchTerms, detailsSchema, experienceFields, profileSchema, resolveTag, tagName,
     type CareerProfile, type Contact, type Details } from "./index.ts";
 
-export const maxCharacters = 40000;
 export const maxPages = 20;
 export const folderLimit = 8;
 export const folderCharacters = 80000;
 export const reviewLimit = 16;
-const basename = z.string().min(1).max(255).regex(/^[^/\\\x00-\x1f]+\.(pdf|docx|md|markdown|txt)$/i);
+
+export const structuredFile = /\.(json|ya?ml)$/i;
+export const documentFile = /\.(pdf|docx|md|markdown|txt|json|ya?ml)$/i;
+export function documentLimit(file: string) {
+    return structuredFile.test(file) ? folderCharacters : 40000;
+}
+
+export function excludedFolder(name: string, includeBuild: boolean) {
+    return /^(node_modules|coverage|vendor|__pycache__|cache|__MACOSX)$/i.test(name) ||
+        (!includeBuild && /^(dist|build|target|out)$/i.test(name));
+}
+
+const basename = z.string().min(1).max(255).regex(/^[^/\\\x00-\x1f]+$/).regex(documentFile);
 // The source is a display label relative to the chosen folder, never a filesystem capability.
 const filename = z.string().max(420).refine(value => {
     const parts = value.split("/");
@@ -26,7 +37,7 @@ const filename = z.string().max(420).refine(value => {
 export const documentSchema = z.strictObject({
     file: filename,
     pages: z.array(z.string()).min(1).max(maxPages),
-}).refine(doc => doc.pages.join("").length <= maxCharacters && !!doc.pages.join("").trim());
+}).refine(doc => doc.pages.join("").length <= documentLimit(doc.file) && !!doc.pages.join("").trim());
 export type ResumeDocument = z.infer<typeof documentSchema>;
 
 export const folderSchema = z.strictObject({
@@ -37,18 +48,19 @@ export type FolderInput = z.infer<typeof folderSchema>;
 
 const page = z.int().min(1).max(maxPages);
 const bullet = z.strictObject({
+    alternate: z.literal(true).optional(), sourceId: originId.optional(), keywords: searchTerms.optional(),
     statement: z.string().trim().min(1).max(1500), page, tags: z.array(tagName).max(10),
 });
 const role = z.strictObject({
-    fields: experienceFields, page, quote: z.string().trim().min(1).max(400), bullets: z.array(bullet).max(40),
-});
+    fields: experienceFields, page, quote: z.string().trim().min(1).max(400), bullets: z.array(bullet).max(200),
+}).refine(e => hasHighlights(e.fields) || !e.bullets.length);
 const sourceSchema = z.strictObject({
     id: z.uuid(), file: filename, fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(), skipped: z.int().nonnegative(),
     contacts: z.array(z.strictObject({
         field: z.enum(Object.keys(contacts) as Contact[]), value: z.string().trim().min(1).max(250), page,
-    })).max(11),
+    })).max(Object.keys(contacts).length),
     experiences: z.array(role).max(40),
-    skills: z.array(z.strictObject({ tag: tagName, page })).max(80),
+    skills: z.array(z.strictObject({ tag: tagName, page, category: z.string().trim().min(1).max(150).optional() })).max(80),
 });
 export type SourceDraft = z.infer<typeof sourceSchema>;
 export const draftSchema = sourceSchema.extend({
@@ -62,7 +74,7 @@ export function reviewSources(draft: ResumeDraft): SourceDraft[] {
 }
 export const decisionSchema = z.strictObject({
     id: z.uuid(), revision: z.int().nonnegative(), details: detailsSchema,
-    selected: z.array(z.int().nonnegative()).min(1).max(reviewLimit * 1700),
+    selected: z.array(z.int().nonnegative()).min(1).max(reviewLimit * 8200),
 });
 export interface Review {
     draft: ResumeDraft;
@@ -71,11 +83,21 @@ export interface Review {
 }
 export type ImportResult = { ok: true; review: Review | null } | { ok: false; message: string };
 export type ReviewResult = { ok: true; profile: CareerProfile; details: Details } | { ok: false; reason: "conflict" | "unavailable" };
+export type FolderGrant = { token: string; name: string };
+export type DiscoveryEvent = { kind: "activity"; message: string } |
+    { kind: "preview"; ticket: string; files: { file: string; bytes: Uint8Array }[]; limit: number; characters: number };
+export type DiscoveryAnswer = { ticket: string; mode: "skip" } |
+    { ticket: string; mode: "send-selected-previews-to-openai"; documents: ResumeDocument[] };
+
 export interface ResumeImportAPI {
+    chooseFolder(): Promise<FolderGrant | null>;
+    startDiscovery(token: string, previous: string | null, consent: "share-relative-names", includeBuild: boolean): Promise<ImportResult>;
+    onDiscovery(receive: (event: DiscoveryEvent) => void): () => void;
+    answerDiscovery(answer: DiscoveryAnswer): Promise<boolean>;
     pendingImport(): Promise<ImportResult>;
     importResume(input: ResumeDocument, mode: "local" | "send-preview-to-openai"): Promise<ImportResult>;
     reviewedDocuments(hashes: string[]): Promise<string[]>;
-    exploreFolder(input: FolderInput, mode: "local" | "send-selected-previews-to-openai"): Promise<ImportResult>;
+    reviewLocalFolder(input: FolderInput): Promise<ImportResult>;
     cancelImport(): void;
     discardImport(id: string): Promise<boolean>;
     confirmImport(decision: z.infer<typeof decisionSchema>): Promise<ReviewResult>;
@@ -87,7 +109,7 @@ type Item =
     | { kind: "experience"; role: z.infer<typeof role>; bullet?: z.infer<typeof bullet> };
 type Row = Item & { fingerprint?: string; file: string; duplicate: boolean; conflict?: string };
 type Fields = z.infer<typeof experienceFields>;
-const sameRole = (a: Fields, b: Fields) => nameKey(a.title) === nameKey(b.title) && nameKey(a.organization) === nameKey(b.organization);
+const sameRole = (a: Fields, b: Fields) => a.kind === b.kind && nameKey(a.title) === nameKey(b.title) && nameKey(a.organization ?? "") === nameKey(b.organization ?? "");
 const sameDates = (a: Fields, b: Fields) => a.start === b.start && a.end === b.end;
 
 // Both the reviewer and the transaction use this ordering. Submitted indices cannot introduce new claims.
@@ -117,7 +139,7 @@ export function reviewRows({ draft, profile, details }: Review) {
             const different = roles.some(r => sameRole(r.fields, fields) && !sameDates(r.fields, fields));
             const conflict = !existing && (similar.length || different) ? "Different dates. Adds a separate experience." : undefined;
             for (const bullet of role.bullets.length ? role.bullets : [undefined]) {
-                const key = JSON.stringify([nameKey(fields.title), nameKey(fields.organization), fields.start, fields.end,
+                const key = JSON.stringify([fields.kind, nameKey(fields.title), nameKey(fields.organization ?? ""), fields.start, fields.end,
                     bullet && nameKey(bullet.statement)]);
                 const duplicate = seen.has(key) || !!existing && (!bullet || profile.facts.some(f =>
                     f.experienceId === existing.id && nameKey(f.statement) === nameKey(bullet.statement)));
@@ -151,7 +173,8 @@ export function applyReview(review: Review, selected: number[]) {
             chosen.add(row.contact.field);
             details[row.contact.field] = row.contact.value;
         } else if (row.kind === "skill") {
-            resolveTag(profile.tags, row.skill.tag);
+            const id = resolveTag(profile.tags, row.skill.tag);
+            if (row.skill.category) profile.tags.find(t => t.id === id)!.category = row.skill.category;
         } else {
             const { fields } = row.role;
             let owner = profile.experiences.find(e => sameRole(e, fields) && sameDates(e, fields));
@@ -160,10 +183,10 @@ export function applyReview(review: Review, selected: number[]) {
                 profile.experiences.push(owner);
             }
             if (!row.bullet) continue;
-            const { statement, page, tags } = row.bullet;
+            const { statement, page, tags, ...metadata } = row.bullet;
             const tagIds = new Set(tags.map(t => resolveTag(profile.tags, t)));
             profile.facts.push({
-                id: crypto.randomUUID(), experienceId: owner.id, statement,
+                id: crypto.randomUUID(), experienceId: owner.id, statement, ...metadata,
                 tags: Array.from(tagIds, tagId => ({ tagId, origin: "agent", status: "accepted" })),
                 source: { type: row.fingerprint ? "document" : "resume", reference: sourceLabel(row.file, page) },
                 status: "confirmed", confirmedAt: now, createdAt: now, updatedAt: now,

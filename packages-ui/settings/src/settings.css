@@ -31,6 +31,8 @@
 .gh-setting label { display:block; margin-bottom:7px; font-size:14px; font-weight:570; }
 .gh-settings .gh-model-note { margin-top:20px; text-wrap:pretty; }
 .gh-model-note strong { color:var(--foreground); font-weight:620; }
+.gh-concurrency { display:flex; justify-content:space-between; align-items:center; padding:16px 0; }
+.gh-concurrency select { padding:7px 12px; border-radius:var(--control-radius); border:1px solid var(--input); background:var(--background); }
 .gh-setting input {
     width:100%; min-width:0; padding:10px 12px; border:1px solid var(--input);
     font:400 14px/1.5 var(--font-sans); color:var(--foreground);
@@ -65,3 +67,4 @@
 .gh-usage th:first-child { text-align:left; padding-left:0; }
 .gh-usage tbody th { color:var(--foreground); }
 .gh-usage small { display:block; font-size:12px; font-weight:400; }
+.gh-settings .gh-release-notes { white-space:pre-line; overflow-wrap:anywhere; max-height:14em; overflow:auto; }

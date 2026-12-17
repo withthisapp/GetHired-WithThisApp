@@ -1,0 +1,12 @@
+{
+  "name": "@get-hired/release",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./version": "./src/version.ts",
+    "./changesets": "./src/changesets.ts"
+  },
+  "dependencies": {
+    "yaml": "catalog:"
+  }
+}

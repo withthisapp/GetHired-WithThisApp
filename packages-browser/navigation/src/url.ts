@@ -24,7 +24,7 @@ export function secureURL(input: string): string | undefined {
 
 export function signInURL(url: URL) {
     return ["accounts.google.com", "login.microsoftonline.com", "appleid.apple.com"].includes(url.hostname)
-        || /(?:^|\/)(?:oauth2?|authorize|sso|sign-?in|login)(?:\/|$)/i.test(url.pathname);
+        || /(?:^|\/)(?:oauth2?|authorize|sso|sign-?in|login|register|sign-?up|verify|verification|reset-password|forgot-password|create-account)(?:\/|$)/i.test(url.pathname);
 }
 
 export function restorableURL(input: unknown) {

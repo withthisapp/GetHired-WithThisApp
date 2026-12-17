@@ -34,7 +34,7 @@ function read(db: DatabaseSync): Preferences | undefined {
     const row = db.prepare("SELECT screen, collapsed, urls, active FROM workspace WHERE id = 1").get();
     if (!row) return;
     const { screen, collapsed, active } = row;
-    if (screen !== "Browser" && screen !== "Environment" && screen !== "Career profile" && screen !== "Settings") return;
+    if (screen !== "Browser" && screen !== "Environment" && screen !== "Career profile" && screen !== "Resumes" && screen !== "Settings" && screen !== "Background tasks") return;
     const urls: unknown = JSON.parse(String(row.urls));
     if (!Array.isArray(urls) || urls.some(url => restorableURL(url) !== url)) return;
     if (typeof active !== "number" || !Number.isInteger(active) || active < -1 || active >= urls.length) return;

@@ -2,8 +2,13 @@
   "name": "@get-hired/agent-runtime",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./loop": "./src/loop.ts"
+  },
   "dependencies": {
+    "@earendil-works/pi-agent-core": "catalog:",
+    "@earendil-works/pi-ai": "catalog:",
     "@get-hired/agent-settings": "workspace:*",
     "zod": "catalog:"
   }

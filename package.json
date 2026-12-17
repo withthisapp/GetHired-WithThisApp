@@ -7,15 +7,15 @@
     "node": ">=24.17.0 <25"
   },
   "scripts": {
-    "dev": "pnpm build && pnpm --filter @get-hired/desktop start",
+    "dev": "pnpm --filter @get-hired/desktop dev",
     "build": "pnpm --filter @get-hired/desktop build",
     "compile": "tsc --noEmit",
-    "test": "node --test \"packages-{agent,browser,career}/*/test/*.test.ts\"",
+    "test": "node --test \"{apps,packages-agent,packages-browser,packages-career,packages-tools}/*/test/*.test.ts\" \"scripts/release/*.test.ts\"",
     "smoke": "pnpm build && node scripts/testing/smoke.ts",
-    "validate": "pnpm compile && pnpm test && pnpm build && node scripts/maintenance/organize.ts check",
+    "validate": "pnpm compile && pnpm version:dry-run && pnpm test && pnpm build && node scripts/maintenance/organize.ts check",
     "changeset": "node scripts/release/changeset.ts",
-    "version:dry-run": "changeset status --verbose --allow-no-changes",
-    "version:packages": "changeset version --allow-no-changes",
+    "version:dry-run": "node scripts/release/version.ts plan",
+    "version:packages": "node scripts/release/version.ts apply",
     "comment": "node scripts/maintenance/organize.ts comment",
     "refresh-cloc": "node scripts/maintenance/organize.ts refresh-cloc",
     "cloc": "node scripts/maintenance/organize.ts cloc",
@@ -28,10 +28,12 @@
     "update-dependencies": "pnpm update -r --latest --save-exact",
     "update-all": "pnpm update-dependencies",
     "ud": "pnpm update -r && pnpm dedupe",
-    "iud": "pnpm install --no-frozen-lockfile && pnpm ud"
+    "iud": "pnpm install --no-frozen-lockfile && pnpm ud",
+    "package": "pnpm build && pnpm --filter @get-hired/desktop run package",
+    "dist": "pnpm build && pnpm --filter @get-hired/desktop run dist && node scripts/testing/artifacts.ts --downloads"
   },
   "devDependencies": {
-    "@changesets/cli": "catalog:",
+    "@get-hired/release": "workspace:*",
     "@types/node": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",

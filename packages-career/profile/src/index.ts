@@ -5,14 +5,15 @@
  * @description Index
  */
 
+import type { ResumeAPI } from "./resume.ts";
 import type { ResumeImportAPI } from "./import.ts";
 import { z } from "zod";
-import { displayName, matchesTag, nameKey, nameLimit, separator, tagLimit, tagTypes, type TagName } from "@get-hired/career-tags";
+import { displayName, matchesTag, nameKey, nameLimit, splitTags, tagLimit, tagTypes, type TagName } from "@get-hired/career-tags";
 
 export const contacts = {
     fullName: "Full name", firstName: "First name", lastName: "Last name",
     email: "Email", phone: "Phone", city: "City", region: "State or province",
-    country: "Country", postalCode: "Postal code", linkedIn: "LinkedIn", website: "Website",
+    country: "Country", postalCode: "Postal code", linkedIn: "LinkedIn", website: "Website", github: "GitHub", headline: "Professional headline",
 };
 export type Contact = keyof typeof contacts;
 export const contactLimit = 250;
@@ -25,20 +26,48 @@ const timestamp = z.iso.datetime();
 const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const label = z.string().trim().min(1).max(150);
 
-export const experienceFields = z.strictObject({
+export const entryKinds = ["work", "project", "education", "certification"] as const;
+export type EntryKind = typeof entryKinds[number];
+export const entryLabels = { work: "Work", project: "Project", education: "Education", certification: "Certification" };
+export const originId = z.string().trim().min(1).max(250);
+const entry = z.strictObject({
+    kind: z.enum(entryKinds).optional(),
+    sourceId: originId.optional(),
+    location: label.optional(), summary: z.string().trim().max(2000).optional(),
+    url: z.url({ protocol: /^https?$/ }).max(1000).optional(),
+    role: label.optional(), workId: id.optional(), keywords: z.array(label).max(50).optional(),
+    area: label.optional(), score: label.optional(), courses: z.array(z.string().trim().max(500)).max(50).optional(),
     title: label,
-    organization: label,
+    organization: label.nullable(),
     start: month.or(z.literal("")),
     end: month.or(z.literal("")).or(z.literal("present")),
 }).refine(({ start, end }) => !end || !start || end === "present" || end >= start, {
     message: "End month must be on or after the start month.", path: ["end"],
 });
 
-const name = z.string().refine(value => !separator.test(value)).transform(displayName).pipe(z.string().min(1).max(nameLimit));
+// Older saved reviews do not carry an explicit section.
+function section<T extends z.infer<typeof entry>>(e: T) {
+    return { ...e, kind: e.kind ?? (e.organization === null ? "project" : "work") } as T & { kind: EntryKind };
+}
+function validEntry(e: z.infer<typeof entry> & { kind: EntryKind }) {
+    if (e.organization === null && e.kind !== "project") return false;
+    if (e.kind !== "project" && (e.workId || e.role || e.keywords)) return false;
+    if (e.kind !== "education" && (e.area || e.score || e.courses)) return false;
+    if (e.location && e.kind !== "work" && e.kind !== "education") return false;
+    if (e.url && e.kind !== "project" && e.kind !== "certification") return false;
+    return !e.summary || hasHighlights(e);
+}
+export const experienceFields = entry.transform(section).refine(validEntry);
+export function hasHighlights(e: { kind: EntryKind }) {
+    return e.kind === "work" || e.kind === "project";
+}
+
+const name = z.string().refine(value => splitTags(value).length === 1).transform(displayName).pipe(z.string().min(1).max(nameLimit));
 const type = z.enum(tagTypes);
 const kind = z.enum([...tagTypes, "unclassified"]);
 export const tagName = z.strictObject({ name, type });
 const tagFields = tagName.extend({
+    category: label.optional(),
     aliases: z.array(name).max(tagLimit),
     description: z.string().trim().max(500),
 });
@@ -48,7 +77,10 @@ const link = z.strictObject({
     origin: z.enum(["user", "agent"]),
     status: z.enum(["suggested", "accepted", "rejected"]),
 });
+export const searchTerms = z.array(label).max(50);
 const factFields = z.strictObject({
+    keywords: searchTerms.optional(),
+    alternate: z.boolean().optional(), sourceId: originId.optional(),
     statement: z.string().trim().min(1).max(1500),
     tags: z.array(tagName).max(tagLimit),
     source: z.strictObject({
@@ -58,7 +90,7 @@ const factFields = z.strictObject({
 });
 
 const status = z.enum(["unconfirmed", "confirmed", "disputed", "rejected"]);
-const experience = experienceFields.safeExtend({ id });
+const experience = entry.safeExtend({ id }).transform(section).refine(validEntry);
 const record = factFields.omit({ tags: true }).extend({
     id, experienceId: id, status, confirmedAt: timestamp.nullable(),
     createdAt: timestamp, updatedAt: timestamp,
@@ -69,12 +101,13 @@ const fact = record.extend({ tags: z.array(link) })
 export const profileSchema = z.strictObject({
     revision, experiences: z.array(experience), facts: z.array(fact), tags: z.array(tag),
 }).refine(profile => {
-    const owners = new Set(profile.experiences.map(e => e.id));
+    const owners = new Map(profile.experiences.map(e => [e.id, e]));
     const ids = new Set(profile.tags.map(t => t.id));
     const keys = profile.tags.flatMap(t => [t.name, ...t.aliases].map(word => t.type + ":" + nameKey(word)));
     return ids.size === profile.tags.length && new Set(keys).size === keys.length &&
         owners.size === profile.experiences.length && new Set(profile.facts.map(f => f.id)).size === profile.facts.length &&
-        profile.facts.every(f => owners.has(f.experienceId) && f.tags.every(t => ids.has(t.tagId)) &&
+        profile.experiences.every(e => !e.workId || owners.get(e.workId)?.kind === "work") &&
+        profile.facts.every(f => owners.has(f.experienceId) && hasHighlights(owners.get(f.experienceId)!) && f.tags.every(t => ids.has(t.tagId)) &&
             new Set(f.tags.map(t => t.tagId)).size === f.tags.length);
 });
 
@@ -108,6 +141,7 @@ export function migrateProfile(input: unknown): CareerProfile {
 }
 
 const changeSchema = z.discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("addTag"), fields: tagFields }),
     z.strictObject({ action: z.literal("editTag"), id, fields: tagFields }),
     z.strictObject({ action: z.literal("deleteTag"), id }),
     z.strictObject({ action: z.literal("suggestTag"), id, tag: tagName }),
@@ -148,9 +182,10 @@ export const profileCheckSchema = z.discriminatedUnion("mode", [
 export type ProfileCheck = z.infer<typeof profileCheckSchema>;
 export type ProfileCheckResult = { ok: true; questions: ProfileQuestion[] } | { ok: false; message: string };
 
-export interface CareerAPI extends ResumeImportAPI {
+export interface CareerAPI extends ResumeImportAPI, ResumeAPI {
     checkProfile(input: ProfileCheck): Promise<ProfileCheckResult>;
     cancelProfileCheck(): void;
+    answers(change?: import("./answers.ts").AnswerChange): Promise<import("./answers.ts").SavedAnswer[] | null>;
     readDetails(legacy?: Details): Promise<Details | null>;
     saveDetails(details: Details): Promise<boolean>;
     read(): Promise<CareerResult>;
@@ -184,14 +219,18 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
         return links;
     }
     switch (change.action) {
+        case "addTag":
         case "editTag": {
+            const id = change.action === "addTag" ? crypto.randomUUID() : change.id;
             const { type, name, aliases } = change.fields;
             const keys = [name, ...aliases].map(nameKey);
-            if (new Set(keys).size !== keys.length || profile.tags.some(t => t.id !== change.id &&
+            if (new Set(keys).size !== keys.length || profile.tags.some(t => t.id !== id &&
                 t.type === type && [t.name, ...t.aliases].some(word => keys.includes(nameKey(word))))) {
                 throw new DuplicateTag();
             }
-            Object.assign(find(profile.tags, change.id), change.fields);
+            const next = { id, ...change.fields };
+            if (change.action === "addTag") profile.tags.push(next);
+            else profile.tags[profile.tags.indexOf(find(profile.tags, id))] = next;
             break;
         }
         case "deleteTag":
@@ -217,9 +256,9 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
             break;
         case "editExperience": {
             const item = find(profile.experiences, change.id);
-            const { title, organization, start, end } = change.fields;
-            if (item.title === title && item.organization === organization && item.start === start && item.end === end) break;
-            Object.assign(item, change.fields);
+            const next = { ...change.fields, id: change.id };
+            if (JSON.stringify(item) === JSON.stringify(next)) break;
+            profile.experiences[profile.experiences.indexOf(item)] = next;
             for (const fact of profile.facts) {
                 if (fact.experienceId === change.id && fact.status === "confirmed") Object.assign(fact, reset);
             }
@@ -228,6 +267,7 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
         case "deleteExperience":
             find(profile.experiences, change.id);
             profile.experiences = profile.experiences.filter(e => e.id !== change.id);
+            for (const e of profile.experiences) if (e.workId === change.id) delete e.workId;
             profile.facts = profile.facts.filter(f => f.experienceId !== change.id);
             break;
         case "addFact":
@@ -238,7 +278,9 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
             break;
         case "editFact": {
             const item = find(profile.facts, change.id);
-            const { statement, source } = change.fields;
+            const { statement, source, alternate } = change.fields;
+            if (alternate) item.alternate = true;
+            else if (alternate === false) delete item.alternate;
             const tags = assignTags(change.fields.tags, item.tags);
             if (item.statement !== statement || item.source.type !== source.type || item.source.reference !== source.reference) {
                 Object.assign(item, { statement, source, tags }, reset);
@@ -259,5 +301,5 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
             break;
     }
     profile.revision++;
-    return profile;
+    return profileSchema.parse(profile);
 }

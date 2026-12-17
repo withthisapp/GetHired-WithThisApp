@@ -48,16 +48,17 @@ pnpm-lock.yaml together and run make validate. No additional recovery rules.
 ## Version management
 
 README.md and make/release.mk describe the private desktop version owned by
-apps/desktop/package.json. Run from the full checkout root.
+apps/desktop/version.json. Run from the full checkout root.
 
 | Operation | Command | Effects |
 | --- | --- | --- |
 | Record release input | make changeset TARGET=apps/desktop | Record desktop and shared browser changes under .changeset, default patch |
 | Preview versions | make version-dry-run | List pending notes and resulting version |
-| Apply versions | make version-packages | Changesets updates the desktop manifest and changelog and consumes notes |
+| Apply versions | make version-packages | Update the manifest, quarterly changelog and ledger, then consume notes |
 
-No notes leave versions unchanged. Review these outputs together and check for
-lockfile impact. No commit, tag or publication is bundled.
+Only an explicit CHANNEL=stable promotion from beta can advance without notes.
+Rerun make version-packages to recover an interrupted apply. Review the manifest,
+history and consumed notes together. Local commands do not commit, tag or publish.
 
 ## Push and CI
 

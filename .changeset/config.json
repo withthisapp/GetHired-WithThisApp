@@ -1,8 +1,0 @@
-{
-  "changelog": "@changesets/cli/changelog",
-  "commit": false,
-  "access": "restricted",
-  "baseBranch": "main",
-  "privatePackages": { "version": true, "tag": false },
-  "updateInternalDependencies": "patch"
-}

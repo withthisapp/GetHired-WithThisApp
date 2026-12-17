@@ -8,7 +8,7 @@
 import { resumeModel, type SettingsAPI, type SettingsResult, type SettingsState } from "@get-hired/agent-settings";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Check, KeyRound, LockKeyhole, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Usage } from "./usage.tsx";
 import "./settings.css";
 
@@ -18,7 +18,7 @@ const errors = {
 };
 const labels = { empty: "No key saved", configured: "Key saved", locked: "Key locked", unavailable: "Storage unavailable" };
 
-export function SettingsPage({ settings }: { settings: SettingsAPI }) {
+export function SettingsPage({ settings, limit, changeLimit, children }: { children?: ReactNode; settings: SettingsAPI; limit: number; changeLimit: (value: number) => void }) {
     const key = useRef<HTMLInputElement>(null);
     const [data, setData] = useState<SettingsState>();
     const [busy, setBusy] = useState(false);
@@ -53,14 +53,15 @@ export function SettingsPage({ settings }: { settings: SettingsAPI }) {
 
     return <article className="gh-settings">
         <h1>Settings</h1>
-        <p>Bring your own API key to configure AI features on this device.</p>
+        <p>Manage website accounts and AI features on this device.</p>
+        {children}
         <section aria-labelledby="ai-heading" aria-busy={busy}>
             <header>
                 <KeyRound size={21}/>
                 <div><h2 id="ai-heading">OpenAI</h2><p>Personal API key</p></div>
                 {data && <span data-state={data.state}>{configured && <Check size={14}/>}{labels[data.state]}</span>}
             </header>
-            <p className="gh-model-note"><strong>{resumeModel.name}</strong> with {resumeModel.reasoning.effort} reasoning effort analyzes jobs and drafts answers from your confirmed experience. GPT-6 Luna matches form fields and ranks relevant bullets. Requests use your OpenAI account.</p>
+            <p className="gh-model-note"><strong>{resumeModel.name}</strong> with {resumeModel.reasoning.effort} reasoning effort reviews form suggestions, checks selected bullets, analyzes jobs and drafts answers. GPT-6 Luna classifies fields and ranks relevant bullets. Requests use your OpenAI account.</p>
             {editable && !removing && <form autoComplete="off" onSubmit={event => {
                 event.preventDefault();
                 if (busy || !key.current) return;
@@ -107,6 +108,15 @@ export function SettingsPage({ settings }: { settings: SettingsAPI }) {
         <div className="gh-settings-privacy"><LockKeyhole size={16}/>
             <p>Your key is encrypted on this device. Saving it makes no API request and does not verify the key.</p>
         </div>
+        <section>
+            <header><div><h2>Background tasks</h2><p>Limit simultaneous AI tasks across all tabs.</p></div></header>
+            <label className="gh-concurrency">Maximum concurrent tasks
+                <select value={limit} onChange={event => changeLimit(Number(event.target.value))}>
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n === 3 ? "3 (default)" : n}</option>)}
+                </select>
+            </label>
+            <p>{limit > 1 ? "One slot stays available for foreground requests." : "Tasks run one at a time."} Higher limits can increase API usage.</p>
+        </section>
         <Usage settings={settings}/>
     </article>;
 }

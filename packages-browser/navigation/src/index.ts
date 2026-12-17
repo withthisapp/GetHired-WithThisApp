@@ -36,6 +36,7 @@ export function createBrowserWorkspace(
     const preferences = openPreferences(preferencesFile);
     const { initial } = preferences;
     let nextId = 1;
+    let nextJourney = 1;
     const tabs: Tab[] = initial?.urls.map(url => ({ ...createTab(url), restore: url })) ?? [];
     let active: Tab | undefined = initial && tabs[initial.active];
     let screen: WorkspaceState["screen"] = initial?.screen ?? "Environment";
@@ -44,7 +45,7 @@ export function createBrowserWorkspace(
     let disposed = false;
 
     function createTab(url: string): Tab {
-        return { id: nextId++, pages: [], title: "", host: new URL(url).hostname };
+        return { id: nextId++, journey: nextJourney++, pages: [], title: "", host: new URL(url).hostname };
     }
 
     function remember() {
@@ -62,7 +63,7 @@ export function createBrowserWorkspace(
         const contents = visible.view.webContents;
         const history = contents.navigationHistory;
         return {
-            activeId: active.id, pageId: contents.id,
+            activeId: active.id, journey: active.journey, pageId: contents.id,
             url: contents.getURL() || visible.requested, loading: contents.isLoadingMainFrame(),
             status: visible.status, error: visible.error,
             back: history.canGoBack(), forward: history.canGoForward(),
@@ -74,7 +75,7 @@ export function createBrowserWorkspace(
         if (disposed) return;
         onState({
             screen, collapsed, page: currentPage(),
-            tabs: tabs.map(({ id, title, host, icon }) => ({ id, title, host, icon })),
+            tabs: tabs.map(({ id, title, host, icon, journey, openerJourney }) => ({ id, title, host, icon, journey, openerJourney })),
         });
     }
 
@@ -107,8 +108,9 @@ export function createBrowserWorkspace(
         load(attach(view, url, tab), url);
     }
 
-    function add(url: string, background: boolean) {
+    function add(url: string, background: boolean, opener?: Tab) {
         const tab = createTab(url);
+        tab.openerJourney = opener?.journey;
         tabs.push(tab);
         if (!background) {
             active = tab;
@@ -117,8 +119,8 @@ export function createBrowserWorkspace(
         return tab;
     }
 
-    function open(url: string, background = false) {
-        const tab = add(url, background);
+    function open(url: string, background = false, opener?: Tab) {
+        const tab = add(url, background, opener);
         tab.restore = restorableURL(url);
         remember();
         start(tab, url);
@@ -162,7 +164,7 @@ export function createBrowserWorkspace(
             if (!link || visible !== page) return;
             Menu.buildFromTemplate([{
                 label: "Open Link in New Tab",
-                click: () => { if (!disposed && visible === page) open(link, true); },
+                click: () => { if (!disposed && visible === page) open(link, true, tab); },
             }]).popup();
         });
         contents.setWindowOpenHandler(details => {
@@ -183,7 +185,7 @@ export function createBrowserWorkspace(
                         ...options,
                         webPreferences: { ...options.webPreferences, ...isolatedPreferences, session: profile },
                     });
-                    attach(child, url, popup ? tab : add(url, background), popup);
+                    attach(child, url, popup ? tab : add(url, background, tab), popup);
                     display();
                     return child.webContents;
                 },
@@ -237,7 +239,7 @@ export function createBrowserWorkspace(
     }
 
     function show(value: LocalScreen) {
-        if (value !== "Environment" && value !== "Career profile" && value !== "Settings") return;
+        if (value !== "Environment" && value !== "Career profile" && value !== "Resumes" && value !== "Settings" && value !== "Background tasks") return;
         screen = value;
         remember();
         display();
@@ -289,7 +291,13 @@ export function createBrowserWorkspace(
     function navigate(input: string) {
         if (!visible || typeof input !== "string") return;
         const url = secureURL(input);
-        if (url) load(visible, url);
+        if (url) {
+            if (active && active.pages.length === 1) {
+                active.journey = nextJourney++;
+                active.openerJourney = undefined;
+            }
+            load(visible, url);
+        }
     }
 
     function command(action: Command) {
@@ -313,6 +321,14 @@ export function createBrowserWorkspace(
     }
 
     return {
+        // Do not wake restored tabs or inspect sign-in popup stacks.
+        loadedPages: () => tabs.flatMap(tab => {
+            const page = tab.pages[0];
+            if (tab.pages.length !== 1 || !page || page.error || (page.status ?? 0) >= 400) return [];
+            const contents = page.view.webContents;
+            return contents && !contents.isDestroyed() && !contents.isLoadingMainFrame() ?
+                [{ tab: tab.id, contents }] : [];
+        }),
         display, show, inEnvironment: () => screen === "Environment", toggleSidebar,
         readShortcuts: preferences.readShortcuts, saveShortcuts: preferences.saveShortcuts,
         tab, selectNumber, navigate, command, close,

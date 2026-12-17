@@ -8,7 +8,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { SettingsAPI } from "@get-hired/agent-settings";
-import type { BrowserAPI, Shortcut, WorkspaceState } from "@get-hired/browser-core";
+import type { BrowserAPI, Shortcut, TaskState, WorkspaceState } from "@get-hired/browser-core";
 import type { CareerAPI } from "@get-hired/career-profile";
 
 const assistant: AssistantAPI = {
@@ -26,15 +26,32 @@ const aiSettings: SettingsAPI = {
 contextBridge.exposeInMainWorld("aiSettings", aiSettings);
 
 const career: CareerAPI = {
+    preferences: () => ipcRenderer.invoke("resume:preferences"),
+    savePreferences: input => ipcRenderer.invoke("resume:save-preferences", input),
+    suggestFit: input => ipcRenderer.invoke("resume:fit", input),
+    cancelFit: () => { void ipcRenderer.invoke("resume:cancel-fit"); },
+    renderResume: (version, format) => ipcRenderer.invoke("resume:render", version, format),
+    versions: () => ipcRenderer.invoke("resume:versions"),
+    saveVersion: version => ipcRenderer.invoke("resume:save", version),
+    removeVersion: (id, version) => ipcRenderer.invoke("resume:remove", id, version),
     checkProfile: input => ipcRenderer.invoke("career:check-profile", input),
     cancelProfileCheck: () => { void ipcRenderer.invoke("career:cancel-check"); },
     pendingImport: () => ipcRenderer.invoke("resume:pending"),
     importResume: (input, mode) => ipcRenderer.invoke("resume:import", input, mode),
     reviewedDocuments: hashes => ipcRenderer.invoke("resume:reviewed", hashes),
-    exploreFolder: (input, mode) => ipcRenderer.invoke("resume:folder", input, mode),
+    reviewLocalFolder: input => ipcRenderer.invoke("resume:folder", input),
+    chooseFolder: () => ipcRenderer.invoke("resume:choose"),
+    startDiscovery: (token, previous, consent, includeBuild) => ipcRenderer.invoke("resume:discover", token, previous, consent, includeBuild),
+    onDiscovery(receive) {
+        const handler = (_: Electron.IpcRendererEvent, event: Parameters<typeof receive>[0]) => receive(event);
+        ipcRenderer.on("resume:progress", handler);
+        return () => { ipcRenderer.off("resume:progress", handler); };
+    },
+    answerDiscovery: answer => ipcRenderer.invoke("resume:answer", answer),
     cancelImport: () => { void ipcRenderer.invoke("resume:cancel"); },
     discardImport: id => ipcRenderer.invoke("resume:discard", id),
     confirmImport: decision => ipcRenderer.invoke("resume:confirm", decision),
+    answers: change => ipcRenderer.invoke("career:answers", change),
     readDetails: legacy => ipcRenderer.invoke("career:read-details", legacy),
     saveDetails: details => ipcRenderer.invoke("career:save-details", details),
     read: () => ipcRenderer.invoke("career:read"),
@@ -43,6 +60,20 @@ const career: CareerAPI = {
 contextBridge.exposeInMainWorld("career", career);
 
 const browser: BrowserAPI = {
+    updates(listener) {
+        const receive = (_: unknown, state: Parameters<typeof listener>[0]) => listener(state);
+        ipcRenderer.on("updates:state", receive);
+        ipcRenderer.send("updates:subscribe");
+        return () => { ipcRenderer.off("updates:state", receive); };
+    },
+    update: command => ipcRenderer.send("updates:command", command),
+    observe(listener) {
+        const receive = (_: unknown, id: number, url: string, page: Parameters<typeof listener>[2]) => listener(id, url, page);
+        ipcRenderer.on("browser:page", receive);
+        return () => { ipcRenderer.off("browser:page", receive); };
+    },
+    context: pageId => ipcRenderer.invoke("browser:context", pageId),
+    accounts: command => ipcRenderer.invoke("browser:accounts", command),
     modifier: process.platform === "darwin" ? "⌘" : "Ctrl+",
     setViewport: (left, top, width) => ipcRenderer.send("viewport", left, top, width),
     onShortcut(listener) {
@@ -57,6 +88,13 @@ const browser: BrowserAPI = {
     tab: action => ipcRenderer.send("tab", action),
     navigate: url => ipcRenderer.send("navigate", url),
     command: action => ipcRenderer.send("command", action),
+    task: command => ipcRenderer.send("tasks:command", command),
+    tasks(listener) {
+        const receive = (_: unknown, state: TaskState) => listener(state);
+        ipcRenderer.on("tasks", receive);
+        ipcRenderer.send("tasks:subscribe");
+        return () => { ipcRenderer.off("tasks", receive); };
+    },
     subscribe(listener) {
         const receive = (_: unknown, state: WorkspaceState) => listener(state);
         ipcRenderer.on("state", receive);

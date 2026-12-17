@@ -6,3 +6,4 @@ dist/
 .env.*
 .pnpm-store/
 test-results/
+.changeset/.release-apply/

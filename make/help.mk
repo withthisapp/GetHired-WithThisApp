@@ -1,9 +1,9 @@
 .PHONY: help
 help:
 	@printf '%s\n' \
-	  'Development    install  dev  build' \
+	  'Development    install  dev  build  package  dist' \
 	  'Checks         compile  test  validate  smoke (desktop display required)' \
 	  'Organization   organize  sort  sort-all  sort-dependencies  sort-workspace  comment  refresh-cloc  cloc' \
 	  'Dependencies   depcheck  update-dependencies  update-all  ud  iud' \
-	  'Release        changeset [BUMP=patch SUMMARY="..."]  version-dry-run  version-packages' \
+	  'Release        changeset [BUMP=patch SUMMARY="..."]  version-dry-run  version-packages [CHANNEL=beta|stable]' \
 	  'Unconfigured   update-self  update-actions'

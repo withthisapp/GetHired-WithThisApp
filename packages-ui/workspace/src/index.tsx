@@ -6,31 +6,72 @@
  */
 
 import type { AssistantAPI } from "@get-hired/agent-assistant";
+import type { Report } from "@get-hired/career-application";
 import type { SettingsAPI } from "@get-hired/agent-settings";
-import type { BrowserAPI, WorkspaceState } from "@get-hired/browser-core";
+import type { BrowserAPI, TaskState, UpdateState, WorkspaceState } from "@get-hired/browser-core";
 import type { CareerAPI } from "@get-hired/career-profile";
-import { CareerWorkspace } from "@get-hired/ui-career";
-import { SettingsPage } from "@get-hired/ui-settings";
+import { useDetails, useSavedAnswers } from "@get-hired/ui-career/state";
 import { BrowserToolbar, Environment, Sidebar, SidebarToggle } from "@get-hired/ui-browser";
 import { ChevronRight, HardDrive, Sparkles } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AssistantPanel, useDetails } from "./assistant.tsx";
+import { lazy, startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useApplications } from "./applications.ts";
+import type { DraftCache } from "./application/state.ts";
 import "./workspace.css";
+
+const Settings = lazy(() => import("./settings.tsx"));
+const Tasks = lazy(() => import("./tasks.tsx"));
+const loadAssistant = () => import("./assistant.tsx");
+const loadAccounts = () => import("./accounts.tsx");
+const AssistantPanel = lazy(loadAssistant);
+const LoginPanel = lazy(() => loadAccounts().then(module => ({ default: module.LoginPanel })));
+const CareerWorkspace = lazy(() => import("@get-hired/ui-career"));
 
 export function Workspace({ browser, career, settings, assistant }: {
     browser: BrowserAPI; career: CareerAPI; settings: SettingsAPI; assistant: AssistantAPI;
 }) {
     const contactInfo = useDetails(career);
+    const answers = useSavedAnswers(career);
+    const [update, setUpdate] = useState<UpdateState>();
+    useEffect(() => browser.updates(setUpdate), [browser]);
+    const [tasks, setTasks] = useState<TaskState>({ items: [], tabs: {}, paused: false, blockedUntil: 0, limit: 3 });
+    useEffect(() => browser.tasks(setTasks), [browser]);
     const [state, setState] = useState<WorkspaceState>();
+    const [tailored, setTailored] = useState<Report["selection"]>();
     const [visitedProfile, setVisitedProfile] = useState(false);
-    const [assisting, setAssisting] = useState(false);
+    const [editorOpen, setEditorOpen] = useState(false);
+    const [expanded, expand] = useState<Set<number>>(() => new Set());
+    const drafts = useRef<DraftCache>(new Map());
+    const toggle = useRef<HTMLButtonElement>(null);
     const address = useRef<HTMLInputElement>(null);
     const viewport = useRef<HTMLDivElement>(null);
     const ready = !!state;
+    const application = useApplications(assistant, state?.screen === "Browser" ? state.page : undefined, tasks, browser, state?.tabs);
+
+    // Warm the active page's UI without mounting it or starting any page tools.
+    const kind = application.page?.kind;
+    const posting = !!application.posting;
+    const { login, label } = application;
+    useEffect(() => {
+        if (login) {
+            void loadAccounts().catch(() => {});
+        } else if (posting || kind === "application" || kind === "step") {
+            void loadAssistant().catch(() => {});
+            if (posting) void import("./application/materials.tsx").catch(() => {});
+        }
+    }, [kind, login, posting]);
 
     useEffect(() => browser.subscribe(next => {
-        if (next.screen === "Career profile") setVisitedProfile(true);
-        setState(next);
+        const alive = new Set(next.tabs.map(tab => tab.id));
+        for (const id of drafts.current.keys()) if (!alive.has(id)) drafts.current.delete(id);
+        expand(previous => [...previous].every(id => alive.has(id)) ? previous : new Set([...previous].filter(id => alive.has(id))));
+        // Keep native tab changes immediate. Local navigation can wait for its
+        // module without committing a short-lived Suspense fallback.
+        if (next.screen === "Browser" || next.screen === "Environment") setState(next);
+        else startTransition(() => {
+            if (next.screen === "Career profile" || next.screen === "Resumes") setVisitedProfile(true);
+            if (next.screen === "Resumes") setEditorOpen(true);
+            setState(next);
+        });
     }), [browser]);
     useEffect(() => browser.onShortcut(action => {
         if (action === "focus-address") {
@@ -52,8 +93,19 @@ export function Workspace({ browser, career, settings, assistant }: {
     if (!state) return null;
     const { screen, collapsed, page } = state;
     const browsing = screen === "Browser";
+    const assisting = !!page && expanded.has(page.activeId);
+    function setAssisting(open: boolean) {
+        if (!page) return;
+        const next = new Set(expanded);
+        if (open) next.add(page.activeId);
+        else { next.delete(page.activeId); toggle.current?.focus(); }
+        if (open) startTransition(() => expand(next));
+        else expand(next);
+    }
+    const view = application.page;
+    const documentKey = JSON.stringify([page?.pageId, page?.url, view?.document]);
     return <div className={collapsed ? "gh-shell gh-compact" : "gh-shell"}>
-        <Sidebar browser={browser} state={state}/>
+        <Sidebar updateAvailable={update?.phase === "available" || update?.phase === "ready"} tasks={tasks} browser={browser} state={state}/>
         <main className={browsing && assisting ? "gh-with-assistant" : undefined}>
             <header className="gh-bar">
                 <SidebarToggle collapsed={collapsed} toggle={() => browser.toggleSidebar()} modifier={browser.modifier}/>
@@ -63,18 +115,37 @@ export function Workspace({ browser, career, settings, assistant }: {
                         <span className="gh-crumb">Workspace <ChevronRight size={14}/> <strong>{screen}</strong></span>
                         <span className="gh-storage"><HardDrive size={15}/>Stored on this device</span>
                     </>}
-                {browsing && page && <button type="button" className="gh-assist-toggle" aria-pressed={assisting}
-                    onClick={() => setAssisting(!assisting)}><Sparkles size={15}/>Assistant</button>}
+                {browsing && page && <button type="button" className="gh-assist-toggle" ref={toggle} aria-expanded={assisting} aria-pressed={assisting}
+                    onClick={() => setAssisting(!assisting)}><Sparkles size={15}/>{label}</button>}
             </header>
             <div className="gh-viewport" ref={viewport}>
                 {screen === "Environment" && <Environment browser={browser} address={address}/>}
-                {screen === "Settings" && <SettingsPage settings={settings}/>}
-                {visitedProfile && <div hidden={screen !== "Career profile"}>
-                    <CareerWorkspace career={career} refreshDetails={contactInfo.load}/>
-                </div>}
+                <Suspense fallback={<p role="status" className="gh-loading">Opening {screen}…</p>}>
+                    {screen === "Settings" && <Settings browser={browser} settings={settings} tasks={tasks} update={update}/>}
+                    {screen === "Background tasks" && <Tasks browser={browser} tasks={tasks}/>}
+                </Suspense>
+                <Suspense fallback={<p role="status" className="gh-loading">Opening {screen}…</p>}>
+                    {visitedProfile && <div hidden={screen !== "Career profile" && screen !== "Resumes"}>
+                        <CareerWorkspace answers={answers} career={career} contactInfo={contactInfo} tailored={tailored}
+                            resumes={screen === "Resumes"} editorOpen={editorOpen} closeEditor={() => {
+                                setTailored(undefined);
+                                setEditorOpen(false);
+                                browser.show("Career profile");
+                            }}/>
+                    </div>}
+                </Suspense>
             </div>
-            {browsing && page && assisting && <AssistantPanel key={[page.pageId, page.url, page.loading].join(":")}
-                assistant={assistant} contactInfo={contactInfo} loading={page.loading} close={() => setAssisting(false)}/>}
+            <Suspense fallback={<p className="gh-loading" role="status">Opening assistant…</p>}>
+                {browsing && page && assisting && (login && view ?
+                    <LoginPanel key={[view.document, view.kind, view.method, view.scope].join(":")} browser={browser} page={view} pageId={page.pageId}
+                        title={application.materials?.report.title} email={contactInfo.details?.email} close={() => setAssisting(false)}/> :
+                    !view ? <p className="gh-loading" role="status">{page.error || application.error || "Checking page…"}</p> :
+                    <AssistantPanel key={documentKey} documentKey={documentKey} cache={drafts.current} tabId={page.activeId}
+                        application={application} answers={answers} career={career} assistant={assistant} contactInfo={contactInfo} tailor={report => {
+                            setTailored(report.selection);
+                            browser.show("Resumes");
+                        }} loading={page.loading} close={() => setAssisting(false)}/>)}
+            </Suspense>
         </main>
     </div>;
 }

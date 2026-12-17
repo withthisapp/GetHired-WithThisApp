@@ -5,27 +5,32 @@
  * @description Window
  */
 
-import { discover, discoverLocally, extractResume } from "@get-hired/agent-assistant/import";
-import { AssistantError } from "@get-hired/agent-assistant/service";
-import { checkProfile } from "@get-hired/agent-assistant/profile";
 import type { UsageEvent } from "@get-hired/agent-settings";
-import { folderSchema, reviewLimit, reviewSources, type ImportResult } from "@get-hired/career-profile/import";
-import { localDraft } from "@get-hired/career-profile/local";
 import { createSettingsStore } from "@get-hired/agent-settings/store";
 import { openUsageStore } from "@get-hired/agent-settings/usage";
-import type { Command, TabAction } from "@get-hired/browser-core";
 import { createBrowserWorkspace } from "@get-hired/browser-navigation";
 import { isolatedPreferences } from "@get-hired/browser-permissions";
-import { profileCheckSchema, type CareerResult, type ProfileCheckResult } from "@get-hired/career-profile";
 import { openCareerStore } from "@get-hired/career-storage";
-import { app, BrowserWindow, ipcMain, safeStorage, type IpcMainInvokeEvent, type Session, type WebContentsView } from "electron";
-import { createHash } from "node:crypto";
+import { app, BrowserWindow, safeStorage, View, type Session, type WebContentsView } from "electron";
 import { join } from "node:path";
+import { createPool } from "./pool.ts";
+import { createPreparation, type Preparation } from "./preparation.ts";
+import { openAccounts } from "./accounts.ts";
+import { authentication } from "./authentication.ts";
 import { createAssistant } from "./assistant.ts";
+import { bindShell } from "./ipc/shell.ts";
+import { registerDiscovery } from "./ipc/discovery.ts";
+import { registerResume } from "./ipc/resume.ts";
+import { registerCareer } from "./ipc/career.ts";
+import { registerUpdates } from "./ipc/updates.ts";
+import { registerSettings } from "./ipc/settings.ts";
+import { registerAccounts } from "./ipc/accounts.ts";
+import { registerAssistant } from "./ipc/assistant.ts";
+import { registerBrowser } from "./ipc/browser.ts";
 
-export function createDesktopWindow(profile: Session) {
-    const icon = join(__dirname, "ui/icon.png");
-    app.dock?.setIcon(icon);
+export function createDesktopWindow(profile: Session, devURL?: string) {
+    const icon = devURL ? undefined : join(__dirname, "ui/icon.png");
+    if (icon) app.dock?.setIcon(icon);
     const win = new BrowserWindow({
         icon,
         title: "Get Hired", width: 1370, height: 890, minWidth: 1024, minHeight: 700,
@@ -33,19 +38,40 @@ export function createDesktopWindow(profile: Session) {
         webPreferences: { ...isolatedPreferences, preload: join(__dirname, "preload.cjs") },
     });
     const shell = win.webContents;
-    shell.on("will-navigate", event => event.preventDefault());
+    shell.on("will-navigate", event => {
+        if (!devURL || event.url !== devURL) event.preventDefault();
+    });
     shell.setWindowOpenHandler(() => ({ action: "deny" }));
 
     let visible: WebContentsView | undefined;
     let viewport: { left: number; top: number; width: number } | undefined;
 
+    // A native web view would cover an HTML overlay. Clip its right edge
+    // on compact windows so opening the panel does not reflow the site.
+    const clip = new View();
+    let clipped = false;
     function layout() {
         if (!visible || !viewport) return;
         const { width, height } = win.getContentBounds();
         const zoom = shell.getZoomFactor();
         const x = Math.min(width, Math.round(viewport.left * zoom));
         const y = Math.min(height, Math.round(viewport.top * zoom));
-        visible.setBounds({ x, y, width: Math.min(width - x, Math.round(viewport.width * zoom)), height: height - y });
+        const bounds = { x, y, width: Math.min(width - x, Math.round(viewport.width * zoom)), height: height - y };
+        const overlay = bounds.width < 760 * zoom && width - x - bounds.width > 200 * zoom;
+        if (overlay !== clipped) {
+            if (clipped) {
+                clip.removeChildView(visible);
+                win.contentView.removeChildView(clip);
+                win.contentView.addChildView(visible);
+            } else {
+                win.contentView.removeChildView(visible);
+                clip.addChildView(visible);
+                win.contentView.addChildView(clip);
+            }
+            clipped = overlay;
+        }
+        if (overlay) clip.setBounds(bounds);
+        visible.setBounds(overlay ? { x: 0, y: 0, width: width - x, height: height - y } : bounds);
     }
 
     function shortcut(event: Electron.Event, input: Electron.Input) {
@@ -79,7 +105,11 @@ export function createDesktopWindow(profile: Session) {
             // A closed page may have released its web contents before the view is detached.
             const contents = visible.webContents;
             if (contents && !contents.isDestroyed()) contents.off("before-input-event", shortcut);
-            win.contentView.removeChildView(visible);
+            if (clipped) {
+                clip.removeChildView(visible);
+                win.contentView.removeChildView(clip);
+                clipped = false;
+            } else win.contentView.removeChildView(visible);
         }
         visible = view;
         if (visible) {
@@ -91,234 +121,86 @@ export function createDesktopWindow(profile: Session) {
         }
     }
 
+    let preparation: Preparation | undefined;
     const workspace = createBrowserWorkspace(profile, showView, state => {
+        preparation?.focus(state.page?.activeId);
         if (!shell.isDestroyed()) shell.send("state", state);
     }, join(app.getPath("userData"), "preferences.sqlite"));
     win.on("resize", layout);
     win.on("closed", workspace.close);
 
-    function trusted(event: Electron.IpcMainEvent | IpcMainInvokeEvent) {
-        return event.sender === shell && event.senderFrame === shell.mainFrame;
-    }
-
-    const settings = createSettingsStore(app.getPath("userData"), {
+    const ipc = bindShell(win);
+    const encryption = {
         async isAsyncEncryptionAvailable() {
             if (!await safeStorage.isAsyncEncryptionAvailable()) return false;
             return process.platform !== "linux" || !["basic_text", "unknown"].includes(safeStorage.getSelectedStorageBackend());
         },
-        encryptStringAsync: value => safeStorage.encryptStringAsync(value),
-        decryptStringAsync: bytes => safeStorage.decryptStringAsync(bytes),
-    });
-    ipcMain.handle("ai:settings", (event, request) => trusted(event)
-        ? settings(request) : { state: "error", reason: "storage" });
-
+        encryptStringAsync: (value: string) => safeStorage.encryptStringAsync(value),
+        decryptStringAsync: (bytes: Buffer) => safeStorage.decryptStringAsync(bytes),
+    };
+    const settings = createSettingsStore(app.getPath("userData"), encryption);
+    let accounts: ReturnType<typeof openAccounts> | undefined;
+    const auth = authentication(() => visible?.webContents, () => !win.isDestroyed() && win.isFocused() && win.isVisible(),
+        profile, () => accounts ??= openAccounts(join(app.getPath("userData"), "accounts.sqlite"), encryption));
     let career: ReturnType<typeof openCareerStore> | undefined;
     const getCareer = () => career ??= openCareerStore(join(app.getPath("userData"), "career.sqlite"));
     let usage: ReturnType<typeof openUsageStore> | undefined;
     const getUsage = () => usage ??= openUsageStore(join(app.getPath("userData"), "operations.sqlite"));
-    ipcMain.handle("ai:usage", (event, since) => {
-        if (!trusted(event) || !Number.isSafeInteger(since) || since < 0) return null;
-        try { return getUsage().summary(since); }
-        catch { return null; }
-    });
     function record(event: UsageEvent) {
         if (win.isDestroyed()) return;
+        pool.record(event.taskId, event.status);
         try { getUsage().record(event); }
         catch { console.warn("Could not record AI usage."); }
     }
-    const assistant = createAssistant(() => visible?.webContents, settings.getKey, getCareer, record);
-    let importing: AbortController | undefined;
-    const unavailable = { ok: false, message: "Could not access the local review. Try again." } as const;
-    ipcMain.handle("resume:pending", (event): ImportResult => {
-        if (!trusted(event)) return unavailable;
-        try { return { ok: true, review: getCareer().pendingImport() }; }
-        catch { return unavailable; }
-    });
-    ipcMain.handle("resume:import", async (event, input, mode): Promise<ImportResult> => {
-        if (!trusted(event) || importing) return unavailable;
-        importing = new AbortController();
-        const { signal } = importing;
-        try {
-            const pending = getCareer().pendingImport();
-            if (pending) return { ok: true, review: pending };
-            if (mode === "local") return { ok: true, review: getCareer().stageImport(localDraft(input)) };
-            if (mode !== "send-preview-to-openai") return unavailable;
-            const key = await settings.getKey();
-            if (!key) throw new AssistantError("Save or unlock your OpenAI API key in Settings first.");
-            const draft = await extractResume({ key, signal, record }, input);
-            signal.throwIfAborted();
-            return { ok: true, review: getCareer().stageImport(draft) };
-        } catch (error) {
-            return { ok: false, message: signal.aborted ? "Import cancelled." : error instanceof AssistantError ?
-                error.message : "Could not prepare a review. Check the resume text and try again." };
-        } finally {
-            importing = undefined;
-        }
-    });
-    ipcMain.handle("resume:reviewed", (event, hashes) => {
-        if (!trusted(event) || !Array.isArray(hashes) || hashes.length > 40 ||
-            !hashes.every(h => typeof h === "string" && /^[0-9a-f]{64}$/.test(h))) return [];
-        try { return getUsage().reviewed(hashes); }
-        catch { return []; }
-    });
-    ipcMain.handle("resume:folder", async (event, input, mode): Promise<ImportResult> => {
-        if (!trusted(event) || importing || (mode !== "local" && mode !== "send-selected-previews-to-openai")) {
-            return unavailable;
-        }
-        const parsed = folderSchema.safeParse(input);
-        if (!parsed.success) return { ok: false, message: "Check the selected files and text limits." };
-        const { previous, documents } = parsed.data;
-        importing = new AbortController();
-        const { signal } = importing;
-        try {
-            const pending = getCareer().pendingImport()?.draft;
-            const sources = pending ? reviewSources(pending) : [];
-            if ((pending?.id ?? null) !== previous || sources.length + documents.length > reviewLimit) {
-                return { ok: false, message: "The review changed or is full. Reopen the review before adding files." };
-            }
-            const hashes = new Map(documents.map(doc => [doc.file,
-                createHash("sha256").update(JSON.stringify(doc.pages)).digest("hex")]));
-            if (hashes.size !== documents.length || new Set(hashes.values()).size !== documents.length ||
-                sources.some(s => s.fingerprint && [...hashes.values()].includes(s.fingerprint))) {
-                return { ok: false, message: "Remove identical documents or files already in this review." };
-            }
-            let suggestions;
-            if (mode === "send-selected-previews-to-openai") {
-                const key = await settings.getKey();
-                signal.throwIfAborted();
-                if (!key) throw new AssistantError("Save or unlock your OpenAI API key in Settings first.");
-                suggestions = await discover({ key, signal, record }, documents);
-                signal.throwIfAborted();
-            } else {
-                suggestions = discoverLocally(documents);
-            }
-            const { drafts, omitted } = suggestions;
-            if (!drafts.length) return { ok: false, message: "No supported details found. Check the previews and try again." };
-            for (const draft of drafts) draft.fingerprint = hashes.get(draft.file);
-            return { ok: true, review: getCareer().mergeImport(previous, drafts, omitted) };
-        } catch (error) {
-            return { ok: false, message: signal.aborted ? "Discovery cancelled. Your previous review is unchanged." :
-                error instanceof AssistantError ? error.message :
-                "Could not prepare suggestions. Your previous review is unchanged." };
-        } finally {
-            importing = undefined;
-        }
-    });
-    ipcMain.handle("resume:cancel", event => { if (trusted(event)) importing?.abort(); });
-    ipcMain.handle("resume:discard", (event, id) => {
-        try { return trusted(event) && getCareer().discardImport(id); }
-        catch { return false; }
-    });
-    ipcMain.handle("resume:confirm", (event, decision) => {
-        const failure = { ok: false, reason: "unavailable" };
-        if (!trusted(event)) return failure;
-        try {
-            const result = getCareer().confirmImport(decision);
-            if (result.ok && result.fingerprints?.length) {
-                try { getUsage().remember(result.fingerprints); }
-                catch { console.warn("Could not update the local discovery history."); }
-            }
-            return result;
-        } catch { return failure; }
-    });
-    let checking: AbortController | undefined;
-    ipcMain.handle("career:check-profile", async (event, raw): Promise<ProfileCheckResult> => {
-        const input = profileCheckSchema.safeParse(raw);
-        if (!trusted(event) || !input.success) return { ok: false, message: "Invalid profile selection." };
-        const controller = new AbortController();
-        if (input.data.mode !== "local") {
-            if (checking) return { ok: false, message: "A profile check is already running." };
-            checking = controller;
-        }
-        try {
-            const store = getCareer();
-            const profile = store.read();
-            const check = () => {
-                if (store.revision() !== profile.revision) throw new AssistantError("Profile changed. Reload it and try again.");
-            };
-            const questions = await checkProfile({ key: settings.getKey, signal: controller.signal, record, check }, profile, input.data);
-            return { ok: true, questions };
-        } catch (error) {
-            return { ok: false, message: controller.signal.aborted ? "Profile check cancelled." :
-                error instanceof AssistantError ? error.message : "Could not check this profile. Try again." };
-        } finally {
-            if (checking === controller) checking = undefined;
-        }
-    });
-    ipcMain.handle("career:cancel-check", event => { if (trusted(event)) checking?.abort(); });
-    shell.on("did-start-loading", () => {
-        importing?.abort();
-        checking?.abort();
-    });
-    ipcMain.handle("assistant:run", (event, request) => trusted(event)
-        ? assistant.run(request) : { kind: "error", message: "Unavailable" });
-    ipcMain.on("assistant:cancel", event => { if (trusted(event)) assistant.cancel(); });
-
-    function accessCareer(event: IpcMainInvokeEvent, update?: unknown): CareerResult {
-        if (!trusted(event)) return { ok: false, reason: "unavailable" };
-        try {
-            return update === undefined ? { ok: true, profile: getCareer().read() } : getCareer().update(update);
-        } catch {
-            return { ok: false, reason: "unavailable" };
-        }
+    function publishTasks() {
+        if (!preparation || shell.isDestroyed()) return;
+        try { shell.send("tasks", preparation.state()); }
+        catch { console.warn("Could not read task status."); }
     }
-    ipcMain.handle("career:read-details", (event, legacy) => {
-        if (!trusted(event)) return null;
-        try { return getCareer().readDetails(legacy); }
-        catch { return null; }
+    function recoverTasks() {
+        try { return getUsage().recoverTasks(); }
+        catch { console.warn("Could not restore task settings."); }
+    }
+    const saved = recoverTasks();
+    const pool = createPool(item => {
+        try { if (item) getUsage().saveTask(item); }
+        catch { console.warn("Could not save task progress."); }
+        publishTasks();
+    }, saved?.limit, saved?.paused, saved?.history);
+
+    function invalidateTasks() {
+        const store = getCareer();
+        pool.invalidate(store.revision(), store.preferences().prepare);
+        publishTasks();
+    }
+    preparation = createPreparation(pool, getCareer, settings.getKey, record, () => visible?.webContents,
+        workspace.loadedPages, (page, url, snapshot) => {
+            void auth.onPage(page.id, url, snapshot).then(view => {
+                if (view && !shell.isDestroyed() && visible?.webContents === page && !page.isDestroyed() &&
+                    page.getURL() === url && preparation?.snapshot(page) === snapshot) shell.send("browser:page", page.id, url, view);
+            }).catch(() => { console.warn("Could not update the active sign-in state."); });
+        }, publishTasks);
+    const assistant = createAssistant(() => visible?.webContents, settings.getKey, getCareer, record, pool, preparation);
+
+    const workflow = { pool, getCareer, getKey: settings.getKey, record, invalidateTasks };
+    registerBrowser(ipc, workspace, () => visible?.webContents, preparation, next => {
+        viewport = next;
+        layout();
     });
-    ipcMain.handle("career:save-details", (event, details) => {
-        if (!trusted(event)) return false;
-        try { getCareer().saveDetails(details); return true; }
-        catch { return false; }
-    });
-    ipcMain.handle("career:read", event => accessCareer(event));
-    ipcMain.handle("career:update", (event, update) => accessCareer(event, update ?? null));
+    registerAccounts(ipc, auth);
+    registerSettings(ipc, settings, getUsage);
+    registerUpdates(ipc, win, pool);
+    registerAssistant(ipc, assistant, pool, preparation, getUsage, publishTasks);
+    registerDiscovery(ipc, win, getUsage, workflow);
+    registerResume(ipc, win, workflow);
+    registerCareer(ipc, workflow);
     win.once("closed", () => {
-        assistant.cancel();
-        importing?.abort();
-        checking?.abort();
-        ipcMain.removeHandler("career:check-profile");
-        ipcMain.removeHandler("career:cancel-check");
-        for (const name of ["pending", "import", "cancel", "discard", "confirm", "folder", "reviewed"]) ipcMain.removeHandler("resume:" + name);
-        ipcMain.removeHandler("assistant:run");
-        ipcMain.removeHandler("ai:settings");
-        ipcMain.removeHandler("career:read-details");
-        ipcMain.removeHandler("career:save-details");
-        ipcMain.removeHandler("career:read");
-        ipcMain.removeHandler("career:update");
-        ipcMain.removeHandler("ai:usage");
-        ipcMain.removeHandler("workspace:read-shortcuts");
-        ipcMain.removeHandler("workspace:save-shortcuts");
+        preparation?.close();
+        pool.close();
+        accounts?.close();
         usage?.close();
         career?.close();
     });
-
-    ipcMain.on("viewport", (event, left: number, top: number, width: number) => {
-        if (!trusted(event) || !Number.isFinite(left) || !Number.isFinite(top) || left < 0 || top < 0) return;
-        if (!Number.isFinite(width) || width < 0) return;
-        viewport = { left, top, width };
-        layout();
-    });
-    ipcMain.handle("workspace:read-shortcuts", event => trusted(event) ? workspace.readShortcuts() : null);
-    ipcMain.handle("workspace:save-shortcuts", (event, sites) => trusted(event) && workspace.saveShortcuts(sites));
-    ipcMain.on("workspace:subscribe", event => {
-        if (trusted(event)) workspace.display();
-    });
-    ipcMain.on("workspace:show", (event, screen) => {
-        if (trusted(event)) workspace.show(screen);
-    });
-    ipcMain.on("workspace:toggle-sidebar", event => {
-        if (trusted(event)) workspace.toggleSidebar();
-    });
-    ipcMain.on("tab", (event, action: TabAction) => {
-        if (trusted(event) && action) workspace.tab(action);
-    });
-    ipcMain.on("navigate", (event, input: string) => {
-        if (trusted(event)) workspace.navigate(input);
-    });
-    ipcMain.on("command", (event, command: Command) => {
-        if (trusted(event)) workspace.command(command);
-    });
-    void win.loadFile(join(__dirname, "ui/index.html"));
+    if (devURL) void win.loadURL(devURL);
+    else void win.loadFile(join(__dirname, "ui/index.html"));
 }

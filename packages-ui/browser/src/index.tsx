@@ -5,11 +5,11 @@
  * @description Index
  */
 
-import type { BrowserAPI, PageState, WorkspaceState } from "@get-hired/browser-core";
+import type { BrowserAPI, PageState, TaskState, WorkspaceState } from "@get-hired/browser-core";
 import { addressURL } from "@get-hired/browser-navigation/url";
 import wordmark from "@get-hired/ui-brand/wordmark.svg?no-inline";
 import { SudoButton } from "@sudoui-react/button/styled";
-import { ArrowLeft, ArrowRight, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Clock3, ListChecks, LoaderCircle, FileText, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
     RotateCw, Settings, UserRound, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import "./browser.css";
@@ -24,7 +24,8 @@ function TabIcon({ icon }: { icon?: string }) {
         : <Globe2 size={18} aria-hidden="true"/>;
 }
 
-export function Sidebar({ browser, state }: { browser: BrowserAPI; state: WorkspaceState }) {
+export function Sidebar({ browser, state, tasks, updateAvailable }: { updateAvailable: boolean; browser: BrowserAPI; state: WorkspaceState; tasks: TaskState }) {
+    const activeCount = tasks.items.filter(t => t.status === "running" || t.status === "queued").length;
     const { tabs, screen, page } = state;
     const list = useRef<HTMLElement>(null);
     const newTab = useRef<HTMLButtonElement>(null);
@@ -54,6 +55,9 @@ export function Sidebar({ browser, state }: { browser: BrowserAPI; state: Worksp
         <nav className="gh-tabs" ref={list} aria-label="Open tabs">
             {tabs.map(({ id, title, host, icon }, index) => {
                 const label = title || host || "New tab";
+                const status = tasks.tabs[id];
+                const Marker = status === "completed" ? CheckCircle2 : status === "running" ? LoaderCircle :
+                    status === "queued" ? Clock3 : CircleAlert;
                 const drop = target === id && id !== dragging.current;
                 return <div key={id} className="gh-tab" draggable
                     data-drop={drop ? (tabs.findIndex(t => t.id === dragging.current) < index ? "after" : "before") : undefined}
@@ -73,7 +77,7 @@ export function Sidebar({ browser, state }: { browser: BrowserAPI; state: Worksp
                     }}
                     onDragEnd={() => { dragging.current = undefined; setTarget(undefined); }}>
                     <button type="button" className="gh-tab-link" aria-label={label}
-                        aria-current={active === id ? "page" : undefined}
+                        aria-current={active === id ? "page" : undefined} aria-description={status && "Job preparation " + status}
                         title={title && host ? title + "\n" + host : label}
                         onClick={() => browser.tab({ action: "select", id })}
                         onAuxClick={event => { if (event.button === 1) close(index); }}
@@ -86,7 +90,8 @@ export function Sidebar({ browser, state }: { browser: BrowserAPI; state: Worksp
                             if (event.altKey) browser.tab({ action: "move", id, target: tabs[next].id });
                             else focus(next);
                         }}>
-                        <TabIcon icon={icon}/>
+                        {status && status !== "cancelled" ?
+                            <Marker size={16} data-task={status} aria-label={"Job preparation " + status}/> : <TabIcon icon={icon}/>}
                         <span><bdi>{label}</bdi>{title && host && title !== host && <small>{host}</small>}</span>
                     </button>
                     <button type="button" className="gh-tab-close" aria-label={"Close " + label}
@@ -95,15 +100,27 @@ export function Sidebar({ browser, state }: { browser: BrowserAPI; state: Worksp
             })}
         </nav>
         <footer>
+            <button type="button" aria-label="Background tasks" title="Background tasks"
+                aria-current={screen === "Background tasks" ? "page" : undefined}
+                onClick={() => browser.show("Background tasks")}>
+                <ListChecks size={17}/><span>Background tasks</span>
+                {(tasks.paused || activeCount > 0) && <b className="gh-count">{tasks.paused ? "Ⅱ" : activeCount}</b>}
+            </button>
             <button type="button" aria-label="Career profile" title="Career profile"
                 aria-current={screen === "Career profile" ? "page" : undefined}
                 onClick={() => browser.show("Career profile")}>
                 <UserRound size={17}/><span>Career profile</span>
             </button>
-            <button type="button" aria-label="Settings" title="Settings"
+            <button type="button" aria-label="Resumes" title="Resumes"
+                aria-current={screen === "Resumes" ? "page" : undefined}
+                onClick={() => browser.show("Resumes")}>
+                <FileText size={17}/><span>Resumes</span>
+            </button>
+            <button type="button" aria-label="Settings" title={updateAvailable ? "Settings · Update available" : "Settings"}
                 aria-current={screen === "Settings" ? "page" : undefined}
                 onClick={() => browser.show("Settings")}>
                 <Settings size={17}/><span>Settings</span>
+                {updateAvailable && <b className="gh-count">Update</b>}
             </button>
         </footer>
     </aside>;
@@ -147,10 +164,12 @@ export function BrowserToolbar({ page, browser, address }: {
                 <Icon size={17}/>
             </SudoButton>
         </span>)}
-        <SudoButton type="button" variant="ghost" size="icon-sm" className="gh-tool"
-            aria-label="Environment" title="Environment" onClick={() => browser.show("Environment")}>
-            <House size={17}/>
-        </SudoButton>
+        <span title="Environment">
+            <SudoButton type="button" variant="ghost" size="icon-sm" className="gh-tool"
+                aria-label="Environment" onClick={() => browser.show("Environment")}>
+                <House size={17}/>
+            </SudoButton>
+        </span>
         <div className="address">
             <Globe2 size={15}/>
             <input ref={address} aria-label="Website address" aria-invalid={invalid}
