@@ -110,6 +110,8 @@ packages-ui/browser/src/index.tsx
 packages-ui/career/package.json
 packages-ui/career/src/answers.tsx
 packages-ui/career/src/career.css
+packages-ui/career/src/chat.css
+packages-ui/career/src/chat.tsx
 packages-ui/career/src/contacts.tsx
 packages-ui/career/src/discovery.ts
 packages-ui/career/src/document.ts

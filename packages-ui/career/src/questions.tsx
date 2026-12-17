@@ -5,7 +5,7 @@
  * @description Questions
  */
 
-import { questionLimit, updateSchema, type CareerAPI, type CareerChange, type CareerFact,
+import { conversationBullet, questionLimit, updateSchema, type CareerAPI, type CareerChange, type CareerFact,
     type CareerProfile, type Experience, type ProfileQuestion } from "@get-hired/career-profile";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { ArrowLeft, Check, MessagesSquare, Sparkles } from "lucide-react";
@@ -66,15 +66,7 @@ function BulletAnswer({ profile, role, fact, propose }: {
     return <form className="cp-editor" onSubmit={event => {
         event.preventDefault();
         if (!statement) return;
-        if (!fact) {
-            propose({ action: "addFact", experienceId: role.id, fields: {
-                statement, tags: [], source: { type: "conversation", reference: "Profile Agent" },
-            } });
-            return;
-        }
-        const tags = profile.tags.flatMap(({ id, name, type }) => type !== "unclassified" &&
-            fact.tags.some(link => link.tagId === id && link.status === "accepted") ? [{ name, type }] : []);
-        propose({ action: "editFact", id: fact.id, fields: { statement, source: fact.source, tags } });
+        propose(conversationBullet(profile, role.id, statement, fact));
     }}>
         <label>{fact ? "Revised bullet" : "Your answer"}
             <textarea rows={4} required maxLength={1500} value={text} onChange={e => setText(e.target.value)}

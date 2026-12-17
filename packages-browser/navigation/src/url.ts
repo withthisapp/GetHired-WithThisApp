@@ -13,6 +13,22 @@ export function addressURL(input: string) {
     return secureURL("https://" + value);
 }
 
+export function environmentInput(input: string) {
+    const value = input.trim();
+    if (!value) return { kind: "empty" } as const;
+    const url = addressURL(value);
+    if (url) return { kind: "link", url } as const;
+
+    // Keep rejected addresses, paths and pasted query strings out of model requests.
+    const scheme = /^[a-z][\w+.-]*:\S|^(?:https?|www|file|data|javascript|mailto|ftp)\s*[:./\\]|:\/\//i;
+    const path = /^[./\\?#~]|^\S*[\\@]|\.[^./\s?#]+[/#?]\S/;
+    const query = /[?&#]\S+=|(?:token|password|secret|api[_-]?key|code)\s*=/i;
+    if (scheme.test(value) || path.test(value) || query.test(value) || (!/\s/.test(value) && /[./]/.test(value))) {
+        return { kind: "invalid" } as const;
+    }
+    return { kind: "message", message: value } as const;
+}
+
 export function secureURL(input: string): string | undefined {
     try {
         const url = new URL(input);

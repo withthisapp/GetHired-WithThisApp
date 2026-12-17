@@ -3,6 +3,8 @@
     margin:auto;
     padding:clamp(48px,22vh,240px) 32px 48px;
 }
+.gh-launch { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; }
+#chat-sharing { font-size:13px; }
 .gh-environment h1 { font-size:32px; font-weight:680; letter-spacing:-1px; }
 .gh-open-link, .gh-sites button {
     display:flex;

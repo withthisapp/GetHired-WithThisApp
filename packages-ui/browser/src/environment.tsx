@@ -6,11 +6,11 @@
  */
 
 import { defaultShortcuts, type BrowserAPI, type SiteShortcut } from "@get-hired/browser-core";
-import { addressURL } from "@get-hired/browser-navigation/url";
+import { addressURL, environmentInput } from "@get-hired/browser-navigation/url";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, BriefcaseBusiness, Building2, Check, Globe2,
-    Link2, ListOrdered, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type HTMLAttributes, type RefObject } from "react";
+    Link2, ListOrdered, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 import "./environment.css";
 
 function SiteIcon({ url }: { url: string }) {
@@ -200,30 +200,44 @@ function JobSites({ browser }: { browser: BrowserAPI }) {
     </section>;
 }
 
-export function Environment({ browser, address }: {
+export function Environment({ browser, address, children, busy, send }: {
     browser: BrowserAPI; address: RefObject<HTMLInputElement | null>;
+    children?: ReactNode; busy: boolean; send: (message: string) => Promise<boolean>;
 }) {
-    const [invalid, setInvalid] = useState(false);
-    const open = (url: string) => browser.tab({ action: "new", url });
+    const [draft, setDraft] = useState("");
+    const [error, setError] = useState("");
+    const target = environmentInput(draft);
+    const message = target.kind === "message" || (children && target.kind === "empty");
+    const Icon = message ? Sparkles : Link2;
 
-    return <article className="gh-environment">
-        <h1><label htmlFor="job-link">Open a job link</label></h1>
-        <form className="gh-open-link" onSubmit={event => {
+    return <article className={children ? "gh-environment cp-chat" : "gh-environment"}>
+        {children || <h1><label htmlFor="job-link">Open a link or ask Profile Agent</label></h1>}
+        <form className="gh-open-link" onSubmit={async event => {
             event.preventDefault();
-            const url = addressURL(address.current!.value);
-            if (url) open(url);
-            else {
-                setInvalid(true);
+            if (busy || target.kind === "empty") return;
+            if (target.kind === "link") {
+                setDraft("");
+                browser.tab({ action: "new", url: target.url });
+            } else if (target.kind === "invalid" || target.message.length > 4000) {
+                setError(target.kind === "invalid" ? "Check the HTTPS link or remove it from your message." :
+                    "Shorten your message to 4,000 characters.");
                 address.current?.focus();
-            }
+            } else if (await send(target.message)) setDraft("");
         }}>
-            <Link2 size={20} aria-hidden="true"/>
-            <input id="job-link" ref={address} autoFocus inputMode="url" autoComplete="off" spellCheck={false}
-                placeholder="Paste a job or application link" aria-invalid={invalid}
-                aria-describedby={invalid ? "job-link-error" : undefined} onChange={() => setInvalid(false)}/>
-            <SudoButton type="submit">Open <ArrowRight size={17} aria-hidden="true"/></SudoButton>
+            <Icon size={20} aria-hidden="true"/>
+            <input id="job-link" ref={address} autoFocus autoComplete="off" spellCheck={false}
+                aria-label={children ? "Open a link or ask Profile Agent" : undefined}
+                placeholder="Paste a job link or ask a career question" aria-invalid={!!error}
+                aria-describedby={error ? "job-link-error" : "chat-sharing"} value={draft} readOnly={busy}
+                onChange={event => { setDraft(event.target.value); setError(""); }}/>
+            <SudoButton type="submit" isDisabled={busy || target.kind === "empty"}>
+                {message ? "Send" : "Open"} <ArrowRight size={17} aria-hidden="true"/>
+            </SudoButton>
         </form>
-        {invalid && <p id="job-link-error" role="alert">Enter an HTTPS link, such as https://www.linkedin.com/jobs/.</p>}
-        <JobSites browser={browser}/>
+        {error && <p id="job-link-error" role="alert">{error}</p>}
+        <p id="chat-sharing">{children
+            ? "OpenAI receives messages, matching work and project details and up to five prior exchanges. End chat to clear the conversation."
+            : "Links open in a new tab. Ask Profile Agent to improve one bullet or review your work and projects with OpenAI."}</p>
+        {!children && <JobSites browser={browser}/>}
     </article>;
 }

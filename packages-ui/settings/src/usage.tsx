@@ -10,7 +10,7 @@ import { ChartNoAxesColumn } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const features: Record<Feature, string> = {
-    profile: "Profile questions", explore: "Explore folder", import: "Import resume", match: "Match fields", option: "Suggest option", analyze: "Analyze job", fit: "Resume layout", draft: "Draft answer",
+    chat: "Profile chat", profile: "Profile questions", explore: "Explore folder", import: "Import resume", match: "Match fields", option: "Suggest option", analyze: "Analyze job", fit: "Resume layout", draft: "Draft answer",
 };
 const number = (value: number | null) => value?.toLocaleString() ?? "—";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });

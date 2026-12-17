@@ -10,7 +10,7 @@ import type { Report } from "@get-hired/career-application";
 import type { SettingsAPI } from "@get-hired/agent-settings";
 import type { BrowserAPI, TaskState, UpdateState, WorkspaceState } from "@get-hired/browser-core";
 import type { CareerAPI } from "@get-hired/career-profile";
-import { useDetails, useSavedAnswers } from "@get-hired/ui-career/state";
+import { useDetails, useProfileChat, useSavedAnswers } from "@get-hired/ui-career/state";
 import { BrowserToolbar, Environment, Sidebar, SidebarToggle } from "@get-hired/ui-browser";
 import { ChevronRight, HardDrive, Sparkles } from "lucide-react";
 import { lazy, startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -24,6 +24,7 @@ const loadAssistant = () => import("./assistant.tsx");
 const loadAccounts = () => import("./accounts.tsx");
 const AssistantPanel = lazy(loadAssistant);
 const LoginPanel = lazy(() => loadAccounts().then(module => ({ default: module.LoginPanel })));
+const ProfileChat = lazy(() => import("@get-hired/ui-career/chat"));
 const CareerWorkspace = lazy(() => import("@get-hired/ui-career"));
 
 export function Workspace({ browser, career, settings, assistant }: {
@@ -42,6 +43,8 @@ export function Workspace({ browser, career, settings, assistant }: {
     const [expanded, expand] = useState<Set<number>>(() => new Set());
     const drafts = useRef<DraftCache>(new Map());
     const toggle = useRef<HTMLButtonElement>(null);
+    const launcher = useRef<HTMLInputElement>(null);
+    const chat = useProfileChat(career, launcher);
     const address = useRef<HTMLInputElement>(null);
     const viewport = useRef<HTMLDivElement>(null);
     const ready = !!state;
@@ -73,12 +76,16 @@ export function Workspace({ browser, career, settings, assistant }: {
             setState(next);
         });
     }), [browser]);
+    useEffect(() => {
+        if (state?.screen === "Environment") launcher.current?.focus();
+    }, [state?.screen]);
     useEffect(() => browser.onShortcut(action => {
         if (action === "focus-address") {
-            address.current?.focus();
-            address.current?.select();
+            const input = state?.screen === "Environment" ? launcher.current : address.current;
+            input?.focus();
+            input?.select();
         }
-    }), [browser]);
+    }), [browser, state?.screen]);
     useLayoutEffect(() => {
         const element = viewport.current;
         if (!element) return;
@@ -113,20 +120,28 @@ export function Workspace({ browser, career, settings, assistant }: {
                     page && <BrowserToolbar key={page.pageId} browser={browser} page={page} address={address}/> :
                     <>
                         <span className="gh-crumb">Workspace <ChevronRight size={14}/> <strong>{screen}</strong></span>
-                        <span className="gh-storage"><HardDrive size={15}/>Stored on this device</span>
+                        <span className="gh-storage">{screen === "Environment"
+                            ? <><Sparkles size={15}/>Profile Agent · OpenAI</>
+                            : <><HardDrive size={15}/>Stored on this device</>}</span>
                     </>}
                 {browsing && page && <button type="button" className="gh-assist-toggle" ref={toggle} aria-expanded={assisting} aria-pressed={assisting}
                     onClick={() => setAssisting(!assisting)}><Sparkles size={15}/>{label}</button>}
             </header>
             <div className="gh-viewport" ref={viewport}>
-                {screen === "Environment" && <Environment browser={browser} address={address}/>}
+                {(screen === "Environment" || chat.active) && <div hidden={screen !== "Environment"}>
+                    <Environment browser={browser} address={launcher} send={chat.send} busy={!!chat.busy}>
+                        {chat.active && <Suspense fallback={<p role="status">Opening Profile Agent…</p>}>
+                            <ProfileChat chat={chat}/>
+                        </Suspense>}
+                    </Environment>
+                </div>}
                 <Suspense fallback={<p role="status" className="gh-loading">Opening {screen}…</p>}>
                     {screen === "Settings" && <Settings browser={browser} settings={settings} tasks={tasks} update={update}/>}
                     {screen === "Background tasks" && <Tasks browser={browser} tasks={tasks}/>}
                 </Suspense>
                 <Suspense fallback={<p role="status" className="gh-loading">Opening {screen}…</p>}>
                     {visitedProfile && <div hidden={screen !== "Career profile" && screen !== "Resumes"}>
-                        <CareerWorkspace answers={answers} career={career} contactInfo={contactInfo} tailored={tailored}
+                        <CareerWorkspace chatProfile={chat.updated} answers={answers} career={career} contactInfo={contactInfo} tailored={tailored}
                             resumes={screen === "Resumes"} editorOpen={editorOpen} closeEditor={() => {
                                 setTailored(undefined);
                                 setEditorOpen(false);

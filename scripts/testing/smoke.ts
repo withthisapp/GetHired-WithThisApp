@@ -14,7 +14,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { _electron, type ElectronApplication, type Page } from "playwright";
 import { checkAccounts, checkSignIn } from "./authentication.ts";
 import { checkApplication, checkFields } from "./forms.ts";
-import { checkProfile, checkSettings } from "./profile.ts";
+import { checkChat, checkProfile, checkSettings } from "./profile.ts";
 
 function session(app: ElectronApplication, shell: Page, storage: boolean) {
     const open = (name: string) => shell.locator("aside").getByRole("button", { name, exact: true }).click();
@@ -148,7 +148,8 @@ async function run(reopen: boolean) {
         await search.waitFor({ state: "detached" });
         assert.equal(await answer(), "application draft");
         await shortcut("T");
-        const link = shell.getByLabel("Open a job link");
+        const link = shell.getByLabel("Open a link or ask Profile Agent");
+        await checkChat(desktopSession);
         await link.fill(home);
         await link.press("Enter");
         await waitForPage(home);

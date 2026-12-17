@@ -35,6 +35,7 @@ const metering = z.object({
 })).refine(t => t.cached + t.written <= t.input && t.reasoning <= t.output);
 
 const policies = {
+    chat: { agent: "profile", tools: ["loop"] },
     profile: { agent: "profile", tools: ["inspect_profile", "loop"] },
     scan: { agent: "application", tools: ["inspect_fields"] },
     job: { agent: "application", tools: ["read_job"] },

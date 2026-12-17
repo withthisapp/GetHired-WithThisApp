@@ -329,6 +329,47 @@ local contact fields used in **Assistant → My details**. Select a section
 to browse its records or create the first one. Open **Resumes** separately
 from the sidebar to prepare documents.
 
+### Chat with Profile Agent
+
+In **Environment**, type a career question or describe a new job or project
+in the same field you use for links. Press Enter when the action reads
+**Send** to start chatting with OpenAI. You can open a link from the
+same field during a chat.
+
+Describe the change directly, for example “Shorten the Redis bullet from
+my engineering job at Example.” Profile Agent can search your work and
+projects by employer, title, date, summary or bullet text. It can ask
+a follow-up question if several records match. You can refine a suggestion
+in the same conversation.
+
+Ask “Optimize my whole profile” to review work and projects together.
+The agent can read their titles, organizations, dates, summaries and all
+non-rejected bullets across two pages of up to 30,000 characters each,
+including field names. The reply shows how many records were reviewed
+and flags partial coverage. Request a specific experience if needed.
+Education, certifications and personal details are outside this review.
+
+**Send** shares the message and up to five previous exchanges, including
+earlier proposals, with OpenAI. When the agent searches, the app automatically
+shares matching work and project titles, organizations, dates, summaries
+and bullet text. Profile IDs, contact fields, source notes, tags and rejected
+bullets stay local. Check your messages and profile text for private information.
+
+Each message can use up to three requests under **Profile chat** in AI usage.
+The agent can perform two reads, including targeted searches of up to six
+results each. It can only propose edits to records returned during that
+turn. Cancelling cannot recall previously sent text.
+
+Review up to 20 suggestions per reply, one at a time. **Confirm update**
+immediately saves just the displayed change. **Skip** leaves it unchanged.
+Expand the summary to check previous decisions. A follow-up can replace a
+pending edit to the same record while keeping the other suggestions. If you
+change the profile elsewhere, request a fresh review. Check new or edited bullets
+separately before using them as confirmed evidence. Editing an experience
+resets confirmation for its bullets. The chat stays in memory across sidebar
+visits. **End chat** or restarting clears the conversation and unsaved
+suggestions. Saved changes remain in your local profile.
+
 ### Answer Profile Agent questions
 
 Opening your profile and saving changes runs a local check. **Profile Agent**
@@ -571,8 +612,10 @@ builds cannot read the new format.
 On first launch, **Environment** offers shortcuts to [LinkedIn Jobs](https://www.linkedin.com/jobs/search),
 Indeed and Glassdoor. Paste a job or application link and press Enter or choose
 **Open** to open it in a new tab. The input accepts HTTPS URLs and adds HTTPS
-to bare domains. It does not send text to a search engine or AI service.
-Use the address bar to navigate within the current tab.
+to bare domains. Messages go to [Profile Agent](#chat-with-profile-agent)
+when you press Enter or choose **Send**. Check the action before submitting.
+Unsupported links and malformed addresses detected by the app stay local.
+The address bar on an open site only navigates within the current tab.
 
 Drag a shortcut onto another card to move it to that position. Choose
 **Manage shortcuts** to add an HTTPS address and an optional name. A blank
@@ -623,7 +666,7 @@ on other platforms with these keys, even when the page has focus.
 | `W` | Close the current popup or tab while browsing. |
 | `1` through `8` | Select a tab by position. |
 | `9` | Select the last tab. |
-| `L` | Select the address or the Environment link field. Escape discards address bar edits. |
+| `L` | Select the address or the shared Environment input. Escape discards address bar edits. |
 | `R` | Reload the active page. |
 | `\` | Collapse or expand the sidebar. |
 
@@ -676,9 +719,9 @@ again. Sign-in follows a separate site-specific opt-in.
 | [@get-hired/ui-workspace](packages-ui/workspace/src) | Browser layout, assistant panel and local workspace screens. |
 
 The shared Agent Runtime limits each task to its own tools.
-The Profile Agent can inspect a snapshot and request questions about an
-explicit selection. It cannot edit records. The existing career update
-transaction checks the revision again when you approve an answer.
+The Profile Agent inspects a snapshot for questions and can suggest
+independently reviewable changes across multiple records. The model has no write tools. The career update
+transaction checks the revision again when you approve an answer or chat suggestion.
 The Application Agent inspects fields and reads job text locally. Explicit
 row additions and field writes use local tools bound to the reviewed button
 or field and value. Model requests cannot fill or submit a form. The Resume
@@ -699,6 +742,7 @@ handle standard fields, profile checks, citations and resume formatting.
 | Match fields or suggest an option | 1 Luna classification and 2 Sol turns |
 | Prepare automatically, analyze a job or draft an answer | 1 Luna ranking and 3 Sol turns |
 | Suggest shorter resume content | 1 Sol turn |
+| Profile chat message | 3 Sol turns |
 | Check selected profile bullets | 3 Sol turns |
 | Explore folder | 12 Sol turns |
 | Import one resume | 1 direct extraction request |

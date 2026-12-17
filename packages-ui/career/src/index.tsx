@@ -28,12 +28,12 @@ type View = "home" | "facts" | "addExperience" | "editExperience" | "addFact" | 
 const errors = {
     invalid: "Check the form fields and dates, then try again.",
     duplicateTag: "A name or alias is already in use within this type. Choose a unique name or remove the duplicate alias.",
-    conflict: "Another window changed this profile. Copy any unsaved text before reloading.",
+    conflict: "This profile changed elsewhere. Copy any unsaved text before reloading.",
     unavailable: "Could not access local career data. Please try again.",
 };
 
-export default function CareerWorkspace({ career, answers, contactInfo, tailored, resumes, editorOpen, closeEditor }: {
-    answers: SavedAnswers; career: CareerAPI; contactInfo: ContactInfo; tailored?: ResumeVersion;
+export default function CareerWorkspace({ career, chatProfile, answers, contactInfo, tailored, resumes, editorOpen, closeEditor }: {
+    chatProfile?: CareerProfile; answers: SavedAnswers; career: CareerAPI; contactInfo: ContactInfo; tailored?: ResumeVersion;
     resumes: boolean; editorOpen: boolean; closeEditor: () => void;
 }) {
     const [preferences, setPreferences] = useState<Preferences>();
@@ -93,7 +93,7 @@ export default function CareerWorkspace({ career, answers, contactInfo, tailored
                 : await career.read();
             if (!result.ok) { setError(result.reason); return; }
             setProfile(result.profile);
-            if (!change) setView("home");
+            if (!change) { setAsking(false); setView("home"); }
             else if (change.action === "addExperience" || change.action === "editExperience") {
                 const item = change.action === "addExperience" ? result.profile.experiences[0] :
                     result.profile.experiences.find(e => e.id === change.id)!;
@@ -114,6 +114,16 @@ export default function CareerWorkspace({ career, answers, contactInfo, tailored
         }
     }
     useEffect(() => { void run(); }, [career]);
+    useEffect(() => {
+        if (!chatProfile || !profile || chatProfile.revision <= profile.revision) return;
+        // Keep an open editor pinned to its original revision until its draft is resolved.
+        if (asking || importing || view === "editExperience" || typeof view === "object") {
+            setError("conflict");
+            return;
+        }
+        setProfile(chatProfile);
+        setError(undefined);
+    }, [chatProfile, profile, asking, importing, view]);
     const failure = error && <div className="cp-alert" role="alert">
         {errors[error]}
         {(!profile || error === "conflict") && <button type="button" onClick={() => run()}>Reload profile</button>}

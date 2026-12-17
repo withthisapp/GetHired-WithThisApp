@@ -182,7 +182,35 @@ export const profileCheckSchema = z.discriminatedUnion("mode", [
 export type ProfileCheck = z.infer<typeof profileCheckSchema>;
 export type ProfileCheckResult = { ok: true; questions: ProfileQuestion[] } | { ok: false; message: string };
 
+export function chatEntry({ kind, title, organization, start, end, summary }: Omit<Experience, "id">) {
+    return { kind, title, organization, start, end, summary: summary ?? "" };
+}
+
+export function conversationBullet(profile: CareerProfile, experienceId: string, statement: string, fact?: CareerFact): CareerChange {
+    if (!fact) return { action: "addFact", experienceId, fields: {
+        statement, tags: [], source: { type: "conversation", reference: "Profile Agent" },
+    } };
+    const tags = profile.tags.flatMap(({ id, name, type }) => type !== "unclassified" &&
+        fact.tags.some(link => link.tagId === id && link.status === "accepted") ? [{ name, type }] : []);
+    return { action: "editFact", id: fact.id, fields: { statement, source: fact.source, tags } };
+}
+
+const chatText = z.string().trim().min(1).max(4000);
+export const profileChatSchema = z.strictObject({
+    revision, message: chatText,
+    history: z.array(z.strictObject({
+        message: chatText, reply: chatText, suggestions: z.string().max(5000),
+    })).max(5),
+});
+export type ProfileChat = z.infer<typeof profileChatSchema>;
+export type ProfileReply = {
+    ok: true; reply: string; changes: CareerChange[];
+    reviewed?: { entries: number; totalEntries: number; bullets: number; totalBullets: number };
+} | { ok: false; message: string };
+
 export interface CareerAPI extends ResumeImportAPI, ResumeAPI {
+    chat(input: ProfileChat): Promise<ProfileReply>;
+    cancelChat(): void;
     checkProfile(input: ProfileCheck): Promise<ProfileCheckResult>;
     cancelProfileCheck(): void;
     answers(change?: import("./answers.ts").AnswerChange): Promise<import("./answers.ts").SavedAnswer[] | null>;

@@ -22,8 +22,9 @@ export async function checkSettings({ app, shell, open, storage }: Session, prof
         await usage.getByRole("row", { name: /Analyze job gpt-6-luna/ }).waitFor();
         await usage.getByRole("row", { name: /Match fields gpt-6-luna/ }).waitFor();
         await usage.getByText("Import resume").waitFor();
-        await usage.getByText("4 successful", { exact: false }).waitFor();
-        await usage.getByText("480", { exact: true }).waitFor();
+        await usage.getByText("Profile chat").waitFor();
+        await usage.getByText("7 successful", { exact: false }).waitFor();
+        await usage.getByText((480 + 3 * (200 + 50)).toLocaleString(), { exact: true }).waitFor();
     } else {
         await usage.getByText("No AI requests recorded for this period.").waitFor();
     }
@@ -126,5 +127,74 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         await shell.getByLabel("Filter by tag").selectOption({ label: "Teamwork" });
         await shell.getByText(statement, { exact: true }).waitFor();
         assert.equal(await shell.getByText("Private note").count(), 0);
+    }
+}
+
+export async function checkChat({ app, shell, open, storage }: Session) {
+    const link = shell.getByLabel("Open a link or ask Profile Agent");
+    await link.fill("https:/broken?token=private-link");
+    await link.press("Enter");
+    await shell.getByText("Check the HTTPS link or remove it from your message.").waitFor();
+    if (storage) {
+        await app.evaluate(() => {
+            let calls = 0;
+            globalThis.fetch = async (_url, init) => {
+                calls++;
+                const body = String(init?.body);
+                if (/private-link|Private note|Chicago/.test(body) || /Designed a cache/.test(body) !== (calls === 3)) {
+                    throw new Error("Unexpected input");
+                }
+                const project = { entry: 0, kind: "project", title: "Offline search", organization: null, start: "", end: "", summary: "" };
+                const args = calls === 1 ? { reply: "Review this project.", bullets: [], entries: [project] } :
+                    calls === 2 ? {} : { reply: "Review these changes.", entries: [
+                        { ...project, entry: 1, title: "Local search" },
+                        { ...project, entry: 2, kind: "work", title: "Engineer", organization: "Example", summary: "Cache design" },
+                    ], bullets: [{ entry: 1, bullet: 0, statement: "Built offline search." }] };
+                const item = { type: "function_call", id: "fc_chat" + calls, call_id: "call_chat" + calls,
+                    name: calls === 2 ? "review_profile" : "reply_to_profile_chat", arguments: JSON.stringify(args) };
+                const response = { status: "completed", output: [item], usage: { input_tokens: 200, output_tokens: 50, total_tokens: 250 } };
+                const events = [{ type: "response.output_item.done", output_index: 0, item }, { type: "response.completed", response }];
+                return new Response(events.map(event => "data: " + JSON.stringify(event) + "\n\n").join(""),
+                    { headers: { "Content-Type": "text/event-stream" } });
+            };
+        });
+        await link.fill("添加独立项目 Offline search");
+        await shell.getByRole("button", { name: "Send", exact: true }).waitFor();
+        await link.press("Enter");
+        const confirm = shell.getByRole("button", { name: "Confirm update" });
+        await confirm.waitFor();
+        const before = await shell.evaluate(() => window.career.read());
+        assert.ok(before.ok && !before.profile.experiences.some(e => e.kind === "project"));
+        await confirm.click();
+        await shell.getByText("Saved to profile", { exact: true }).waitFor();
+        assert.equal(await link.inputValue(), "");
+        await link.fill("帮我优化整个 profile，并为刚才的项目添加一条要点");
+        await link.press("Enter");
+        await confirm.waitFor();
+        await shell.getByText("Suggestion 1 of 3").waitFor();
+        await confirm.click();
+        await shell.getByText("Suggestion 2 of 3").waitFor();
+        const partial = await shell.evaluate(() => window.career.read());
+        assert.ok(partial.ok && partial.profile.experiences[0].title === "Local search" && partial.profile.facts.length === 1);
+        await shell.getByRole("button", { name: "Skip", exact: true }).click();
+        await shell.getByText("Suggestion 3 of 3").waitFor();
+        await shell.getByRole("heading", { name: /Add bullet.*Local search/ }).waitFor();
+        await confirm.click();
+        await shell.getByText("2 saved · 1 skipped · 0 pending").waitFor();
+        const updated = await shell.evaluate(() => window.career.read());
+        assert.ok(updated.ok);
+        assert.equal(updated.profile.revision, partial.profile.revision + 1);
+        assert.ok(!updated.profile.experiences.find(e => e.kind === "work")?.summary);
+        assert.equal(updated.profile.facts.find(f => f.statement === "Built offline search.")?.status, "unconfirmed");
+        await link.fill("www.linkedin.com/jobs/search");
+        await link.press("Enter");
+        await shell.waitForFunction(() => document.querySelector<HTMLInputElement>(".address input")?.value === "https://www.linkedin.com/jobs/search");
+        await shell.getByRole("button", { name: "Close Job search", exact: true }).click();
+        await open("New tab");
+        await shell.getByText("2 saved · 1 skipped · 0 pending").waitFor();
+        await shell.getByRole("button", { name: "End chat" }).click();
+        await open("Career profile");
+        await shell.getByRole("button", { name: /^Projects.*1$/ }).waitFor();
+        await open("New tab");
     }
 }

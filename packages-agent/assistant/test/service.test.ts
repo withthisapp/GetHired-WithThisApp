@@ -8,9 +8,10 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { UsageEvent } from "@get-hired/agent-settings";
+import { chatWithProfile } from "../src/profile.ts";
 import { extractResume } from "../src/import.ts";
 import { openUsageStore } from "@get-hired/agent-settings/usage";
-import type { CareerProfile } from "@get-hired/career-profile";
+import { applyChange, type CareerProfile } from "@get-hired/career-profile";
 import { localMapping, savedForField, type Field } from "@get-hired/career-application";
 import { AssistantError, matchFields, matchOption, runAssistant, writeWithEvidence } from "../src/service.ts";
 
@@ -218,4 +219,99 @@ test("resume tool accepts only cited preview text and cannot dispatch a differen
     name = "save_profile";
     await assert.rejects(run(), /unexpected action/);
     assert.notEqual(events[0].taskId, events[1].taskId);
+});
+
+test("profile chat searches by employer and bullet and only proposes changes to retrieved records", async t => {
+    const experienceId = crypto.randomUUID();
+    const factId = crypto.randomUUID();
+    const tagId = crypto.randomUUID();
+    const timestamp = new Date().toISOString();
+    const current: CareerProfile = { revision: 1, experiences: [
+        { ...profile.experiences[0], id: experienceId, location: "Hidden" },
+        { ...profile.experiences[0], id: crypto.randomUUID(), organization: "Other" },
+    ],
+        facts: [{ ...fact, id: factId, experienceId, tags: [{ ...fact.tags[0], tagId }],
+            confirmedAt: timestamp, createdAt: timestamp, updatedAt: timestamp },
+            { ...profile.facts[1], id: crypto.randomUUID(), experienceId, tags: [], createdAt: timestamp, updatedAt: timestamp },
+            { ...profile.facts[1], id: crypto.randomUUID(), experienceId, statement: "Redis rejected text",
+                tags: [], status: "rejected", createdAt: timestamp, updatedAt: timestamp }],
+        tags: [{ ...profile.tags[0], id: tagId }] };
+    const input = { revision: 1, message: "Shorten my cache bullet", history: [] };
+    const requests: string[] = [];
+    let target = { entry: 1, bullet: 1, statement: "Cached with Redis." };
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        requests.push(String(init.body));
+        if (requests.length === 1) return toolResponse("search_profile", { terms: ["engineer"], entry: 0, offset: 0 });
+        if (requests.length === 2) return toolResponse("search_profile", { terms: ["REDIS"], entry: 1, offset: 0 });
+        return toolResponse("reply_to_profile_chat", { reply: "Review the change.", entries: [], bullets: [target] });
+    });
+    await assert.rejects(chatWithProfile(client, current, { ...input, revision: 0 }), AssistantError);
+    assert.equal(requests.length, 0);
+    const run = () => chatWithProfile(client, current, input);
+    const result = await run();
+    assert.ok(result.ok && result.changes.length === 1 && result.changes[0].action === "editFact");
+    assert.doesNotMatch(requests[0], /Example|Implemented Redis caching/);
+    assert.match(requests[1], /Example/);
+    assert.doesNotMatch(requests[1], /Implemented Redis caching/);
+    assert.match(requests[2], /Implemented Redis caching/);
+    for (const body of requests) {
+        assert.doesNotMatch(body, /Hidden|private note|Unverified claim|Redis DB|Redis rejected text/);
+        for (const id of [experienceId, factId, tagId]) assert.ok(!body.includes(id));
+    }
+    const updated = applyChange(current, result.changes[0]).facts[0];
+    assert.equal(updated.statement, "Cached with Redis.");
+    assert.equal(updated.status, "unconfirmed");
+    assert.deepEqual(updated.source, fact.source);
+    assert.deepEqual(updated.tags, current.facts[0].tags);
+    requests.length = 0;
+    target = { ...target, entry: 2 };
+    await assert.rejects(run(), /Could not verify/);
+    requests.length = 0;
+    target = { ...target, entry: 1, bullet: 2 };
+    await assert.rejects(run(), /Could not verify/);
+});
+
+test("profile chat does not expose unrelated records or accept guessed edits after an empty search", async t => {
+    const requests: string[] = [];
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        requests.push(String(init.body));
+        return requests.length === 1 ? toolResponse("search_profile", { terms: ["Kubernetes"], entry: 0, offset: 0 }) :
+            toolResponse("reply_to_profile_chat", { reply: "Try this.", entries: [],
+                bullets: [{ entry: 1, bullet: 1, statement: "Invalid edit" }] });
+    });
+    const input = { revision: 1, message: "Shorten my bullet", history: [] };
+    await assert.rejects(chatWithProfile(client, profile, input), /Could not verify/);
+    assert.equal(requests.length, 2);
+    assert.doesNotMatch(requests.join(""), /Implemented Redis caching|Example|Unverified claim/);
+});
+
+test("whole-profile review reads beyond the first page and rejects repeated edit targets", async t => {
+    const id = crypto.randomUUID();
+    const current: CareerProfile = {
+        ...profile, experiences: [{ ...profile.experiences[0], id, location: "Private location" }],
+        facts: Array.from({ length: 24 }, (_, i) => ({
+            ...fact, id: crypto.randomUUID(), experienceId: id, statement: "Point " + i + " " + "a".repeat(1400),
+        })),
+    };
+    const requests: string[] = [];
+    const bullets = [{ entry: 1, bullet: 1, statement: "Shorter first point" },
+        { entry: 1, bullet: 24, statement: "Shorter final point" }];
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        requests.push(String(init.body));
+        if (requests.length < 3) return toolResponse("review_profile", {});
+        return toolResponse("reply_to_profile_chat", { reply: "Check the revisions.", bullets,
+            entries: [{ ...role, entry: 1, kind: "work", summary: "Improved summary" }] });
+    });
+    const run = () => chatWithProfile(client, current, { revision: 1, message: "Optimize my whole profile", history: [] });
+    const result = await run();
+    assert.ok(result.ok);
+    assert.deepEqual(result.reviewed, { entries: 1, totalEntries: 1, bullets: 24, totalBullets: 24 });
+    assert.doesNotMatch(requests[1], /Point 23/);
+    assert.match(requests[2], /Point 23/);
+    assert.doesNotMatch(requests.join(""), /private note|Private location|Redis DB/);
+    assert.deepEqual(result.changes.map(change => "id" in change && change.id), [id, current.facts[0].id, current.facts[23].id]);
+    assert.ok(result.changes[0].action === "editExperience" && result.changes[0].fields.location === "Private location");
+    requests.length = 0;
+    bullets[1].bullet = 1;
+    await assert.rejects(run(), /Could not verify/);
 });

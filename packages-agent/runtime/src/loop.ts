@@ -15,6 +15,7 @@ import { AssistantError, type AgentTask } from "./index.ts";
 const policy = {
     match: { calls: 2, read: ["inspect_labels"], finish: "review_matches", tokens: 2000 },
     option: { calls: 2, read: ["compare_skills"], finish: "review_option", tokens: 2000 },
+    chat: { calls: 3, read: ["search_profile", "review_profile"], finish: "reply_to_profile_chat", tokens: 12000 },
     profile: { calls: 3, read: ["read_bullets"], finish: "ask_profile_questions", tokens: 2000 },
     draft: { calls: 3, read: ["search_evidence"], finish: "draft_answer", tokens: 4000 },
     fit: { calls: 1, read: [], finish: "suggest_layout", tokens: 6500 },

@@ -6,11 +6,32 @@
  */
 
 import { AssistantError } from "@get-hired/agent-assistant/service";
-import { checkProfile } from "@get-hired/agent-assistant/profile";
-import { profileCheckSchema, type CareerResult, type ProfileCheckResult } from "@get-hired/career-profile";
+import { chatWithProfile, checkProfile } from "@get-hired/agent-assistant/profile";
+import { profileChatSchema, profileCheckSchema, type ProfileReply, type CareerResult, type ProfileCheckResult } from "@get-hired/career-profile";
 import type { ShellIPC, Workflow } from "./shell.ts";
 
 export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record, invalidateTasks }: Workflow) {
+    let chatting: AbortController | undefined;
+    ipc.handle("career:chat", async (event, raw): Promise<ProfileReply> => {
+        const input = profileChatSchema.safeParse(raw);
+        if (!input.success || chatting) return { ok: false, message: "Check your message or wait for the current reply." };
+        const controller = chatting = new AbortController();
+        try {
+            const store = getCareer();
+            const profile = store.read();
+            const check = () => {
+                if (store.revision() !== profile.revision) throw new AssistantError("Profile changed. Send your message again.");
+            };
+            return await pool.run({ label: "Profile chat", priority: 1, controller, revision: profile.revision },
+                ticket => chatWithProfile({ ...ticket, key: getKey, record, check }, profile, input.data));
+        } catch (error) {
+            return { ok: false, message: controller.signal.aborted ? "Chat cancelled." :
+                error instanceof AssistantError ? error.message : "Could not get a reply. Please try again." };
+        } finally { chatting = undefined; }
+    });
+    ipc.handle("career:cancel-chat", () => { chatting?.abort(); });
+    ipc.onReset(() => chatting?.abort());
+
     let checking: AbortController | undefined;
     ipc.handle("career:check-profile", async (event, raw): Promise<ProfileCheckResult> => {
         const input = profileCheckSchema.safeParse(raw);
