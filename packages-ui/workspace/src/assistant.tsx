@@ -10,7 +10,8 @@ import type { Report } from "@get-hired/career-application";
 import { ApplicationForm } from "./application/form.tsx";
 import { usePanelDraft, type DraftCache } from "./application/state.ts";
 import type { useApplications } from "./applications.ts";
-import { ContactFields } from "@get-hired/ui-career/contacts";
+import { ApplicationPreferences } from "@get-hired/ui-career/answers";
+import { applicationDetails, ContactFields } from "@get-hired/ui-career/contacts";
 import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
 import type { CareerAPI } from "@get-hired/career-profile";
 import { SudoButton } from "@sudoui-react/button/styled";
@@ -28,7 +29,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
     assistant: AssistantAPI; loading: boolean; close: () => void; contactInfo: ContactInfo;
 }) {
     const scroll = useRef<HTMLDivElement>(null);
-    const { materials: job, posting, expired } = application;
+    const { materials: job, posting, expired, tracking } = application;
     const showMaterials = useDeferredValue(!!job, false);
     const jobId = job?.id ?? expired?.id ?? posting?.id;
     const { draft, update } = usePanelDraft(cache, tabId, documentKey, jobId);
@@ -40,7 +41,8 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
     const { details, warning } = contactInfo;
     const text = draft.text ?? job?.description ?? expired?.description ?? posting?.description ?? "";
     const [working, setBusy] = useState(false);
-    const busy = working;
+    const [autofilling, setAutofilling] = useState(false);
+    const busy = working || autofilling;
     useEffect(() => {
         setTab(primary);
         scroll.current?.scrollTo(0, 0);
@@ -65,14 +67,14 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
             if (result.kind === "answer" && job) application.accept(await assistant.run({ action: "load", jobId: job.id }));
             if (result.kind === "forgotten") { application.detach(true); await answers.refresh(); }
             if (result.kind === "progress") {
-                const total = request.action === "batch" ? request.values.length : request.action === "add" ? request.count : 0;
+                const total = request.action === "letter" ? 1 : request.action === "batch" ? request.values.length : request.action === "add" ? request.count : 0;
                 setNote(result.count + " / " + total + (request.action === "add" ? " rows added." : " fields filled.") +
                     (total === result.count ? " Check the page before continuing." : " Form changed. Review remaining fields."));
             }
             if (result.kind === "filled" && request.action === "fill") {
                 if (result.saveFailed) setError("Field filled, but the answer could not be saved.");
                 else if (request.remember) {
-                    if (request.remember === "shared" || request.remember === "job") await answers.refresh();
+                    if (request.remember === "shared" || request.remember === "company" || request.remember === "job") await answers.refresh();
                     else await contactInfo.load();
                     setNote("Answer saved and field filled. Check the website.");
                 } else setNote("Field filled. Check the value on the page.");
@@ -86,6 +88,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
     }
     function changeTab(name: string) {
         scroll.current?.scrollTo(0, 0);
+        if (name !== "Form") application.stopAutofill();
         if (name === "Form") update({ manual: true });
         setTab(name);
         setError("");
@@ -99,7 +102,11 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                 <small>{[posting.employer, posting.host].filter(Boolean).join(" · ")}</small></>}
             {(job || expired) && <small>Selected job · {job?.host ?? expired?.host}</small>}
             {!!application.jobs.length && <select aria-label="Application package" disabled={busy} value={job?.id ?? expired?.id ?? ""}
-                onChange={e => e.target.value ? run({ action: "load", jobId: e.target.value }) : application.detach()}>
+                onChange={e => {
+                    application.stopAutofill();
+                    if (e.target.value) void run({ action: "load", jobId: e.target.value });
+                    else application.detach();
+                }}>
                 <option value="">Choose prepared job</option>
                 {application.jobs.map(j => <option key={j.id} value={j.id}>{j.title || "Application"} · {j.employer || j.host}{j.stale ? " · Update" : ""}</option>)}
             </select>}
@@ -117,10 +124,41 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
             <button type="button" className="ga-link" onClick={application.cancel}>Cancel</button>
         </p> : working && <p role="status">Working…</p>}
         <div className="ga-scroll" ref={scroll}>
+            {tracking.error && <p role="alert" className="ga-error">{tracking.error}</p>}
+            {tracking.match && <div className="ga-match">
+                <strong>{tracking.similar ? "Possible match" : tracking.duplicate ? "Previously tracked" : "Application"} · {tracking.match.status}</strong>
+                <small>{tracking.match.title} · {new Date(tracking.match.applied ?? tracking.match.created).toLocaleDateString()}</small>
+                {tracking.match.resume && <small>{tracking.match.resume}</small>}
+                <div className="ga-row">
+                    <button type="button" className="ga-link" onClick={() => application.viewRecord(tracking.match!.id)}>View application</button>
+                    {!tracking.similar && ["Saved","Applying"].includes(tracking.match.status) && <button type="button" className="ga-link"
+                        disabled={busy} onClick={() => { application.stopAutofill(); tracking.markApplied(); }}>Mark applied</button>}
+                </div>
+                {tracking.match.status === "Applying" && !tracking.similar && <small>Only mark applied after submitting on the site.</small>}
+            </div>}
+            {tracking.available && (!tracking.match || tracking.similar) && <button type="button" className="ga-link"
+                disabled={busy || !tracking.ready} onClick={tracking.save}>Save job</button>}
+            {application.entry && posting && !application.form && !tracking.duplicate && tab === "Job & resume" &&
+                <div className="ga-card">
+                    <strong>Open application and autofill</strong>
+                    <small>Luna checks the application link and form. OpenAI may receive the title, job, eligible labels and confirmed experience. Review and submit yourself.</small>
+                    <SudoButton type="button" size="small" isDisabled={busy || loading || !tracking.ready} onClick={async () => {
+                        setBusy(true);
+                        pendingAction.current = true;
+                        try {
+                            const result = await application.openApplication();
+                            if (result?.kind === "error") setError(result.message);
+                        } finally { pendingAction.current = false; setBusy(false); }
+                    }}>Start autofill</SudoButton>
+                </div>}
             {tab === "Assistant" && <p>No job or application detected. Choose Review form to check the fields yourself, or open Job &amp; resume to prepare a resume.</p>}
             {tab === "Applied" && <p>This site appears to confirm your application. Check the confirmation on the page.</p>}
-            {tab === "Form" && <ApplicationForm version={application.page?.version} draft={draft} update={update} job={job} assistant={assistant}
-                details={details} answers={answers} busy={busy} loading={loading} run={run} openDetails={() => changeTab("My details")}/>}
+            {tab === "Form" && <ApplicationForm application={application} autofilling={autofilling} draft={draft} update={update} assistant={assistant}
+                setWorking={active => {
+                    setAutofilling(active);
+                    if (active) { setError(""); setNote(""); }
+                }}
+                details={details} saveDetails={contactInfo.save} refreshDetails={contactInfo.load} answers={answers} busy={busy} loading={loading} run={run} openDetails={() => changeTab("My details")}/>}
             <div hidden={tab !== "Job & resume"}>
                 <Suspense fallback={<p role="status">Opening job materials…</p>}>
                     {job && showMaterials && <Resume key={job.id} job={job} career={career} details={details} tailor={tailor}/>}
@@ -143,6 +181,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                     <button type="button" className="ga-link" disabled={busy} onClick={() => run({ action: "forget", jobId: job?.id ?? expired!.id })}>Confirm deletion</button>
                 </div> : <button type="button" className="ga-link" disabled={busy} onClick={() => setDeleting(true)}>Delete job materials</button>)}
             </div>
+            {tab === "My details" && <ApplicationPreferences answers={answers}/>}
             {tab === "My details" && warning && <p role="alert">{warning}</p>}
             {tab === "My details" && details === undefined && <p role="status">Loading contact details…</p>}
             {tab === "My details" && details === null && <>
@@ -152,7 +191,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
             {details && <form hidden={tab !== "My details"} autoComplete="off" onSubmit={async event => {
                 event.preventDefault();
                 if (busy) return;
-                const values = Object.fromEntries(new FormData(event.currentTarget));
+                const values = applicationDetails(event.currentTarget);
                 setBusy(true);
                 setError("");
                 try {
@@ -162,8 +201,8 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                 } catch { setError("Could not save contact details. Try again."); }
                 finally { setBusy(false); }
             }}>
-                <p>Stored locally without extra encryption. Shared with Career profile and your resumes. Clear a field and save to remove it.</p>
-                <ContactFields details={details} disabled={busy}/>
+                <p>Stored locally without extra encryption. Shared with Career profile. Only selected contacts appear on resumes. Clear a field and save to remove it.</p>
+                <ContactFields key={JSON.stringify(details)} details={details} disabled={busy}/>
                 <SudoButton type="submit" isDisabled={busy}>Save details</SudoButton>
             </form>}
         </div>

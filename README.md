@@ -2,7 +2,8 @@
 
 Get Hired is a desktop browser for finding jobs on LinkedIn and following
 application links to employer sites. Keep a local career profile and use your
-own OpenAI key for optional resume extraction, field matching, job analysis and answer drafts.
+own OpenAI key for optional resume extraction, job analysis, tailored resumes
+and application autofill.
 The assistant never submits applications.
 
 ## Run locally
@@ -136,7 +137,8 @@ full workflow.
 Open **Settings → AI usage** to see requests by feature and model for today,
 the last 7 or 30 calendar days (local time), or all time. The default is 30 days.
 Counts cover all keys used on this device since tracking began. Ranking and
-generation count separately. Local matches make no API request.
+generation count separately. Average time measures request duration by model
+and feature, including failed attempts. Local matches make no API request.
 
 The main process writes the agent, task ID, request time, duration, model, endpoint, feature,
 result, HTTP status, reported token counts and estimated USD cost to
@@ -160,23 +162,38 @@ a recognized dialog over a job posting. On other sites open **Assistant**
 and choose **Review form** or **Job & resume** manually. **Applied** reflects
 a confirmation on the page. Verify it on the site.
 
-The panel starts closed. Each tab keeps its own toggle state. Closing it
+The active tab opens the panel automatically for a recognized posting or
+application. A form takes priority over a posting behind it. Opening the panel alone does not start autofill with default settings. Close it to keep it hidden during page updates.
+A new posting or an application dialog can open it again. Closing the panel
 preserves unsent edits, answer save choices, field matches and job text
 in memory for the same document and URL. Replaced controls are checked
 again. A new document, tab closure or restart can discard drafts. On narrow windows the panel covers the
 right edge of the site. Close it to reveal the full page.
 
+When **Start autofill** appears on a supported job posting, it can follow a
+visible same-site link to that job's application. Workday's **Apply Manually**
+link can lead directly to a guest form. A header sign-in button alone does
+not require an account. If login or verification blocks the form, complete
+it on the site. Autofill does not choose a login method or create accounts.
+
 A selected job follows application and sign-in steps, including a new tab
 opened from the job. Entering a new address starts a separate workflow.
-Detection uses visible controls, headings and actions in the main frame.
-It can miss custom controls, embedded frames and localized page layouts.
+Detection uses visible controls, headings and actions. When the main page
+has no application, the assistant can use one visible, direct HTTPS iframe
+for a same-origin application or a Workday, Greenhouse, Lever or Ashby form.
+Check the displayed frame host. Nested frames, multiple candidates, redirects,
+unrecognized controls and localized layouts can require manual entry.
 Check the job selection before filling and choose another package if needed.
 
 ### Resume preferences and automatic preparation
 
 In **Career profile → Resume preferences**, choose the preferred length,
 template, paper and layout optimization for new resumes. Existing versions
-keep their own settings. Save the preferences to apply them.
+keep their own settings. Save the preferences to apply them. In **Resumes**,
+change **Page limit** and choose **Make one page the default** or
+**Make two pages the default** to use it for future resumes and job analyses.
+Changing the limit alone affects the open draft. Existing job packages keep
+their original selection. Open **Edit tailored resume** to adjust one.
 
 **Prepare applications automatically** is off by default. Enabling it allows
 Get Hired to send detected job descriptions and confirmed evidence to OpenAI
@@ -194,6 +211,54 @@ the same description on that host reuses the saved result. Profile revisions
 invalidate generated materials and answers. The description stays available
 for a new analysis. **Delete job materials** removes the posting and its
 package. Saved copies in Resumes remain independent.
+
+### Applications
+
+Use **Save job** in the assistant or **Add application** in the sidebar's
+**Applications** screen. Browsing or preparing a job alone creates no tracker
+entry. Starting autofill on a recognized form creates an **Applying** record
+or continues the existing attempt. Recognized form steps appear in its
+timeline. Submit the form yourself. When the site shows a recognized success
+page for that attempt on the same origin and frame host, the tracker marks it
+**Applied**. Check the site first and use **Mark applied** or change the
+status manually if the assistant cannot verify the result.
+
+An exact platform identifier or normalized job link can bring back an
+existing application. Choose **View application** to review it. Choose
+**Apply again** on a form to create another attempt for a previously
+submitted or closed application. Similar employer, title, location and
+description matches are hints only. Missing identifiers, redirects and
+different job boards can prevent a match. Only supported identifier query
+parameters are retained in tracker links.
+
+- **List** lets you search by role, company, location, notes, resume or link,
+  and filter by status and date. The date filter uses submission time when
+  available and creation time otherwise.
+- **Board** groups applications by status. Change the status on a card or
+  open its details to update notes, set a follow-up date and review the
+  timeline. Interview, offer, rejection and withdrawal are manual updates.
+  The sidebar count and follow-up filter include today and overdue dates
+  in local time. Clear or change the date when done. Reminders are in-app.
+- **Insights** compares submitted attempts and recorded interview and offer
+  milestones, including those reached before later status changes. Rates
+  divide each milestone count by submissions in the current selection.
+  A manual interview, offer or rejection also records a submission when
+  missing. Set a resume version label for manually tracked attempts.
+
+Snapshots in `career.sqlite` retain the captured job text, available analysis,
+the PDF attached by autofill, and supported Sol drafts and last observed
+answers. The site can change or discard a value or attachment. Edits made
+immediately before navigating away can be missed. Check the actual
+submission yourself. Protected fields are excluded from tracked answers.
+Use **Add submitted PDF** to save a local copy of a manually attached resume.
+The app does not read files chosen on an employer site. Review the PDF before
+marking an application submitted. A submitted PDF cannot be replaced.
+
+These records are local and have no extra database encryption. They survive
+profile revisions and **Delete job materials**. Delete an application from
+its details to remove that attempt, its events and snapshot. The other
+attempts and saved career materials remain available. Existing prepared
+materials do not establish a submission history.
 
 ### Background tasks
 
@@ -226,57 +291,255 @@ profile. Unfinished tasks appear as interrupted on restart and are not sent
 again automatically. Use **Retry** for jobs. For other actions, reopen the
 original screen to review the input and start again.
 
+### Application profile
+
+**My details** and **Career profile** share an application profile in the
+local `contact_details` record. Only selected contact fields go on resumes.
+The profile supports address, dialing country, links, intended work location,
+availability, application source and work preferences. Explicit values take
+priority over a single current role and full years from overlapping work
+periods. A recognized LinkedIn, Indeed or GitHub referrer or source parameter takes
+priority over the default source. With learning on, the first detected channel
+can stay with the prepared job across steps. Unknown channels use your default
+or prompt you. Location search waits for a unique candidate and checks the
+selection after the site updates.
+
+### Automatic answers
+
+In **My details → Automatic answers**, set only the answers you want to
+reuse. Automatic reuse must also be on in Resume preferences. These rules
+are stored in the local details record without additional encryption.
+Review profile matches in the application panel before submitting.
+
+- **Country** stores work authorization and sponsorship now and later.
+  Existing records start as reminders. The first matching application can
+  ask about the country in one card. Check the country, enter the answers
+  and choose **Fill automatically** to apply them here and to future matches.
+  A combined question takes Yes if either period needs sponsorship and No
+  only when both periods are No. A separately supplied combined answer
+  never supplies an individual period. Conflicts and expired rules stop
+  reuse. An exact employer restriction takes priority over a general rule.
+- **Compensation** matches the job country, currency, pay type and period.
+  CTC defaults to an annual amount. Use full amounts and specify the exact
+  role and level for expected pay. Expiration is required. The app does
+  not exchange currencies or estimate compensation.
+- **Employer** groups explicitly listed names and separates current work,
+  previous employment and employment including contract work. A current
+  agency applies only when currently employed. An optional agency follow-up
+  marked "if applicable" stays blank without prompting if the rule says
+  you do not currently work there.
+- **Work arrangement** compares the stated number of office days or travel
+  percentage with your limits for that exact posting location. Missing
+  requirements or overlapping rules need review.
+- **Voluntary disclosures** start blank. Enter an exact answer to share
+  it with matching supported fields. Clear the answer to stop sharing.
+  Consent, certifications and restrictive agreements stay manual.
+- **Sol writing** defaults to skipping cover letters and optional additional
+  information. Choose a draft for review or automatic PDF attachment for a
+  single supported empty cover letter input. This choice is independent of
+  resume upload. Sol uses the job and confirmed evidence. Files can reach
+  employers as soon as they are attached.
+
+For a prepared job, Luna can check public eligibility, compensation,
+employer and workplace questions in batches of eight. This sends the
+question, nearby instructions, job title, employer, location and a posting
+excerpt. Saved values and voluntary disclosure choices stay local. The app
+requires at least 95% confidence in the applicable conditions and in the
+employment country when needed. Ambiguous or unsupported countries require
+review. An eligibility question naming one country can supply that country
+for that question when the posting has no location. Conflicts still require
+review. If the posting names several markets, Luna can check an unambiguous
+city separately. For a low-confidence match, Luna can compare the question once
+more against the meaning of one applicable rule without receiving the answer.
+The desktop checks the current rule and field again before writing.
+
+For a supported Workday source menu, the assistant can open the list and
+match public options with Luna before checking the selected ID and label.
+Autofill considers resume upload once per step. An upload that only shows
+progress or loses its file input without a receipt needs site review.
+A local file selection does not verify a completed server upload.
+
+The panel counts detected controls on the current step, including occupied
+ones. It tracks resume attachment separately from preparation and lists Sol
+answers for the selected job. Filter remaining questions by required status,
+questions you can answer here or controls that require the site. **Apply my
+answers** writes edited ordinary answers in order and stops on failure.
+A rejected or unverifiable choice needs review. The app cannot validate
+server-side acceptance.
+
 ### Application preferences
 
-When a field has no answer, enter it in **Review form**. The default is
-**Use once**. For a recognized contact field, choose **Update My details**
-to change that contact value. For other supported questions choose **Across
-jobs** or, with a prepared job selected, **This job only**. Recognized
-employer-specific questions can only be saved for the selected job.
-Choose **Save & fill** to save after a successful field write. Filling
-directly on the website never teaches the assistant an answer.
+**Answer questions** brings together remaining questions you can answer
+in the panel, with required items first. Luna can classify an ordinary
+question as a fact, general or temporary preference, company preference or
+job-specific request. Luna also identifies conditional follow-ups, suggests
+a reuse scope and selects a review interval. Conditional questions require
+your input and stay out of automatic memory. Low-confidence
+ordinary suggestions ask for your answer. Sensitive or rejected mappings
+remain subject to local restrictions.
 
-**Career profile → Application preferences** lists the questions, saved
-answers and scopes. Edit or remove an answer there. Saving again for the
-same question and scope replaces it. Deleting job materials also removes
-answers saved only for that job. This is separate from the generated draft
-cache. Changes here do not invalidate resume evidence.
+Automatic memory is on by default. When you edit an answer in the panel,
+**Remember this answer** shows the selected scope. Ordinary facts and
+preferences default to **Across jobs**. Recognized personal fields update
+**My details**. Employer and workplace preferences use the company and
+applicable location. Role-specific questions, application sources and
+unclassified long-form answers stay with the job. If the required context
+is missing, the assistant can use a narrower scope or leave the answer unsaved.
+Choose **Use once** to skip saving a field. Sol drafts and protected fields
+are excluded from automatic learning. Company and job scopes require a
+prepared job. An employer name must be available for company scope. Save
+only after checking the employer and conditions. **Save & fill** and **Apply
+my answers** save each choice after the website retains the value. Review
+the previous answer and confirm before replacing an existing memory.
+A one-time answer may still appear in the application tracker.
 
-The local matcher ignores differences in capitalization, spacing and
-trailing question marks. It prefers the selected job's answer over a shared
-answer. Review each suggestion against its original question and fill it
-individually. Batch filling skips these suggestions and pending saves.
-Dropdown suggestions require a unique matching option. Recognized pay and
-work authorization questions require individual confirmation every time,
-including when saved. They use exact local matching only. Demographic,
-voluntary disclosure and declaration fields remain manual.
+Exact matches ignore capitalization, spacing and trailing question marks.
+The assistant looks for a job override, then the same normalized employer
+name, then a shared answer. Group labels and qualifying instructions must
+match. Questions about commuting, relocation, travel or work arrangements
+also require the same recorded location for reuse outside one job. Without
+a location these questions can only be remembered for the job. A change in
+wording or conditions can result in a new question.
+
+**Ask again** sets a limit of 30, 90 or 365 days, or no scheduled reminder.
+Time-sensitive questions such as notice periods default to 90 days. A past
+ISO start date is stale regardless of that limit. Expiration prompts for
+a current answer on the next relevant form. An expired or disputed match
+blocks automatic reuse, including fallback to broader answers.
+
+While **Review & fill** is open on an application, learning also observes
+committed edits in supported native text fields, dropdowns and radio groups.
+History rows, custom widgets and protected fields are excluded. An edit can
+fill a missing contact detail. A different contact value leaves the original
+in place. A changed saved answer creates a conflict. Under **My details**
+or **Career profile**, open **Application preferences** to search saved
+answers, filter by scope or **Needs review**, compare old and new answers, or edit
+and remove memories. Confirming or editing an answer restarts its review
+period. Select multiple answers to confirm them and set a new review
+interval together. A conflict or stale selection cancels the entire update. Deleting prepared job materials removes job-only answers. Company
+and shared memories remain independent of the job and resume evidence.
+
+Automatic reuse is on by default. For ordinary questions the app first
+checks exact answers in the current scope, including the group and qualifying
+instructions. An applicable answer can fill without a category decision.
+Uncertainty about the category alone cannot veto it. Expired, disputed,
+unverified or conditional answers still need review.
+
+Only unconditional shared answers are eligible for comparison across different
+wordings. A separate Luna request compares pairs of question labels. Sol
+checks the proposed meaning, timeframe, polarity and scope. A single match
+at or above 90% with Sol approval can fill automatically. From 60% to below
+90%, approved matches need confirmation. Multiple plausible matches stay
+unfilled. The app can convert whole calendar weeks to days and back when
+the result is an exact integer. A converted suggestion never replaces the
+original answer in a different unit. Business days and rounding require review.
+Pending saves and edits require an explicit action. The desktop checks the
+memory version and field again before an automatic write.
+Dropdown suggestions require a unique matching option. Ordinary saved
+answers cannot authorize automatic pay, work eligibility or voluntary
+disclosure responses. Use the dedicated automatic answers settings above.
 
 Saved answers and labels are stored in `application_answers` in
 `career.sqlite` without extra encryption. Only save information you want
 to keep in local profile backups. Matching does not send answer values
-to AI. Choosing **Match fields** can send the labels of up to 20 recently
-saved, eligible shared questions to match different wording. Job-specific
-and sensitive saved questions are excluded. Confirm each suggested match.
+to AI. **Match fields** and autofill can send the labels of up to 20 recently
+saved, eligible shared questions to match different wording. Company-specific, job-specific, conditional, expired,
+disputed and sensitive saved questions are excluded. Check suggested matches before
+submission. Classification can include group labels and short help text.
+For supported source and work arrangement menus, Luna can map displayed
+options to public categories. The saved choice stays local.
+
+### Autofill
+
+Check the selected job in **Review & fill** on a trusted application.
+The assistant can carry a detected posting into a form even if you left the
+job page before analysis. Choose **Start autofill** to analyze it, generate
+a tailored resume and fill eligible empty controls. A prepared job reuses
+its resume and cached answers. **View resume** opens the preview and export
+controls. Upload the document yourself or enable automatic PDF attachment.
+
+Under **Career profile → Resume preferences → Application autofill**, save
+any combination of five independent options. Learning and reuse default to
+on. Explicitly disabled settings stay off. Automatic start, upload and
+navigation default to off.
+
+- Start autofill when the active panel recognizes a Workday, Greenhouse,
+  Lever or Ashby application. This can start paid model requests. Generic
+  forms still require a manual start.
+- Attach the generated PDF to a single empty resume input accepting PDF.
+  Without a selected job the assistant uses a new resume from the profile
+  and current defaults. A failed job analysis does not upload a substitute.
+- Continue after a two-second pause on a clearly numbered intermediate step
+  with a single supported next button and no outstanding detected fields.
+  Review, ambiguous and submit controls require manual action.
+- Remember ordinary panel answers and supported site edits locally.
+- Reuse matching saved answers that do not require confirmation.
+
+**Context for Sol answers** adds tone and emphasis to draft requests.
+Keep personal information out of this setting. The answer cache accounts
+for changes to this context and the field character limit.
+
+With the form panel open, autofill follows recognized steps in the same tab
+on the same origin for this job, considering up to 100 fields per run.
+Moving between the main page and an embedded form or changing the frame
+host pauses autofill. Check the destination before starting it again.
+Choose **Stop autofill** or close the panel to stop future writes. Job and
+answer tasks already started can finish in Background tasks. If no job is
+available, autofill uses your profile without job context.
+You can also choose a saved job or paste a description in **Job & resume**.
+
+GPT-6 Luna Decisions chooses whether to open the application, continue as
+a guest, process the current form, advance an eligible numbered step or
+stop for the applicant. Each decision can use one request with the platform,
+job title or verified link label, step indicators and eligible field labels
+and types. Step planning excludes form values, protected questions and credentials.
+Luna checks page stage and navigation intent separately. For a detected posting
+with a source URL, the evidence ranking request also checks that the extracted
+text describes a single role before Sol prepares materials.
+The app reuses approved decisions for matching step structures in the same document
+and rechecks live controls after each model request. Uncertain decisions
+pause the action. Without an unlocked key, local matching and supported
+navigation remain available. Model calls can incur charges.
+
+Autofill uses the matching, skill and drafting actions below. Each new job
+or answer can use up to four paid OpenAI requests. Each batch of up to
+eight eligible fields uses one Luna classification request
+and, when applicable, a separate comparison request. Sol reviews proposed
+equivalences. A skills menu can use up to three requests. Only accepted open career questions go to
+Sol for automatic drafting with the field length limit, confirmed experience
+and available job description. Basic contact fields can fill while the job
+is being analyzed. The panel lists remaining empty fields after each pass.
+Missing evidence, unsupported answers, pending saves and panel edits need
+individual review. Sites can save changes and files immediately. Review
+all answers and submit the application yourself.
 
 ### Form
 
 - **My details** stores optional contact fields in `career.sqlite` without
   extra encryption. Clear a value and save to remove it.
   These fields are used locally and are not part of the model input.
-- **Review form** periodically checks for visible, empty inputs in the main frame.
-  Standard labels and autocomplete hints use local rules. **Match fields**
-  sends ambiguous labels, field types and eligible saved question labels to Luna, excluding form values.
-  Sol reviews suggestions with at least 90% confidence and can check the
-  surrounding labels in that batch. It can keep or drop a suggestion.
-  Missing preferences prompt you to supply an answer. Other uncertain
-  fields require a manual answer.
+- **Review form** periodically checks for visible, empty inputs on the active form.
+  Exact contact labels and standard autocomplete tokens can fill locally.
+  **Match fields** sends redacted labels, groups, instructions, types, history
+  sections and eligible saved question labels to Luna. Values stay local.
+  Luna considers field meaning, available source types, history columns,
+  memory scope and review interval separately. Choices depend on whether
+  the profile contains details, current roles, dated roles and confirmed
+  facts. Source selection cannot supply a value. The desktop resolves details,
+  reads history and computes total experience locally. It never substitutes
+  total tenure for experience with a particular technology. Only Sol drafts
+  open career answers. Unknown facts remain questions for the applicant.
+  The **Luna decisions** list shows recent field decisions without answers.
+  Up to 256 confident classifications remain in memory for 15 minutes.
+  Changed field metadata, menu choices or eligible saved questions invalidate
+  reuse. Every write requires a fresh control and a local policy check.
 - **Suggest option** sends a skills menu label and matching accepted tags
   from confirmed bullets to Luna. Sol can compare the matching skill names
   before accepting or rejecting Luna's suggestion. Only a displayed option
   with at least 90% confidence can be suggested.
   Contact menus are matched against local option labels and values.
 - **Draft answer** uses the selected job if available and reuses an answer
-  for the same question on that job. It sends new questions with the job
+  for the same question, context and limit on that job. It sends new questions with the job
   context and confirmed experience for ranking and writing. Review the
   supporting bullets and edit the answer.
   The app checks citations and numeric tokens but cannot verify every claim.
@@ -285,17 +548,18 @@ and sensitive saved questions are excluded. Confirm each suggested match.
   matched terms. Descriptions use whole statements that fit the field.
   The form can also use education, projects and relevant skills. Check the
   profile record selected for each row, especially on partially filled forms.
-- Use **Add rows** for missing history entries where the site exposes a
-  recognized add button. The assistant verifies one new row after each click.
-  Review or clear suggested values before choosing **Fill application** to
-  write the ready fields on this step. The batch stops at a changed field.
-  Continue to the next step and submit on the site yourself.
+- Autofill can add missing history entries where the site exposes one
+  recognized add button per section. It verifies one new row after each
+  click. You can also add rows explicitly. **Fill application** writes the
+  ready fields on this step. A rejected field stays available for review
+  while the assistant continues with the other fields.
 - **Fill field** writes only the reviewed value. The app checks the identity
   and current state of the field again before writing. Sites can save a
   value immediately on change. Review sensitive questions yourself. The
-  assistant excludes protected fields from AI matching and batch filling.
-  Detection is heuristic. Custom controls, file uploads, checkboxes, radio
-  buttons and embedded frames require manual entry.
+  assistant excludes protected fields from ordinary AI matching and learning.
+  Detection is heuristic. Supported controls include labeled radio groups,
+  affirmative checkboxes, month and year fields and searchable lists with
+  a unique matching option. Verify that the website accepted each change.
 
 ### Job and resume
 
@@ -725,10 +989,13 @@ independently reviewable changes across multiple records. The model has no write
 transaction checks the revision again when you approve an answer or chat suggestion.
 The Application Agent inspects fields and reads job text locally. Explicit
 row additions and field writes use local tools bound to the reviewed button
-or field and value. Model requests cannot fill or submit a form. The Resume
+or field and value. Autofill uses the same local write checks after matching
+and drafting. Model requests have no direct access to the form. The Resume
 Agent receives the detected or reviewed job description or a question label and uses confirmed evidence. It validates
 citations and assembles work and project sections locally from up to eight
-original bullets. It has no page or profile editing tools. Job preparation and
+original bullets with Auto, five with a one-page limit or twelve with a
+two-page limit. These caps guide selection. Actual page count depends on the
+text and layout. It has no page or profile editing tools. Job preparation and
 job-specific answers can run from captured inputs without a live page.
 A profile revision change invalidates pending work based on older evidence.
 
@@ -740,7 +1007,10 @@ handle standard fields, profile checks, citations and resume formatting.
 
 | Action | Maximum OpenAI requests per action |
 | --- | --- |
-| Match fields or suggest an option | 1 Luna classification and 2 Sol turns |
+| Decide an autofill step | 1 Luna decision request |
+| Match up to 8 fields | 1 Luna classification, 1 optional Luna comparison and up to 2 Sol turns |
+| Check job conditions for up to 8 supported questions | 1 Luna decision request, 1 optional city lookup and 1 optional Luna rule comparison |
+| Suggest an option | 1 Luna classification and up to 2 Sol turns |
 | Prepare automatically, analyze a job or draft an answer | 1 Luna ranking and 3 Sol turns |
 | Suggest shorter resume content | 1 Sol turn |
 | Profile chat message | 3 Sol turns |
@@ -769,7 +1039,12 @@ The browser, career and UI packages ship with the desktop version.
 - `make compile` checks TypeScript. `make test` checks navigation boundaries,
   BYOK storage failures, folder scope, structured imports, career migrations,
   tag matches, resume evidence, release recovery and publishing retries.
-  Model tests use mocked HTTP responses.
+  Model tests use mocked HTTP responses. For a separate, paid check,
+  [evaluateAutofill](packages-agent/assistant/test/autofill.eval.ts) accepts
+  a configured ModelClient and reports incorrect writes and unnecessary
+  questions against synthetic answers for nine forms and counterexamples.
+  Compare both counts before changing confidence thresholds. This evaluation
+  never opens a browser or submits a form.
   `make build` produces the unpackaged app under `apps/desktop/dist`.
 - `make validate` runs those three checks, previews the next release and verifies
   the generated inventory,

@@ -41,7 +41,7 @@ export function Workspace({ browser, career, settings, assistant }: {
     const [tailored, setTailored] = useState<Report["selection"]>();
     const [visitedProfile, setVisitedProfile] = useState(false);
     const [editorOpen, setEditorOpen] = useState(false);
-    const [expanded, expand] = useState<Set<number>>(() => new Set());
+    const [panels, setPanels] = useState<Map<number, "open" | { dismissed: string }>>(() => new Map());
     const drafts = useRef<DraftCache>(new Map());
     const toggle = useRef<HTMLButtonElement>(null);
     const launcher = useRef<HTMLInputElement>(null);
@@ -87,7 +87,8 @@ export function Workspace({ browser, career, settings, assistant }: {
     useEffect(() => browser.subscribe(next => {
         const alive = new Set(next.tabs.map(tab => tab.id));
         for (const id of drafts.current.keys()) if (!alive.has(id)) drafts.current.delete(id);
-        expand(previous => [...previous].every(id => alive.has(id)) ? previous : new Set([...previous].filter(id => alive.has(id))));
+        setPanels(previous => [...previous.keys()].every(id => alive.has(id)) ? previous :
+            new Map([...previous].filter(([id]) => alive.has(id))));
         // Keep native tab changes immediate. Local navigation can wait for its
         // module without committing a short-lived Suspense fallback.
         if (next.screen === "Browser" || next.screen === "Environment") setState(next);
@@ -121,17 +122,24 @@ export function Workspace({ browser, career, settings, assistant }: {
     if (!state) return null;
     const { screen, collapsed, page } = state;
     const browsing = screen === "Browser";
-    const assisting = !!page && expanded.has(page.activeId);
-    function setAssisting(open: boolean) {
-        if (!page) return;
-        const next = new Set(expanded);
-        if (open) next.add(page.activeId);
-        else { next.delete(page.activeId); toggle.current?.focus(); }
-        if (open) startTransition(() => expand(next));
-        else expand(next);
-    }
     const view = application.page;
     const documentKey = JSON.stringify([page?.pageId, page?.url, view?.document]);
+    // A dialog can replace the posting without a navigation. Ignore observer
+    // versions so routine DOM updates cannot reopen a dismissed panel.
+    const target = application.form ? "form" : kind === "ordinary" ? application.posting?.id : undefined;
+    const context = documentKey + ":" + target;
+    const choice = page && panels.get(page.activeId);
+    const assisting = choice === "open" || !!target && choice?.dismissed !== context;
+    function setAssisting(open: boolean) {
+        if (!page) return;
+        const id = page.activeId;
+        if (open) startTransition(() => setPanels(previous => new Map(previous).set(id, "open")));
+        else {
+            application.stopAutofill();
+            setPanels(previous => new Map(previous).set(id, { dismissed: context }));
+            toggle.current?.focus();
+        }
+    }
     return <div className={collapsed ? "gh-shell gh-compact" : "gh-shell"}>
         <Sidebar due={due} updateAvailable={update?.phase === "available" || update?.phase === "ready"} tasks={tasks} browser={browser} state={state}/>
         <main className={browsing && assisting ? "gh-with-assistant" : undefined}>

@@ -23,7 +23,8 @@ type Entry = {
 // WebContents gets one independent read, even when both consumers need it.
 export function observePages(active: () => WebContents | undefined, loaded: () => Loaded[],
     publish: (contents: WebContents, url: string, page: Snapshot) => void,
-    stable: (posting: Posting) => boolean, changed: () => void) {
+    stable: (posting: Posting) => boolean, changed: () => void,
+    recordEdit?: (edit: { record: string; question: string; answer: string }) => void) {
     const entries = new Map<WebContents, Entry>();
     const observed = new Map<number, Entry>();
     let version = 0;
@@ -42,8 +43,10 @@ export function observePages(active: () => WebContents | undefined, loaded: () =
                     entry.attempted.clear();
                     if (tab !== undefined) changed();
                 }
-                entry.snapshot = { ...raw, scope: accountScope(url), version: ++version,
-                    posting: postingFor(new URL(url).hostname, raw.posting) };
+                const { changes, ...metadata } = raw;
+                for (const edit of changes ?? []) recordEdit?.(edit);
+                entry.snapshot = { ...metadata, scope: accountScope(url), version: ++version,
+                    posting: postingFor(new URL(url).hostname, raw.posting, url) };
             }
             const page = entry.snapshot;
             if (!page) return;

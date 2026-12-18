@@ -80,7 +80,15 @@ async function run(reopen: boolean) {
         if (reopen) {
             assert.equal(await current("document.cookie"), "fixture=ok");
             assert.equal(await current('localStorage.getItem("example")'), "active");
-            assert.deepEqual((await shell.evaluate(() => window.career.readDetails()))?.city, "Chicago");
+            assert.equal((await shell.evaluate(() => window.career.readDetails()))?.city, "Chicago");
+            const posting = "https://example.myworkdayjobs.com/job/Engineer_R42";
+            await shell.evaluate(url => window.browser.tab({ action: "new", url }), posting);
+            await desktopSession.panel.getByText("Start autofill", { exact: true }).click();
+            await waitForPage(posting + "/apply/applyManually");
+            await desktopSession.panel.getByText(/1 field filled/).waitFor();
+            assert.equal(await current("document.querySelector('input').value"), "Chicago");
+            const records = (await shell.evaluate(() => window.assistant.track({ action: "list" }))).records!;
+            assert.equal(records.filter(row => row.url === posting && row.status === "Applying").length, 1);
             return;
         }
         const shortcut = (key: string) => app.evaluate(({ BrowserWindow }, key) => {

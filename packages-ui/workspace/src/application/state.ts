@@ -5,12 +5,14 @@
  * @description State
  */
 
+import type { Lifetime } from "@get-hired/career-profile/answers";
 import type { Mapping, Remember } from "@get-hired/career-application";
 import { useLayoutEffect, useState } from "react";
 
 export interface PanelDraft {
     key: string;
     remember: Record<string, Remember | undefined>;
+    memory: Record<string, { lifetime?: Lifetime; replace?: string }>;
     matches: Record<string, Mapping>;
     edits: Record<string, string>;
     rows: Record<string, number>;
@@ -26,7 +28,7 @@ export type UpdateDraft = (patch: Partial<PanelDraft>) => void;
 // committed draft for each tab, including unsaved scope and model decisions.
 export function usePanelDraft(cache: DraftCache, tabId: number, key: string, jobId?: string) {
     function empty(): PanelDraft {
-        return { key, jobId, edits: {}, rows: {}, remember: {}, matches: {} };
+        return { key, jobId, edits: {}, rows: {}, remember: {}, memory: {}, matches: {} };
     }
     const [draft, set] = useState(() => {
         const prior = cache.get(tabId);

@@ -7,10 +7,11 @@
 
 import type { Posting, Application } from "@get-hired/career-application";
 import type { Result } from "@get-hired/agent-assistant";
+import { createHash } from "node:crypto";
+import { redact } from "@get-hired/agent-assistant";
 import { AssistantError, writeWithEvidence } from "@get-hired/agent-assistant/service";
 import type { UsageEvent } from "@get-hired/agent-settings";
 import type { TaskState } from "@get-hired/browser-core";
-import { applyPreferences } from "@get-hired/career-profile/resume";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { Pool } from "./pool.ts";
 import { observePages } from "./observer.ts";
@@ -45,27 +46,28 @@ export function createPreparation(pool: Pool, career: () => ReturnType<typeof op
                 if (automatic && !store.preferences().prepare) throw new AssistantError("Automatic preparation is off.");
             }
             check();
-            const output = await writeWithEvidence({ ...ticket, key, record, check }, store.read(), "analyze", post.description);
+            const output = await writeWithEvidence({ ...ticket, key, record, check }, store.read(), "analyze", post.description, store.preferences(), !!post.url);
             check();
             if (output.kind !== "report") throw new AssistantError("Could not prepare this job.");
             const report = output.report;
-            report.selection = applyPreferences(report.selection, store.preferences());
             return store.saveApplication({ id, host: post.host, description: post.description,
-                employer: post.employer, report, answers: [] });
+                employer: post.employer, url: post.url, location: post.location, report, answers: [] });
         });
         flights.set(identity, result);
         try { return await result; }
         finally { flights.delete(identity); }
     }
 
-    async function answer(jobId: string, question: string): Promise<Result> {
+    async function answer(jobId: string, question: string, maxCharacters: number): Promise<Result> {
         const store = career();
         const job = store.application(jobId);
         if (!job) throw new AssistantError("Review the current job again.");
-        const prior = job.answers.find(a => a.question === question);
+        const context = redact(store.preferences().answerContext?.trim() ?? "");
+        const keyHash = createHash("sha256").update(JSON.stringify([question, maxCharacters, context])).digest("hex");
+        const prior = job.answers.find(a => a.key === keyHash);
         if (prior) return { kind: "answer", text: prior.text, sources: prior.sources };
         const revision = job.report.selection.revision;
-        const identity = JSON.stringify([jobId, revision, question]);
+        const identity = JSON.stringify([jobId, revision, keyHash]);
         const existing = answers.get(identity);
         if (existing) return existing;
         const task = pool.run({ label: "Draft application answer", priority: 1, revision }, async ticket => {
@@ -74,13 +76,13 @@ export function createPreparation(pool: Pool, career: () => ReturnType<typeof op
                 if (store.revision() !== revision || !store.posting(jobId)) throw new AssistantError("Job or profile changed.");
             };
             check();
-            const input = JSON.stringify({ question, job: job.description });
+            const input = JSON.stringify({ question, maxCharacters, job: job.description, context });
             const result = await writeWithEvidence({ ...ticket, key, record, check }, store.read(), "draft", input);
             check();
             if (result.kind === "answer") {
                 // Another question may have finished while this one was running.
                 const latest = store.application(jobId)!;
-                latest.answers.push({ question, text: result.text, sources: result.sources });
+                latest.answers.push({ key: keyHash, question, text: result.text, sources: result.sources });
                 store.saveApplication(latest);
             }
             return result;
@@ -106,7 +108,9 @@ export function createPreparation(pool: Pool, career: () => ReturnType<typeof op
         if (store.posting(post.id)) return true;
         void prepare(post, true).catch(() => {});
         return true;
-    }, () => { focus(active); changed(); });
+    }, () => { focus(active); changed(); }, ({ record, question, answer }) => {
+        career().tracker.answer(record, { question, answer: redact(answer) });
+    });
 
     function state(): TaskState {
         const snapshot = pool.snapshot();

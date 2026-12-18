@@ -12,6 +12,17 @@ import type { ResumeDocument, ResumeOutput } from "@get-hired/career-profile/res
 
 import { escape, layout, lines, markup, type Line, type Sheet } from "@get-hired/career-profile/layout";
 
+export async function renderLetter(text: string, name: string) {
+    const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true } });
+    try {
+        const html = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'">' +
+            '<style>body{font:12pt/1.55 Georgia,serif;color:#202938;white-space:pre-wrap;overflow-wrap:anywhere}h1{font:600 18pt system-ui;margin-bottom:2em}</style>' +
+            (name ? "<h1>" + escape(name) + "</h1>" : "") + escape(text);
+        await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+        return await win.webContents.printToPDF({ pageSize: "Letter", margins: { top: 0.9, bottom: 0.9, left: 1, right: 1 } });
+    } finally { win.destroy(); }
+}
+
 export async function renderResume(parent: BrowserWindow, data: ResumeDocument, name: string,
     format: "preview" | "pdf" | "docx"): Promise<ResumeOutput> {
     const rows = lines(data);

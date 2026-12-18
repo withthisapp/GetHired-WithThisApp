@@ -16,6 +16,36 @@ app.whenReady().then(() => {
     session.fromPartition("persist:applications").protocol.handle("https", request => {
         const agent = encodeURIComponent(request.headers.get("user-agent") ?? "");
         const title = new URL(request.url).hostname === "www.linkedin.com" ? "Job search" : "Employer application";
+        const forms = {
+            "https://boards.greenhouse.io/embed/application": `<form id="application_form">
+                <h2>Step 1 of 2</h2><input aria-label="City" required>
+                <input type="file" aria-label="Resume" accept=".pdf">
+                <button type="button" onclick="if(this.form.elements[0].value === 'Chicago' &&
+                    this.form.elements[1].files[0]?.type === 'application/pdf') this.form.innerHTML=document.querySelector('template').innerHTML">Next</button>
+                </form><template><h2>Step 2 of 2</h2><input aria-label="Notice period">
+                <button type="submit" onclick="this.remove()">Submit application</button></template>`,
+            "https://example.myworkdayjobs.com/job/Engineer_R42": '<h1>Engineer</h1><div data-automation-id="jobPostingDescription">' +
+                'Requirements: ' + 'Software engineering experience. '.repeat(8) +
+                '</div><a data-automation-id="adventureButton" href="/job/Engineer_R42/apply">Apply</a>',
+            "https://example.myworkdayjobs.com/job/Engineer_R42/apply":
+                '<a href="/job/Engineer_R42/apply/applyManually">Apply Manually</a>',
+            "https://example.myworkdayjobs.com/job/Engineer_R42/apply/applyManually":
+                '<header><button>Sign In</button></header><h2>My Information · Step 1 of 5</h2>' +
+                '<input aria-label="City"><input name="emailAddress" aria-label="Email✱"><button>Next</button>',
+            "https://example.myworkdayjobs.com/apply": `<div data-automation-id="jobApplicationPage">
+                <div data-automation-id="workExperience-1"><div data-automation-id="formField-startDate">
+                <input aria-label="Month" id="month" name="month" onchange="this.replaceWith(this.cloneNode())">
+                <input aria-label="Year" id="year" name="year" onchange="this.value='';this.replaceWith(this.cloneNode())"></div>
+                <label><input type="checkbox">I currently work here</label></div></div>`,
+            "https://jobs.lever.co/test/apply": `<form data-qa="application-form"><div class="application-question">
+                <div class="application-label">Full name</div><input name="name"></div></form>`,
+            "https://jobs.ashbyhq.com/test/application": `<div class="ashby-application-form-container">
+                <div class="ashby-application-form-field-entry"><label>City</label>
+                <input role="combobox" aria-controls="options" oninput="document.querySelector('span').hidden=false">
+                <div role="listbox" id="options"><span role="option" hidden onclick="document.querySelector('input').value=this.textContent">Chicago</span></div>
+                </div></div>`,
+        };
+        if (forms[request.url]) return new Response(forms[request.url], { headers: { "content-type": "text/html" } });
         const body = '<input id="answer"><a href="https://apply.example/form" target="_blank">Apply</a>';
         return new Response('<title>' + title + '</title><body data-agent="' + agent + '">' + body, {
             headers: { "content-type": "text/html" },

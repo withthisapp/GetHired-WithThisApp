@@ -8,7 +8,9 @@ apps/desktop/src/main/assistant.ts
 apps/desktop/src/main/authentication.ts
 apps/desktop/src/main/backup.ts
 apps/desktop/src/main/context.ts
+apps/desktop/src/main/controls.ts
 apps/desktop/src/main/discovery.ts
+apps/desktop/src/main/frames.ts
 apps/desktop/src/main/index.ts
 apps/desktop/src/main/ipc/accounts.ts
 apps/desktop/src/main/ipc/assistant.ts
@@ -25,6 +27,7 @@ apps/desktop/src/main/pool.ts
 apps/desktop/src/main/postings.ts
 apps/desktop/src/main/preparation.ts
 apps/desktop/src/main/resume.ts
+apps/desktop/src/main/tracker.ts
 apps/desktop/src/main/updates.ts
 apps/desktop/src/main/window.ts
 apps/desktop/src/preload/index.ts
@@ -50,6 +53,7 @@ packages-agent/assistant/src/index.ts
 packages-agent/assistant/src/profile.ts
 packages-agent/assistant/src/resume.ts
 packages-agent/assistant/src/service.ts
+packages-agent/assistant/test/autofill.eval.ts
 packages-agent/assistant/test/service.test.ts
 packages-agent/runtime/package.json
 packages-agent/runtime/src/index.ts
@@ -75,6 +79,8 @@ packages-browser/session/src/index.ts
 packages-career/application/package.json
 packages-career/application/src/fields.ts
 packages-career/application/src/index.ts
+packages-career/application/src/preferences.ts
+packages-career/application/src/tracker.ts
 packages-career/profile/package.json
 packages-career/profile/src/answers.ts
 packages-career/profile/src/evidence.ts
@@ -92,7 +98,9 @@ packages-career/storage/src/profile.ts
 packages-career/storage/src/records.ts
 packages-career/storage/src/resumes.ts
 packages-career/storage/src/schema.ts
+packages-career/storage/src/tracker.ts
 packages-career/storage/test/profile.test.ts
+packages-career/storage/test/tracker.test.ts
 packages-career/tags/package.json
 packages-career/tags/src/index.ts
 packages-tools/release/package.json
@@ -112,6 +120,7 @@ packages-ui/career/src/answers.tsx
 packages-ui/career/src/career.css
 packages-ui/career/src/chat.css
 packages-ui/career/src/chat.tsx
+packages-ui/career/src/contacts.css
 packages-ui/career/src/contacts.tsx
 packages-ui/career/src/discovery.ts
 packages-ui/career/src/document.ts
@@ -141,6 +150,7 @@ packages-ui/theme/package.json
 packages-ui/theme/src/styles.css
 packages-ui/workspace/package.json
 packages-ui/workspace/src/accounts.tsx
+packages-ui/workspace/src/application/autofill.ts
 packages-ui/workspace/src/application/field.tsx
 packages-ui/workspace/src/application/form.tsx
 packages-ui/workspace/src/application/materials.tsx
@@ -153,6 +163,9 @@ packages-ui/workspace/src/index.tsx
 packages-ui/workspace/src/settings.tsx
 packages-ui/workspace/src/tasks.css
 packages-ui/workspace/src/tasks.tsx
+packages-ui/workspace/src/tracker.css
+packages-ui/workspace/src/tracker.tsx
+packages-ui/workspace/src/tracking.ts
 packages-ui/workspace/src/updates.tsx
 packages-ui/workspace/src/workspace.css
 pnpm-workspace.yaml

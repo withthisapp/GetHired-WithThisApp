@@ -26,7 +26,11 @@ export function classifyPage() {
     const controls = all<HTMLInputElement>(root, 'input:not([type=hidden])');
     const passwords = controls.filter(e => e.type === "password");
     const otp = controls.some(e => /one-time-code|verification.?code|\botp\b/i.test([e.autocomplete, e.name, e.id, e.getAttribute("aria-label")].join(" ")));
-    function info(kind: PageKind, area = root) { return { kind, key, area }; }
+    const host = location.hostname;
+    const platform = /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/.test(host) ? "Workday" :
+        /(^|\.)greenhouse\.io$/.test(host) ? "Greenhouse" : /(^|\.)lever\.co$/.test(host) ? "Lever" :
+        /(^|\.)ashbyhq\.com$/.test(host) ? "Ashby" : undefined;
+    function info(kind: PageKind, area = root) { return { kind, key, area, platform }; }
     if (/\/(?:verify|verification|reset-password|forgot-password)(?:\/|$)/i.test(location.pathname) || otp || /verify (your )?(identity|email|account)|two.factor|multi.factor|verification code|enter (the )?code|验证码|reset (your )?password|forgot (your )?password/i.test(title)) {
         return info("verify");
     }
@@ -36,8 +40,12 @@ export function classifyPage() {
     const area = credential?.form ?? root;
     const authTitle = headings(area) || title;
     const authActions = buttons(area);
-    const enter = authActions.find(e => login.test(text(e)));
-    const create = authActions.find(e => register.test(text(e)));
+    // Workday can put a header sign-in button and applicant email outside any form.
+    const guest = area === document.body && !passwords.length && !dialog &&
+        /my information|application questions|step \d+ of \d+|apply for this job|job application/i.test(title) &&
+        controls.length > 1 && authActions.some(e => /^(next|save and continue|submit application)$/i.test(text(e)));
+    const enter = authActions.find(e => login.test(text(e)) && !guest);
+    const create = authActions.find(e => register.test(text(e)) && !guest);
     const emails = controls.filter(e => area.contains(e) && (e.type === "email" || e.type === "text" &&
         /email|user.?name/i.test([e.autocomplete, e.name, e.id, e.getAttribute("aria-label"), e.placeholder].join(" "))));
     const secret = passwords.filter(e => area.contains(e));
@@ -52,13 +60,24 @@ export function classifyPage() {
     if (/application (has been |was )?(submitted|received|complete\b)|thank you for (your application|applying)|thanks for applying|申请已提交/i.test(title)) {
         return info("submitted");
     }
+    const selector = platform === "Workday" ? '[data-automation-id="jobApplicationPage"],[data-automation-id="applicationPage"],[data-automation-id="applyFlowPage"]' :
+        platform === "Greenhouse" ? '#application_form,#application-form,form[action*="/applications"]' :
+        platform === "Lever" ? '#application-form,form[data-qa="application-form"],form[action$="/apply"]' :
+        platform === "Ashby" ? '.ashby-application-form-container,form[data-testid="application-form"],.ashby-application-form' : "";
+    const application = selector && all(root, selector).find(node => node.querySelector("input,textarea,select,[role=combobox]"));
+    if (application && !passwords.length) return info("application", application);
     for (const group of [...all(root, 'form,[role=form]'), root]) {
         const inputs = all<HTMLInputElement>(group, "input,textarea,select,[role=combobox],[role=radio]");
-        if (!inputs.length) continue;
+        if (!inputs.length && !all(group, 'button[type="button"]').some(b => /^add\b/i.test(text(b)))) continue;
         const name = [headings(group), group.getAttribute("aria-label"), group.id, group.getAttribute("data-automation-id")].join(" ");
         const action = actions(group);
         if (/newsletter|job alerts?|subscribe|payment details|contact us|search jobs/i.test(name + " " + action) &&
             !/submit application|apply for this (job|position)/i.test(name + " " + action)) continue;
+        if (platform && group.matches("form") && inputs.length && !passwords.length &&
+            (platform === "Workday" && /\/apply\b/i.test(location.pathname) && group.querySelector("[data-automation-id]") ||
+            platform === "Ashby" && /\/application\/?$/i.test(location.pathname) ||
+            platform === "Lever" && /\/apply\/?$/i.test(location.pathname) && group.querySelector(".application-question") ||
+            platform === "Greenhouse" && group.querySelector("#first_name,#last_name,#resume"))) return info("application", group);
         const fields = inputs.map(e => [e.name, e.id, e.getAttribute("aria-label"), e.getAttribute("data-automation-id"),
             e.labels?.[0]?.textContent?.slice(0, 100)].join(" ")).join(" ");
         const resume = /résumé|resume|\bcv\b|cover letter/i.test(fields + " " + name);

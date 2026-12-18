@@ -24,8 +24,17 @@ export async function checkSettings({ app, shell, open, storage }: Session, prof
         await usage.getByText("Import resume").waitFor();
         await usage.getByText("Profile chat").waitFor();
         await usage.getByText("Explore folder").waitFor();
-        await usage.getByText("11 successful", { exact: false }).waitFor();
-        await usage.getByText((480 + 3 * (200 + 50)).toLocaleString(), { exact: true }).waitFor();
+        const rows = await shell.evaluate(() => window.aiSettings.usage(0));
+        assert.ok(rows);
+        const flow = rows.find(row => row.feature === "flow");
+        assert.ok(flow && flow.requests >= 4 && !flow.failed);
+        const decisions = usage.getByRole("row", { name: /Autofill decisions gpt-6-luna/ });
+        await decisions.getByText(Math.round(flow.duration / flow.requests) + " ms").waitFor();
+        const successful = rows.reduce((n, r) => n + r.requests - r.failed - r.cancelled, 0);
+        const tokens = rows.reduce((n, r) => n + (r.input ?? 0) + (r.output ?? 0), 0);
+        assert.ok(tokens > 0 && successful > flow.requests);
+        await usage.getByText(successful + " successful", { exact: false }).waitFor();
+        await usage.getByText(tokens.toLocaleString(), { exact: true }).waitFor();
     } else {
         await usage.getByText("No AI requests recorded for this period.").waitFor();
     }
@@ -60,12 +69,17 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         // Loading a sibling page for the first time must not remount either draft.
         await open("Resumes");
         const name = shell.getByLabel("Version name");
+        await shell.getByRole("combobox", { name: "Page limit" }).selectOption("1");
+        await shell.getByRole("button", { name: "Make one page the default" }).click();
+        await shell.getByText(/Page limit saved/).waitFor();
+        await shell.getByRole("combobox", { name: "Page limit" }).selectOption("2");
         await name.fill("Unsaved resume");
         await open("Background tasks");
         await shell.getByRole("heading", { name: "Background tasks" }).waitFor();
         await open("Resumes");
         await name.waitFor();
         assert.equal(await name.inputValue(), "Unsaved resume");
+        assert.equal(await shell.getByRole("combobox", { name: "Page limit" }).inputValue(), "2");
         await open("Career profile");
         await shell.getByLabel("Job title").waitFor();
         assert.equal(await shell.getByLabel("Job title").inputValue(), fields.title);
@@ -131,6 +145,7 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         await shell.getByRole("button", { name: "Review later" }).click();
         await shell.getByRole("button", { name: "Review import" }).waitFor();
     } else {
+        assert.equal((await shell.evaluate(() => window.career.preferences())).pages, 1);
         await shell.getByRole("button", { name: /^Work experience/ }).click();
         await shell.getByText("Confirmed · Source & review").click();
         await shell.getByText("My recollection · Private note").waitFor();
