@@ -15,8 +15,12 @@ const sessions = new WeakMap<WebContents, Map<string, string>>();
 async function attach(contents: WebContents) {
     const client = contents.debugger;
     const current = sessions.get(contents);
-    if (current) return current;
-    if (client.isAttached()) throw new Error("Debugger in use");
+    if (current) {
+        return current;
+    }
+    if (client.isAttached()) {
+        throw new Error("Debugger in use");
+    }
     client.attach();
     const frames = new Map<string, string>();
     sessions.set(contents, frames);
@@ -24,7 +28,11 @@ async function attach(contents: WebContents) {
         if (method === "Target.attachedToTarget" && data.targetInfo.type === "iframe") {
             frames.set(data.targetInfo.targetId, data.sessionId);
         } else if (method === "Target.detachedFromTarget") {
-            for (const [key, id] of frames) if (id === data.sessionId) frames.delete(key);
+            for (const [key, id] of frames) {
+                if (id === data.sessionId) {
+                    frames.delete(key);
+                }
+            }
         }
     }
     client.on("message", track);
@@ -33,8 +41,10 @@ async function attach(contents: WebContents) {
         client.off("message", track);
     });
     await client.sendCommand("Target.setAutoAttach", {
-        autoAttach: true, waitForDebuggerOnStart: false,
-        flatten: true, filter: [{ type: "iframe" }, { exclude: true }]
+        autoAttach: true,
+        waitForDebuggerOnStart: false,
+        flatten: true,
+        filter: [{ type: "iframe" }, { exclude: true }],
     });
     return frames;
 }
@@ -42,27 +52,48 @@ async function attach(contents: WebContents) {
 export async function inspectChild(contents: WebContents, parent: string, url: string, expression: string) {
     const frames = await attach(contents);
     const client = contents.debugger;
-    const children = contents.mainFrame.frames.filter(child => child.url === url);
-    if (children.length !== 1) return null;
+    const children = contents.mainFrame.frames.filter((child) => child.url === url);
+    if (children.length !== 1) {
+        return null;
+    }
     type Frame = { frame: { id: string; url: string; urlFragment?: string; parentId?: string }; childFrames?: Frame[] };
-    const tree = async (session?: string): Promise<Frame> => (await client.sendCommand("Page.getFrameTree", {}, session)).frameTree;
+    const tree = async (session?: string): Promise<Frame> =>
+        (await client.sendCommand("Page.getFrameTree", {}, session)).frameTree;
     const root = await tree();
-    const matches = (item: Frame) => item.frame.url + (item.frame.urlFragment ?? "") === url && item.frame.parentId === root.frame.id;
+    const matches = (item: Frame) =>
+        item.frame.url + (item.frame.urlFragment ?? "") === url && item.frame.parentId === root.frame.id;
     let child = root.childFrames?.find(matches);
     if (!child) {
         for (const id of frames.values()) {
             const candidate = await tree(id).catch(() => undefined);
-            if (candidate && matches(candidate)) { child = candidate; break; }
+            if (candidate && matches(candidate)) {
+                child = candidate;
+                break;
+            }
         }
     }
-    if (!child) return null;
+    if (!child) {
+        return null;
+    }
     const frameId = child.frame.id;
     const session = frames.get(frameId);
-    const { executionContextId } = await client.sendCommand("Page.createIsolatedWorld",
-        { frameId, worldName: "get-hired-application" }, session);
-    if (contents.getURL() !== parent || contents.isLoadingMainFrame() || children[0].url !== url) return null;
-    const { result, exceptionDetails } = await client.sendCommand("Runtime.evaluate", {
-        expression, contextId: executionContextId, returnByValue: true, awaitPromise: true,
-    }, session);
+    const { executionContextId } = await client.sendCommand(
+        "Page.createIsolatedWorld",
+        { frameId, worldName: "get-hired-application" },
+        session,
+    );
+    if (contents.getURL() !== parent || contents.isLoadingMainFrame() || children[0]?.url !== url) {
+        return null;
+    }
+    const { result, exceptionDetails } = await client.sendCommand(
+        "Runtime.evaluate",
+        {
+            expression,
+            contextId: executionContextId,
+            returnByValue: true,
+            awaitPromise: true,
+        },
+        session,
+    );
     return exceptionDetails ? null : result.value;
 }

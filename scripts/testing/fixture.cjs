@@ -6,14 +6,26 @@
  */
 
 const { app, session } = require("electron");
+const { writeFileSync } = require("node:fs");
+const { join } = require("node:path");
+
+// Electron's native exception dialog blocks unattended runs, including app.close().
+process.on("uncaughtException", (error) => {
+    writeFileSync(join(app.getPath("userData"), "smoke-error.log"), error.stack || String(error));
+    app.exit(1);
+});
 
 // Install the mock before the desktop window restores any tabs.
 app.whenReady().then(() => {
-    session.defaultSession.protocol.handle("https", () => new Response(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8" fill="teal"/></svg>',
-        { headers: { "content-type": "image/svg+xml" } },
-    ));
-    session.fromPartition("persist:applications").protocol.handle("https", request => {
+    session.defaultSession.protocol.handle(
+        "https",
+        () =>
+            new Response(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8" fill="teal"/></svg>',
+                { headers: { "content-type": "image/svg+xml" } },
+            ),
+    );
+    session.fromPartition("persist:applications").protocol.handle("https", (request) => {
         const agent = encodeURIComponent(request.headers.get("user-agent") ?? "");
         const title = new URL(request.url).hostname === "www.linkedin.com" ? "Job search" : "Employer application";
         const forms = {
@@ -24,13 +36,15 @@ app.whenReady().then(() => {
                     this.form.elements[1].files[0]?.type === 'application/pdf') this.form.innerHTML=document.querySelector('template').innerHTML">Next</button>
                 </form><template><h2>Step 2 of 2</h2><input aria-label="Notice period">
                 <button type="submit" onclick="this.remove()">Submit application</button></template>`,
-            "https://example.myworkdayjobs.com/job/Engineer_R42": '<h1>Engineer</h1><div data-automation-id="jobPostingDescription">' +
-                'Requirements: ' + 'Software engineering experience. '.repeat(8) +
+            "https://example.myworkdayjobs.com/job/Engineer_R42":
+                '<h1>Engineer</h1><div data-automation-id="jobPostingDescription">' +
+                "Requirements: " +
+                "Software engineering experience. ".repeat(8) +
                 '</div><a data-automation-id="adventureButton" href="/job/Engineer_R42/apply">Apply</a>',
             "https://example.myworkdayjobs.com/job/Engineer_R42/apply":
                 '<a href="/job/Engineer_R42/apply/applyManually">Apply Manually</a>',
             "https://example.myworkdayjobs.com/job/Engineer_R42/apply/applyManually":
-                '<header><button>Sign In</button></header><h2>My Information · Step 1 of 5</h2>' +
+                "<header><button>Sign In</button></header><h2>My Information · Step 1 of 5</h2>" +
                 '<input aria-label="City"><input name="emailAddress" aria-label="Email✱"><button>Next</button>',
             "https://example.myworkdayjobs.com/apply": `<div data-automation-id="jobApplicationPage">
                 <div data-automation-id="workExperience-1"><div data-automation-id="formField-startDate">
@@ -45,9 +59,11 @@ app.whenReady().then(() => {
                 <div role="listbox" id="options"><span role="option" hidden onclick="document.querySelector('input').value=this.textContent">Chicago</span></div>
                 </div></div>`,
         };
-        if (forms[request.url]) return new Response(forms[request.url], { headers: { "content-type": "text/html" } });
+        if (forms[request.url]) {
+            return new Response(forms[request.url], { headers: { "content-type": "text/html" } });
+        }
         const body = '<input id="answer"><a href="https://apply.example/form" target="_blank">Apply</a>';
-        return new Response('<title>' + title + '</title><body data-agent="' + agent + '">' + body, {
+        return new Response("<title>" + title + '</title><body data-agent="' + agent + '">' + body, {
             headers: { "content-type": "text/html" },
         });
     });

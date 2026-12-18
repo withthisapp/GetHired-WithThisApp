@@ -392,7 +392,15 @@ For a supported Workday source menu, the assistant can open the list and
 match public options with Luna before checking the selected ID and label.
 Autofill considers resume upload once per step. An upload that only shows
 progress or loses its file input without a receipt needs site review.
-A local file selection does not verify a completed server upload.
+A local file selection does not verify a completed server upload. Retry a
+missing attachment from the form panel. If Sol selects no resume content,
+review your profile and choose **Attach profile resume PDF** to use it.
+
+Workday, Lever and Ashby application paths can recover the posting from
+the current tab or a unique saved posting for the exact job route. Sol
+reuses saved answers for the same job, profile revision, question, length
+limit and writing context. Repeated previews and attachments reuse up to
+12 recent PDFs in the same window when the rendered content matches.
 
 The panel counts detected controls on the current step, including occupied
 ones. It tracks resume attachment separately from preparation and lists Sol

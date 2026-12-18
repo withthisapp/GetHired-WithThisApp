@@ -8,6 +8,8 @@ Configure automatic answers for work authorization by country, pay, employer his
 
 The assistant recognizes countries named in eligibility questions, checks uncertain rule matches again and skips inapplicable agency questions. It verifies Workday source choices and PDF attachments and avoids repeating resume checks on the same step.
 
+Restore job context on supported application routes, reuse matching resume previews and retry missing attachments. Workday can advance from completed numbered steps with a verified Next button.
+
 Create pay, employer history and workplace rules as you answer a question. Preview the scope or use the answer once. Office and travel limits can be set independently.
 
 Application memory prompts for missing answers and suggests where to reuse them. Save company or job preferences, set review intervals and resolve conflicts without silently replacing previous answers.

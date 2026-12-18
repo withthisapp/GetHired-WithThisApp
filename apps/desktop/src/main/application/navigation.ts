@@ -18,44 +18,85 @@ import { inspectPage } from "../page.ts";
 
 export function sourceChannel(url: string, referrer = "") {
     const params = new URL(url).searchParams;
-    const origins = [referrer, ...["utm_source", "source", "ref", "lever-source", "gh_src"].map(k => params.get(k) ?? "")];
-    return origins.map(s => /^(?:[\w-]+\.)*linkedin(?:\.com)?$/i.test(s) ? "LinkedIn" :
-        /^(?:[\w-]+\.)*indeed(?:\.com)?$/i.test(s) ? "Indeed" :
-            /^(?:[\w-]+\.)*github(?:\.com)?$/i.test(s) ? "GitHub" : undefined).find(Boolean);
+    const origins = [
+        referrer,
+        ...["utm_source", "source", "ref", "lever-source", "gh_src"].map((k) => params.get(k) ?? ""),
+    ];
+    return origins
+        .map((s) => {
+            if (/^(?:[\w-]+\.)*linkedin(?:\.com)?$/i.test(s)) {
+                return "LinkedIn";
+            }
+            if (/^(?:[\w-]+\.)*indeed(?:\.com)?$/i.test(s)) {
+                return "Indeed";
+            }
+            if (/^(?:[\w-]+\.)*github(?:\.com)?$/i.test(s)) {
+                return "GitHub";
+            }
+            return undefined;
+        })
+        .find(Boolean);
 }
 
 type Navigation = Extract<Request, { action: "open" | "plan" | "next" }>;
 
-export function createNavigation(pool: Pool, preparation: Preparation, key: () => Promise<string | undefined>,
-    record: (event: UsageEvent) => void, sources: WeakMap<WebContents, { url: string; source: string }>) {
+export function createNavigation(
+    pool: Pool,
+    preparation: Preparation,
+    key: () => Promise<string | undefined>,
+    record: (event: UsageEvent) => void,
+    sources: WeakMap<WebContents, { url: string; source: string }>,
+) {
     const guestLinks = new WeakMap<WebContents, { jobId: string; url: string }>();
     const plans = new WeakMap<WebContents, { document: string; cache: Map<string, FlowPlan> }>();
 
-    return async function navigate(request: Navigation, page: WebContents, store: ReturnType<typeof openCareerStore>,
-        controller: AbortController, check: () => void): Promise<Result> {
+    return async function navigate(
+        request: Navigation,
+        page: WebContents,
+        store: ReturnType<typeof openCareerStore>,
+        controller: AbortController,
+        check: () => void,
+    ): Promise<Result> {
         const url = page.getURL();
         const host = new URL(url).hostname;
         const client = { signal: controller.signal, record, check };
         async function decide(input: ReturnType<typeof flowInput>, scope: string): Promise<FlowPlan> {
             const apiKey = await key();
             check();
-            if (!apiKey) return {
-                kind: "plan", action: input.candidate, prepare: false, answer: false, attach: input.upload,
-                local: true
-            };
+            if (!apiKey) {
+                return {
+                    kind: "plan",
+                    action: input.candidate,
+                    prepare: false,
+                    answer: false,
+                    attach: input.upload,
+                    local: true,
+                };
+            }
             const document = preparation.snapshot(page)?.document;
-            if (!document) throw new AssistantError(stale);
+            if (!document) {
+                throw new AssistantError(stale);
+            }
             const prior = plans.get(page);
             const cache = prior?.document === document ? prior.cache : new Map<string, FlowPlan>();
             const fingerprint = JSON.stringify([url, scope, input]);
             const cached = cache.get(fingerprint);
-            if (cached) return cached;
-            const result = await pool.run({ label: "Plan application step", priority: 0, controller }, ticket =>
-                planApplication({ ...client, ...ticket, key: apiKey }, input));
+            if (cached) {
+                return cached;
+            }
+            const result = await pool.run({ label: "Plan application step", priority: 0, controller }, (ticket) =>
+                planApplication({ ...client, ...ticket, key: apiKey }, input),
+            );
             check();
-            if (preparation.snapshot(page)?.document !== document) throw new AssistantError(stale);
-            if (cache.size >= 24) cache.clear();
-            if (result.action === input.candidate) cache.set(fingerprint, result);
+            if (preparation.snapshot(page)?.document !== document) {
+                throw new AssistantError(stale);
+            }
+            if (cache.size >= 24) {
+                cache.clear();
+            }
+            if (result.action === input.candidate) {
+                cache.set(fingerprint, result);
+            }
             plans.set(page, { document, cache });
             return result;
         }
@@ -64,23 +105,44 @@ export function createNavigation(pool: Pool, preparation: Preparation, key: () =
             check();
             const prior = guestLinks.get(page);
             const continuation = prior?.url === url && prior.jobId === request.jobId && link?.manual;
-            if (!continuation && (!link?.posting || identify(host, redact(link.posting.description).slice(0, 16000)) !== request.jobId))
+            if (
+                !continuation &&
+                (!link?.posting || identify(host, redact(link.posting.description).slice(0, 16000)) !== request.jobId)
+            ) {
                 throw new AssistantError(stale);
-            const input = flowInput(link.manual ? "continue_as_guest" : "open_application",
-                { platform: link.platform, link: link.label, job: true, title: link.posting?.title });
+            }
+            const input = flowInput(link.manual ? "continue_as_guest" : "open_application", {
+                platform: link.platform,
+                link: link.label,
+                job: true,
+                title: link.posting?.title,
+            });
             const plan = await decide(input, request.jobId);
-            if (plan.action !== input.candidate) throw new AssistantError("Check the application link and continue on the site.");
+            if (plan.action !== input.candidate) {
+                throw new AssistantError("Check the application link and continue on the site.");
+            }
             const fresh = await inspectPage(page, { action: "entry" });
             check();
-            if (fresh?.document !== link.document || fresh?.url !== link.url || fresh?.label !== link.label ||
-                fresh.posting?.description !== link.posting?.description) throw new AssistantError(stale);
+            if (
+                fresh?.document !== link.document ||
+                fresh?.url !== link.url ||
+                fresh?.label !== link.label ||
+                fresh.posting?.description !== link.posting?.description
+            ) {
+                throw new AssistantError(stale);
+            }
             const detected = sources.get(page);
             const source = continuation && detected?.url === url ? detected.source : sourceChannel(url, link.referrer);
-            if (source) sources.set(page, { url: fresh.url, source });
-            else sources.delete(page);
+            if (source) {
+                sources.set(page, { url: fresh.url, source });
+            } else {
+                sources.delete(page);
+            }
             guestLinks.delete(page);
-            if (link.platform === "Workday" && !link.manual) guestLinks.set(page, { jobId: request.jobId, url: link.url });
-            void page.loadURL(fresh.url).catch(() => { });
+            if (link.platform === "Workday" && !link.manual) {
+                guestLinks.set(page, { jobId: request.jobId, url: link.url });
+            }
+            void page.loadURL(fresh.url).catch(() => {});
             return { kind: "progress", count: 1 };
         }
 
@@ -88,23 +150,33 @@ export function createNavigation(pool: Pool, preparation: Preparation, key: () =
         check();
         const next = request.action === "next";
         const prefs = store.preferences();
-        if (!scan || (next ? !prefs.autoNext || scan.next !== request.id : scan.token !== request.token))
+        if (!scan || (next ? !prefs.autoNext || scan.next !== request.id : scan.token !== request.token)) {
             throw new AssistantError(stale);
+        }
         const input = flowInput(next ? "next_step" : "fill_fields", {
-            platform: scan.platform, progress: scan.progress, nextLabel: next ? scan.nextLabel : undefined, guest: scan.guest, final: scan.final,
-            fields: scan.fields, history: !!scan.add.length || scan.fields.some((f: Field) => !!f.section),
-            job: !next && request.job, upload: !next && !!scan.resume && prefs.upload,
+            platform: scan.platform,
+            progress: scan.progress,
+            nextLabel: next ? scan.nextLabel : undefined,
+            guest: scan.guest,
+            final: scan.final,
+            fields: scan.fields,
+            history: !!scan.add.length || scan.fields.some((f: Field) => !!f.section),
+            job: !next && request.job,
+            upload: !next && !!scan.resume && prefs.upload,
         });
         const plan = await decide(input, scan.step);
         check();
         if (next) {
-            if (plan.action !== "next_step" || !store.preferences().autoNext || !await inspectPage(page, request))
+            if (plan.action !== "next_step" || !store.preferences().autoNext || !(await inspectPage(page, request))) {
                 throw new AssistantError("Review this step and continue manually.");
+            }
             return { kind: "progress", count: 1 };
         }
         const current = await inspectPage(page, { action: "scan" });
         check();
-        if (current?.token !== request.token) throw new AssistantError(stale);
+        if (current?.token !== request.token) {
+            throw new AssistantError(stale);
+        }
         return plan;
     };
 }

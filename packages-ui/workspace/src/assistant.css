@@ -1,67 +1,293 @@
-.ga .ga-replace { display:flex; align-items:baseline; gap:8px; margin:10px 0; overflow-wrap:anywhere; }
-.ga .ga-replace input { width:auto; flex:none; }
-.ga-memory-alert { margin:10px 0; padding:10px; border-left:3px solid var(--primary-background); overflow-wrap:anywhere; }
-.ga .ga-suggest { flex-wrap:wrap; margin-top:10px; }
-.ga .ga-ask { align-items:baseline; flex-wrap:wrap; }
-.ga progress { width:100%; height:8px; accent-color:var(--pass); }
-.ga-review { margin:12px 0; align-items:baseline; flex-wrap:wrap; }
-.ga-review select { max-width:100%; flex:1; min-width:135px; }
-.ga h2,.ga-row,.ga-actions { display:flex; align-items:center; gap:7px; }
-.ga-row { justify-content:space-between; }
-.ga-header { padding:19px 18px 15px; }
-.ga h2 { font-size:19px; font-weight:650; letter-spacing:-.4px; }
-.ga h2 svg,.ga .ga-note { color:var(--pass); }
-.ga h3 { font-size:16px; font-weight:630; margin:22px 0 8px; }
-.ga-actions { margin:0 16px 8px; border-bottom:1px solid var(--border); gap:16px; }
-.ga-actions button { color:var(--primary-background); font-size:13px; font-weight:560; padding:4px 0 12px; }
-.ga-actions button:hover { text-decoration:underline; }
-.ga-scroll > p,.gh-accounts p,.gh-account-editor p { margin-top:12px; }
-.ga-scroll > strong { font-size:15px; }
-.gh-accounts { overflow-wrap:anywhere; font-size:14px; }
-.gh-accounts header p { margin:0; }
-.gh-accounts summary { cursor:pointer; padding:16px 0; font-weight:590; }
-.gh-accounts details { border-bottom:1px solid var(--border); }
-.gh-accounts details[open] { padding-bottom:16px; }
-.gh-accounts details label,.ga label.gh-account-auto { display:flex; align-items:center; gap:8px; margin-top:14px; font-size:14px; }
-.ga .gh-account-auto input { margin:0; width:auto; }
-.gh-accounts .gh-account-editor label { display:block; }
-.gh-accounts .gh-account-editor input { display:block; padding:9px; border:1px solid var(--border); border-radius:var(--control-radius); width:100%; margin-top:5px; }
-.gh-accounts .ga-error { color:var(--fail); }
-.gh-account-editor .ga-row { margin-top:12px; }
-.gh-account-editor .ga-row .ga-link { margin-top:0; }
-.gh-account-editor .ga-row:has(.ga-link:only-child) { justify-content:flex-start; }
-.ga-scroll { overflow:auto; min-height:0; padding:8px 16px 30px; }
-.ga-scroll > [hidden] { display:none; }
-.ga p,.ga small { color:var(--muted-foreground); font-size:13px; line-height:1.5; }
-.ga > p { padding:6px 16px; }
-.ga .ga-error { color:var(--fail); }
-.ga-card,.ga-empty,.ga-match { margin-top:14px; padding:15px; border:1px solid var(--border); background:var(--card-background); border-radius:12px; }
-.ga-match { background:color-mix(in srgb,var(--pass) 5%,transparent); }
-.ga .ga-memory { color:var(--pass); font-weight:550; }
-.ga .ga-remember { margin-top:12px; color:var(--muted-foreground); font-size:12px; }
-.ga .ga-remember select { font-size:13px; padding:7px; }
-.ga-empty h3 { margin:0 0 6px; }
-.ga label,.ga strong { display:block; font-weight:580; line-height:1.45; }
-.ga form label,.ga-scroll > div > label { margin-top:13px; }
-.ga :is(input,textarea,select) {
-    width:100%; min-width:0; padding:9px 10px; font:400 14px/1.4 var(--font-sans);
-    background:var(--card-background); border:1px solid var(--input); color:var(--foreground);
-    border-radius:var(--control-radius); margin-top:7px; resize:vertical;
+.ga .ga-replace {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
 }
-.ga :is(input,textarea,summary):focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
-.ga small { display:block; margin-top:4px; font-size:12px; }
-.ga details { font-size:13px; margin-top:10px; }
-.ga summary { cursor:pointer; color:var(--primary-background); }
-.ga blockquote { margin-top:8px; padding-left:8px; border-left:2px solid var(--border); }
-.ga-copy { white-space:pre-wrap; margin:12px 0; }
-.ga button[data-slot=button] { margin-top:12px; margin-left:auto; gap:5px; border-radius:var(--control-radius); font-size:13px; }
-.ga-job { padding:0 16px 12px; font-size:14px; }
-.ga-job strong { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.ga-job select { font-size:13px; padding:6px 8px; }
-.ga-materials { border-color:color-mix(in srgb,var(--pass) 38%,var(--border)); }
-.ga-materials small { margin:0 0 6px; }
-.ga-source { margin-top:19px; color:var(--primary-background); font-size:13px; text-transform:capitalize; }
-.ga-source select { text-transform:none; }
-.ga-entry { border-bottom:1px solid var(--border); padding:0 0 9px; }
-.ga-preview .rv-proof { position:static; padding:8px; margin-top:12px; }
-.ga-preview canvas { display:block; }
+.ga .ga-replace input {
+    width: auto;
+    flex: none;
+}
+.ga-memory-alert {
+    margin: 10px 0;
+    padding: 10px;
+    border-left: 3px solid var(--primary-background);
+    overflow-wrap: anywhere;
+}
+.ga .ga-suggest {
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+.ga .ga-ask {
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+.ga progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--pass);
+}
+.ga-review {
+    margin: 12px 0;
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+.ga-review select {
+    max-width: 100%;
+    flex: 1;
+    min-width: 135px;
+}
+.ga h2,
+.ga-row,
+.ga-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.ga-row {
+    justify-content: space-between;
+}
+.ga-header {
+    padding: 19px 18px 15px;
+}
+.ga h2 {
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.4px;
+}
+.ga h2 svg,
+.ga .ga-note {
+    color: var(--pass);
+}
+.ga h3 {
+    font-size: 16px;
+    font-weight: 630;
+    margin: 22px 0 8px;
+}
+.ga-actions {
+    margin: 0 16px 8px;
+    border-bottom: 1px solid var(--border);
+    gap: 16px;
+}
+.ga-actions button {
+    color: var(--primary-background);
+    font-size: 13px;
+    font-weight: 560;
+    padding: 4px 0 12px;
+}
+.ga-actions button:hover {
+    text-decoration: underline;
+}
+.ga-scroll > p,
+.gh-accounts p,
+.gh-account-editor p {
+    margin-top: 12px;
+}
+.ga-scroll > strong {
+    font-size: 15px;
+}
+.gh-accounts {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+.ga p {
+    color: var(--muted-foreground);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.ga > p {
+    padding: 6px 16px;
+}
+.gh-accounts header p {
+    margin: 0;
+}
+.gh-accounts summary {
+    cursor: pointer;
+    padding: 16px 0;
+    font-weight: 590;
+}
+.gh-accounts details {
+    border-bottom: 1px solid var(--border);
+}
+.gh-accounts details[open] {
+    padding-bottom: 16px;
+}
+.ga label {
+    display: block;
+    font-weight: 580;
+    line-height: 1.45;
+}
+.gh-accounts details label,
+.ga label.gh-account-auto {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    font-size: 14px;
+}
+.ga .gh-account-auto input {
+    margin: 0;
+    width: auto;
+}
+.ga form label {
+    margin-top: 13px;
+}
+.ga-scroll > div > label {
+    margin-top: 13px;
+}
+.gh-accounts .gh-account-editor label {
+    display: block;
+}
+.gh-accounts .gh-account-editor input {
+    display: block;
+    padding: 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    width: 100%;
+    margin-top: 5px;
+}
+.gh-accounts .ga-error {
+    color: var(--fail);
+}
+.gh-account-editor .ga-row {
+    margin-top: 12px;
+}
+.gh-account-editor .ga-row .ga-link {
+    margin-top: 0;
+}
+.gh-account-editor .ga-row:has(.ga-link:only-child) {
+    justify-content: flex-start;
+}
+.ga-scroll {
+    overflow: auto;
+    min-height: 0;
+    padding: 8px 16px 30px;
+}
+.ga-scroll > [hidden] {
+    display: none;
+}
+.ga small {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.ga .ga-error {
+    color: var(--fail);
+}
+.ga-card,
+.ga-empty,
+.ga-match {
+    margin-top: 14px;
+    padding: 15px;
+    border: 1px solid var(--border);
+    background: var(--card-background);
+    border-radius: 12px;
+}
+.ga-match {
+    background: color-mix(in srgb, var(--pass) 5%, transparent);
+}
+.ga .ga-memory {
+    color: var(--pass);
+    font-weight: 550;
+}
+.ga .ga-remember {
+    margin-top: 12px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+.ga-job select {
+    font-size: 13px;
+    padding: 6px 8px;
+}
+.ga-source select {
+    text-transform: none;
+}
+.ga .ga-remember select {
+    font-size: 13px;
+    padding: 7px;
+}
+.ga-empty h3 {
+    margin: 0 0 6px;
+}
+.ga strong {
+    display: block;
+    font-weight: 580;
+    line-height: 1.45;
+}
+.ga :is(input, textarea, select) {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    font: 400 14px/1.4 var(--font-sans);
+    background: var(--card-background);
+    border: 1px solid var(--input);
+    color: var(--foreground);
+    border-radius: var(--control-radius);
+    margin-top: 7px;
+    resize: vertical;
+}
+.ga :is(input, textarea, summary):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}
+.ga details {
+    font-size: 13px;
+    margin-top: 10px;
+}
+.ga summary {
+    cursor: pointer;
+    color: var(--primary-background);
+}
+.ga blockquote {
+    margin-top: 8px;
+    padding-left: 8px;
+    border-left: 2px solid var(--border);
+}
+.ga-copy {
+    white-space: pre-wrap;
+    margin: 12px 0;
+}
+.ga button[data-slot="button"] {
+    margin-top: 12px;
+    margin-left: auto;
+    gap: 5px;
+    border-radius: var(--control-radius);
+    font-size: 13px;
+}
+.ga-job {
+    padding: 0 16px 12px;
+    font-size: 14px;
+}
+.ga-job strong {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.ga-materials {
+    border-color: color-mix(in srgb, var(--pass) 38%, var(--border));
+}
+.ga-materials small {
+    margin: 0 0 6px;
+}
+.ga-source {
+    margin-top: 19px;
+    color: var(--primary-background);
+    font-size: 13px;
+    text-transform: capitalize;
+}
+.ga-entry {
+    border-bottom: 1px solid var(--border);
+    padding: 0 0 9px;
+}
+.ga-preview .rv-proof {
+    position: static;
+    padding: 8px;
+    margin-top: 12px;
+}
+.ga-preview canvas {
+    display: block;
+}

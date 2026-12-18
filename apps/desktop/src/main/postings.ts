@@ -13,10 +13,13 @@ import { createHash } from "node:crypto";
 import { inspectPage } from "./page.ts";
 
 export function identify(host: string, description: string) {
-    return createHash("sha256").update(host + "\n" + description.trim().replace(/\s+/g, " ")).digest("hex");
+    return createHash("sha256")
+        .update(host + "\n" + description.trim().replace(/\s+/g, " "))
+        .digest("hex");
 }
 
-export const supported = /(^|\.)(linkedin\.com|indeed\.com|greenhouse\.io|lever\.co|myworkdayjobs\.com|myworkdaysite\.com|ashbyhq\.com|smartrecruiters\.com)$/;
+export const supported =
+    /(^|\.)(linkedin\.com|indeed\.com|greenhouse\.io|lever\.co|myworkdayjobs\.com|myworkdaysite\.com|ashbyhq\.com|smartrecruiters\.com)$/;
 
 export async function detect(page: WebContents): Promise<Posting | undefined> {
     const host = new URL(page.getURL()).hostname;
@@ -24,8 +27,14 @@ export async function detect(page: WebContents): Promise<Posting | undefined> {
     return postingFor(host, item, page.getURL());
 }
 
-export function postingFor(host: string, item: Pick<Posting, "description" | "title" | "employer"> | null, url?: string): Posting | undefined {
-    if (!item) return;
+export function postingFor(
+    host: string,
+    item: Pick<Posting, "description" | "title" | "employer"> | null,
+    url?: string,
+): Posting | undefined {
+    if (!item) {
+        return;
+    }
     const description = redact(item.description).slice(0, 16000);
     return { ...item, url: restorableURL(url), description, host, id: identify(host, description) };
 }

@@ -6,58 +6,193 @@
  */
 
 import { memoryVersion, type SavedAnswer } from "@get-hired/career-profile/answers";
-import { contextKind, automaticMemory, memoryAdvice, memoryTarget, rulePrompt, suggestField, type Materials } from "@get-hired/career-application";
+import {
+    contextKind,
+    automaticMemory,
+    memoryAdvice,
+    memoryTarget,
+    rulePrompt,
+    suggestField,
+    type Materials,
+} from "@get-hired/career-application";
 import type { Details } from "@get-hired/career-profile";
-import type { Scan } from "./autofill.ts";
-import type { PanelDraft } from "./state.ts";
+import type { Scan, PanelDraft } from "./state.ts";
 
 // Both the preview count and the automatic pass use the same write plan.
 export function batchValue({ field, policy, value, rule, saved }: ReturnType<typeof suggestField>, reuse?: boolean) {
-    if (rule) return rule.value && reuse ? { id: field.id, value: rule.value, profile: true as const } : undefined;
-    if (policy.canBatch(value, saved, undefined, reuse))
+    if (rule) {
+        return rule.value && reuse ? { id: field.id, value: rule.value, profile: true as const } : undefined;
+    }
+    if (policy.canBatch(value, saved, undefined, reuse)) {
         return { id: field.id, value, memory: saved && memoryVersion(saved) };
+    }
+
+    return undefined;
 }
 
-export function reviewFields(scan: Scan | undefined, draft: PanelDraft, answers: SavedAnswer[], job?: Materials, details?: Details | null) {
+type Suggestion = ReturnType<typeof suggestField>;
+
+function memoryPlan(
+    { field, policy, value, saved }: Suggestion,
+    { remember, edits, memory }: Pick<PanelDraft, "remember" | "edits" | "memory">,
+    learn: boolean | undefined,
+    answers: SavedAnswer[],
+    job?: Materials,
+    details?: Details | null,
+) {
+    const advice = memoryAdvice(field, policy.mapping);
+    const chosen = Object.hasOwn(remember, field.id);
+    const automatic = learn && edits[field.id] !== undefined && !chosen;
+    const proposed = automatic ? automaticMemory(field, policy, value, job, saved) : remember[field.id];
+    const oldContact = proposed && proposed === policy.contact ? details?.[proposed] : undefined;
+    const scope = automatic && oldContact === value.trim() ? undefined : proposed;
+    const scopes = policy.memoryScopes.filter((s) => policy.canSave(s, value, job?.id, job));
+    const target =
+        scope && scope !== policy.contact
+            ? memoryTarget(field, answers, scope, job?.id, job, policy.mapping)
+            : undefined;
+    const previous = target?.previous;
+    const options = memory[field.id];
+    const previousContact = oldContact && oldContact !== value.trim() ? oldContact : undefined;
+    const replace = previousContact ?? (previous && memoryVersion(previous));
+    const lifetime = options?.lifetime ?? previous?.lifetime ?? advice.duration;
+    const blocked = !!scope && (!scopes.includes(scope) || (!!replace && options?.replace !== replace));
+    const save = {
+        remember: scope,
+        jobId: target ? job?.id : undefined,
+        replace,
+        lifetime: target ? lifetime : undefined,
+    };
+    return {
+        advice,
+        scopes,
+        target,
+        save,
+        blocked,
+        automatic,
+        previousContact,
+        accepted: options?.replace === replace,
+    };
+}
+
+function needsReview(
+    { field, policy, value, saved, rule }: Suggestion,
+    plan: ReturnType<typeof memoryPlan>,
+    edited: boolean,
+    prompted: boolean,
+    reuse?: boolean,
+) {
+    if (policy.manual || (!edited && reuse && (rule?.skip || rule?.value))) {
+        return false;
+    }
+    return (
+        prompted ||
+        edited ||
+        !value ||
+        policy.review ||
+        !!rule ||
+        !!field.unverified ||
+        (!!saved && !policy.canBatch(value, saved, plan.save.remember, reuse))
+    );
+}
+
+export function reviewFields(
+    scan: Scan | undefined,
+    draft: PanelDraft,
+    answers: SavedAnswer[],
+    job?: Materials,
+    details?: Details | null,
+) {
     const { matches, edits, rows, remember } = draft;
     const settings = scan?.settings;
     const fields = scan?.fields ?? [];
-    const prepared = fields.map(field => {
-        const suggestion = suggestField(field, matches[field.id], edits[field.id], rows, answers, job, details, scan?.history);
-        const { policy, value, saved } = suggestion;
-        const prompt = job && details && settings?.learn && !saved && !policy.manual ?
-            rulePrompt(field, job, details) : undefined;
-        const advice = memoryAdvice(field, policy.mapping);
-        const chosen = Object.hasOwn(remember, field.id);
-        const automatic = settings?.learn && edits[field.id] !== undefined && !chosen;
-        const proposed = automatic ? automaticMemory(field, policy, value, job, saved) : remember[field.id];
-        const oldContact = proposed && proposed === policy.contact ? details?.[proposed] : undefined;
-        const scope = automatic && oldContact === value.trim() ? undefined : proposed;
-        const scopes = policy.memoryScopes.filter(s => policy.canSave(s, value, job?.id, job));
-        const target = scope && scope !== policy.contact ?
-            memoryTarget(field, answers, scope, job?.id, job, policy.mapping) : undefined;
-        const previous = target?.previous;
-        const options = draft.memory[field.id];
-        const previousContact = oldContact && oldContact !== value.trim() ? oldContact : undefined;
-        const replace = previousContact ?? (previous && memoryVersion(previous));
-        const lifetime = options?.lifetime ?? previous?.lifetime ?? advice.duration;
-        const blocked = !!scope && (!scopes.includes(scope) || !!replace && options?.replace !== replace);
-        const save = { remember: scope, jobId: target ? job?.id : undefined, replace, lifetime: target ? lifetime : undefined };
-        const automaticRule = suggestion.rule?.value && settings?.reuse && edits[field.id] === undefined;
-        const skipped = suggestion.rule?.skip && settings?.reuse && edits[field.id] === undefined;
-        const ask = !skipped && !automaticRule && !policy.manual && (!!prompt || !value || policy.review || !!suggestion.rule || !!saved && !policy.canBatch(value, saved, scope, settings?.reuse) || !!field.unverified ||
-            edits[field.id] !== undefined);
-        return { ...suggestion, prompt, ask, plan: { advice, scopes, target, save, blocked, automatic, previousContact, accepted: options?.replace === replace } };
+    const prepared = fields.map((field) => {
+        const suggestion = suggestField(
+            field,
+            matches[field.id],
+            edits[field.id],
+            rows,
+            answers,
+            job,
+            details,
+            scan?.history,
+        );
+        const { policy, saved } = suggestion;
+        const prompt =
+            job && details && settings?.learn && !saved && !policy.manual ? rulePrompt(field, job, details) : undefined;
+
+        const plan = memoryPlan(suggestion, draft, settings?.learn, answers, job, details);
+        const ask = needsReview(suggestion, plan, edits[field.id] !== undefined, !!prompt, settings?.reuse);
+        return { ...suggestion, prompt, ask, plan };
     });
-    const questions = prepared.filter(p => p.ask);
-    const pending = prepared.filter(({ field, policy, saved }) => (policy.allowMatch || job && contextKind(field) &&
-        field.decision?.context?.job !== job.id) && !saved && !edits[field.id]);
-    const values = prepared.flatMap(item => {
+    const questions = prepared.filter((p) => p.ask);
+    const pending = prepared.filter(
+        ({ field, policy, saved }) =>
+            (policy.allowMatch || (job && contextKind(field) && field.decision?.context?.job !== job.id)) &&
+            !saved &&
+            !edits[field.id],
+    );
+    const values = prepared.flatMap((item) => {
         const id = item.field.id;
-        if (edits[id] !== undefined || remember[id] || item.prompt) return [];
+        if (edits[id] !== undefined || remember[id] || item.prompt) {
+            return [];
+        }
         return batchValue(item, settings?.reuse) ?? [];
     });
-    const countries = [...new Set(questions.flatMap(({ rule }) => rule?.country ? [rule.country] : []))];
+    const countries = [...new Set(questions.flatMap(({ rule }) => (rule?.country ? [rule.country] : [])))];
 
     return { prepared, questions, pending, values, countries };
+}
+
+export type FieldReview = ReturnType<typeof reviewFields>;
+
+export type ReviewedField = FieldReview["prepared"][number];
+
+export function filterReview(
+    prepared: FieldReview["prepared"],
+    filter: string,
+    { edits, remember }: Pick<PanelDraft, "edits" | "remember">,
+) {
+    const shown = prepared
+        .filter((p) => {
+            if (filter === "questions") {
+                return p.ask;
+            }
+            if (filter === "required") {
+                return p.field.required;
+            }
+            if (filter === "site") {
+                return p.policy.manual;
+            }
+            if (filter === "answers") {
+                return !p.policy.manual;
+            }
+            return true;
+        })
+        .sort((a, b) => Number(!!b.field.required) - Number(!!a.field.required));
+    const edited = shown.filter(
+        ({ field, policy, value, prompt }) =>
+            (!prompt || Object.hasOwn(remember, field.id)) &&
+            edits[field.id] !== undefined &&
+            !policy.review &&
+            policy.canFill(value),
+    );
+
+    return { shown, edited };
+}
+
+export function chooseHistoryRow(
+    { edits, rows }: Pick<PanelDraft, "edits" | "rows">,
+    prepared: Pick<ReviewedField, "group" | "field">[],
+    group: string,
+    selection: number,
+) {
+    // Clear every answer tied to the old history entry, even when filters hide it.
+    const next = { ...edits };
+    for (const p of prepared) {
+        if (p.group === group) {
+            delete next[p.field.id];
+        }
+    }
+    return { rows: { ...rows, [group]: selection }, edits: next };
 }
