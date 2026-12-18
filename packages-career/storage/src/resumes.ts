@@ -8,7 +8,7 @@
 import { checkedVersion, defaults, preferenceSchema, versionSchema } from "@get-hired/career-profile/resume";
 import type { DatabaseSync } from "node:sqlite";
 import { readProfile } from "./records.ts";
-import type { Transaction } from "./index.ts";
+import type { Transaction } from "./transaction.ts";
 
 export function resumeStore(db: DatabaseSync, transaction: Transaction) {
     function preferences() {
@@ -17,14 +17,17 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
     }
 
     function savePreferences(input: unknown) {
-        db.prepare("INSERT INTO resume_preferences VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data")
-            .run(JSON.stringify(preferenceSchema.parse(input)));
+        db.prepare(
+            "INSERT INTO resume_preferences VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+        ).run(JSON.stringify(preferenceSchema.parse(input)));
         return true;
     }
 
     function versions() {
-        return db.prepare("SELECT selection FROM resumes ORDER BY rowid DESC").all()
-            .map(row => versionSchema.parse(JSON.parse(String(row.selection))));
+        return db
+            .prepare("SELECT selection FROM resumes ORDER BY rowid DESC")
+            .all()
+            .map((row) => versionSchema.parse(JSON.parse(String(row.selection))));
     }
 
     function saveVersion(input: unknown) {
@@ -32,9 +35,12 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
             const v = checkedVersion(input, readProfile(db));
             const next = { ...v, version: v.version + 1 };
             const data = JSON.stringify(next);
-            const result = v.version === 0 ?
-                db.prepare("INSERT OR IGNORE INTO resumes VALUES(?,?,?)").run(v.id, 1, data) :
-                db.prepare("UPDATE resumes SET version=?, selection=? WHERE id=? AND version=?").run(next.version, data, v.id, v.version);
+            const result =
+                v.version === 0
+                    ? db.prepare("INSERT OR IGNORE INTO resumes VALUES(?,?,?)").run(v.id, 1, data)
+                    : db
+                          .prepare("UPDATE resumes SET version=?, selection=? WHERE id=? AND version=?")
+                          .run(next.version, data, v.id, v.version);
             return result.changes === 1 ? next : null;
         });
     }

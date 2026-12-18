@@ -5,7 +5,13 @@
  * @description Highlights
  */
 
-import { entryLabels, type CareerFact, type CareerProfile, type CareerTag, type Experience } from "@get-hired/career-profile";
+import {
+    entryLabels,
+    type CareerFact,
+    type CareerProfile,
+    type CareerTag,
+    type Experience,
+} from "@get-hired/career-profile";
 import { confirmedTags, resumeEvidence } from "@get-hired/career-profile/evidence";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { SudoNativeSelect } from "@sudoui-react/native-select/styled";
@@ -18,125 +24,325 @@ const states = { unconfirmed: "Needs review", confirmed: "Confirmed", disputed: 
 
 export function Role({ item }: { item: Experience }) {
     const end = item.end === "present" ? "Present" : item.end;
-    const period = item.start && end ? item.start + " – " + end :
-        item.start ? "Started " + item.start : end === "Present" ? "Current" : end && "Ended " + end;
-    return <div>
-        <h2>{item.title}</h2>
-        <p>{[entryLabels[item.kind], item.organization, item.location, item.role, item.area, item.score, period].filter(Boolean).join(" · ")}</p>
-        {item.summary && <p>{item.summary}</p>}
-        <small>{[item.url, item.keywords?.join(", "), item.courses?.join(", ")].filter(Boolean).join(" · ")}</small>
-    </div>;
+    let period;
+    if (item.start && end) {
+        period = item.start + " – " + end;
+    } else if (item.start) {
+        period = "Started " + item.start;
+    } else if (end === "Present") {
+        period = "Current";
+    } else {
+        period = end && "Ended " + end;
+    }
+    return (
+        <div>
+            <h2>{item.title}</h2>
+            <p>
+                {[entryLabels[item.kind], item.organization, item.location, item.role, item.area, item.score, period]
+                    .filter(Boolean)
+                    .join(" · ")}
+            </p>
+            {item.summary && <p>{item.summary}</p>}
+            <small>{[item.url, item.keywords?.join(", "), item.courses?.join(", ")].filter(Boolean).join(" · ")}</small>
+        </div>
+    );
 }
 
-export function Preview({ profile, show, filter }: { profile: CareerProfile; filter: string; show: (id: string) => void }) {
+export function Preview({
+    profile,
+    show,
+    filter,
+}: {
+    profile: CareerProfile;
+    filter: string;
+    show: (id: string) => void;
+}) {
     const [tagId, setTagId] = useState(filter);
     const options = confirmedTags(profile);
-    const { experiences } = resumeEvidence(profile, options.find(t => t.id === tagId));
-    return <section className="cp-panel cp-paper">
-        <div className="cp-row cp-filter">
-            <h2>Work and projects</h2>
-            {options.length > 0 && <label>Filter by tag
-                <SudoNativeSelect value={tagId} onChange={e => setTagId(e.currentTarget.value)}>
-                    <option value="">All bullets</option>
-                    {kinds.map(type => options.some(t => t.type === type) && <optgroup key={type} label={labels[type]}>
-                        {options.filter(t => t.type === type).map(t => <option key={t.id} value={t.id}>
-                            {t.name}{t.aliases.length ? " · " + t.aliases.join(", ") : ""}
-                        </option>)}
-                    </optgroup>)}
-                </SudoNativeSelect>
-            </label>}
-        </div>
-        {!experiences.length && <p>Confirm a bullet in your profile to include it here.</p>}
-        {experiences.map(item => <article key={item.id}>
-            <div className="cp-row">
-                <Role item={item} />
-                <SudoButton type="button" variant="ghost" size="small" onClick={() => show(item.id)}>Review sources</SudoButton>
-            </div>
-            <ul>{item.facts.map(f => <li key={f.id}>{f.statement}</li>)}</ul>
-        </article>)}
-    </section>;
-}
-
-function Highlight({ fact, library, edit, save, busy }: Controls & {
-    fact: CareerFact; library: CareerTag[]; edit: () => void;
-}) {
-    return <li className="cp-fact" data-fact={fact.id}>
-        <div className="cp-row cp-point">
-            <p id={"point-" + fact.id} className="cp-statement">{fact.statement}</p>
-            <button type="button" className="cp-star" aria-pressed={!!fact.starred} aria-label="Star bullet"
-                aria-describedby={"point-" + fact.id} title="Prefer this bullet when relevant in AI drafts"
-                aria-disabled={busy} onClick={() => !busy && save({ action: "starFact", id: fact.id, starred: !fact.starred })}>
-                <Star size={17} aria-hidden="true" fill={fact.starred ? "currentColor" : "none"} />
-            </button>
-        </div>
-        <BulletTags save={save} busy={busy} library={library} fact={fact} />
-        {!!fact.keywords?.length && <small className="cp-keywords">{fact.keywords.join(" · ")}</small>}
-        <div className="cp-row cp-fact-actions">
-            <details open={fact.status === "unconfirmed" || fact.status === "disputed"}>
-                <summary data-status={fact.status}>{states[fact.status]} · Source & review</summary>
-                <p>{sources[fact.source.type]}{fact.source.reference && " · " + fact.source.reference}</p>
-                <div className="cp-row cp-review">
-                    <div data-status={fact.status}>
-                        <SudoNativeSelect aria-label="Review status" value={fact.status} disabled={busy}
-                            onChange={e => save({
-                                action: "reviewFact", id: fact.id,
-                                status: e.currentTarget.value as CareerFact["status"]
-                            })}>
-                            {Object.entries(states).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
+    const { experiences } = resumeEvidence(
+        profile,
+        options.find((t) => t.id === tagId),
+    );
+    return (
+        <section className="cp-panel cp-paper">
+            <div className="cp-row cp-filter">
+                <h2>Work and projects</h2>
+                {options.length > 0 && (
+                    <label>
+                        Filter by tag
+                        <SudoNativeSelect
+                            value={tagId}
+                            onChange={(e) => void setTagId(e.currentTarget.value)}
+                        >
+                            <option value="">All bullets</option>
+                            {kinds.map(
+                                (type) =>
+                                    options.some((t) => t.type === type) && (
+                                        <optgroup
+                                            key={type}
+                                            label={labels[type]}
+                                        >
+                                            {options
+                                                .filter((t) => t.type === type)
+                                                .map((t) => (
+                                                    <option
+                                                        key={t.id}
+                                                        value={t.id}
+                                                    >
+                                                        {t.name}
+                                                        {t.aliases.length ? " · " + t.aliases.join(", ") : ""}
+                                                    </option>
+                                                ))}
+                                        </optgroup>
+                                    ),
+                            )}
                         </SudoNativeSelect>
+                    </label>
+                )}
+            </div>
+            {!experiences.length && <p>Confirm a bullet in your profile to include it here.</p>}
+            {experiences.map((item) => (
+                <article key={item.id}>
+                    <div className="cp-row">
+                        <Role item={item} />
+                        <SudoButton
+                            type="button"
+                            variant="ghost"
+                            size="small"
+                            onClick={() => void show(item.id)}
+                        >
+                            Review sources
+                        </SudoButton>
                     </div>
-                    {fact.confirmedAt && <span>Confirmed {new Date(fact.confirmedAt).toLocaleDateString()}</span>}
-                    {fact.status === "unconfirmed" && <SudoButton type="button" variant="outline" size="small" isDisabled={busy}
-                        onClick={() => save({ action: "reviewFact", id: fact.id, status: "confirmed" })}>
-                        <Check size={15} />Confirm bullet
-                    </SudoButton>}
-                </div>
-            </details>
-            <button type="button" className="cp-link" disabled={busy} onClick={edit}><Pencil size={14} />Edit bullet</button>
-        </div>
-    </li>;
+                    <ul>
+                        {item.facts.map((f) => (
+                            <li key={f.id}>{f.statement}</li>
+                        ))}
+                    </ul>
+                </article>
+            ))}
+        </section>
+    );
 }
 
-export function Highlights({ facts, library, edit, ...controls }: Controls & {
-    facts: CareerFact[]; library: CareerTag[]; edit: (fact?: CareerFact) => void;
+function Highlight({
+    fact,
+    library,
+    edit,
+    save,
+    busy,
+}: Controls & {
+    fact: CareerFact;
+    library: CareerTag[];
+    edit: () => void;
+}) {
+    return (
+        <li
+            className="cp-fact"
+            data-fact={fact.id}
+        >
+            <div className="cp-row cp-point">
+                <p
+                    id={"point-" + fact.id}
+                    className="cp-statement"
+                >
+                    {fact.statement}
+                </p>
+                <button
+                    type="button"
+                    className="cp-star"
+                    aria-pressed={!!fact.starred}
+                    aria-label="Star bullet"
+                    aria-describedby={"point-" + fact.id}
+                    title="Prefer this bullet when relevant in AI drafts"
+                    aria-disabled={busy}
+                    onClick={() => !busy && void save({ action: "starFact", id: fact.id, starred: !fact.starred })}
+                >
+                    <Star
+                        size={17}
+                        aria-hidden="true"
+                        fill={fact.starred ? "currentColor" : "none"}
+                    />
+                </button>
+            </div>
+            <BulletTags
+                save={save}
+                busy={busy}
+                library={library}
+                fact={fact}
+            />
+            {!!fact.keywords?.length && <small className="cp-keywords">{fact.keywords.join(" · ")}</small>}
+            <div className="cp-row cp-fact-actions">
+                <details open={fact.status === "unconfirmed" || fact.status === "disputed"}>
+                    <summary data-status={fact.status}>{states[fact.status]} · Source & review</summary>
+                    <p>
+                        {sources[fact.source.type]}
+                        {fact.source.reference && " · " + fact.source.reference}
+                    </p>
+                    <div className="cp-row cp-review">
+                        <div data-status={fact.status}>
+                            <SudoNativeSelect
+                                aria-label="Review status"
+                                value={fact.status}
+                                disabled={busy}
+                                onChange={(e) =>
+                                    void save({
+                                        action: "reviewFact",
+                                        id: fact.id,
+                                        status: e.currentTarget.value as CareerFact["status"],
+                                    })
+                                }
+                            >
+                                {Object.entries(states).map(([key, name]) => (
+                                    <option
+                                        value={key}
+                                        key={key}
+                                    >
+                                        {name}
+                                    </option>
+                                ))}
+                            </SudoNativeSelect>
+                        </div>
+                        {fact.confirmedAt && <span>Confirmed {new Date(fact.confirmedAt).toLocaleDateString()}</span>}
+                        {fact.status === "unconfirmed" && (
+                            <SudoButton
+                                type="button"
+                                variant="outline"
+                                size="small"
+                                isDisabled={busy}
+                                onClick={() => void save({ action: "reviewFact", id: fact.id, status: "confirmed" })}
+                            >
+                                <Check size={15} />
+                                Confirm bullet
+                            </SudoButton>
+                        )}
+                    </div>
+                </details>
+                <button
+                    type="button"
+                    className="cp-link"
+                    disabled={busy}
+                    onClick={edit}
+                >
+                    <Pencil size={14} />
+                    Edit bullet
+                </button>
+            </div>
+        </li>
+    );
+}
+
+export function Highlights({
+    facts,
+    library,
+    edit,
+    ...controls
+}: Controls & {
+    facts: CareerFact[];
+    library: CareerTag[];
+    edit: (fact?: CareerFact) => void;
 }) {
     const [group, choose] = useState<"All" | "Needs review">("All");
     const [query, search] = useState("");
     const [skill, filter] = useState("");
-    const tags = library.filter(t => facts.some(f => f.tags.some(l => l.tagId === t.id && l.status === "accepted")));
-    const terms = Array.from(new Set([...tags.map(t => t.name), ...facts.flatMap(f => f.keywords ?? [])])).sort();
+    const tags = library.filter((t) =>
+        facts.some((f) => f.tags.some((l) => l.tagId === t.id && l.status === "accepted")),
+    );
+    const terms = Array.from(new Set([...tags.map((t) => t.name), ...facts.flatMap((f) => f.keywords ?? [])])).sort();
     const active = terms.includes(skill) ? skill : "";
-    const matches = facts.filter(f => {
-        const linked = tags.filter(t => f.tags.some(l => l.tagId === t.id && l.status === "accepted"));
-        const keywords = [...(f.keywords ?? []), ...linked.map(t => t.name)];
-        return (!active || keywords.includes(active)) &&
-            [f.statement, ...keywords, ...linked.flatMap(t => t.aliases)].some(s => s.toLowerCase().includes(query.trim().toLowerCase()));
+    const matches = facts.filter((f) => {
+        const linked = tags.filter((t) => f.tags.some((l) => l.tagId === t.id && l.status === "accepted"));
+        const keywords = [...(f.keywords ?? []), ...linked.map((t) => t.name)];
+        return (
+            (!active || keywords.includes(active)) &&
+            [f.statement, ...keywords, ...linked.flatMap((t) => t.aliases)].some((s) =>
+                s.toLowerCase().includes(query.trim().toLowerCase()),
+            )
+        );
     });
     const groups = {
         All: matches,
-        "Needs review": matches.filter(f => f.status === "unconfirmed" || f.status === "disputed"),
+        "Needs review": matches.filter((f) => f.status === "unconfirmed" || f.status === "disputed"),
     };
     const shown = groups[group];
-    return <>
-        <div className="cp-row cp-count">
-            <div><h2>Highlights</h2><span role="status">{facts.filter(f => f.status === "confirmed").length} of {facts.length} confirmed</span></div>
-            <SudoButton type="button" isDisabled={controls.busy} onClick={() => edit()}><Plus size={16} />Add bullet</SudoButton>
-        </div>
-        {!facts.length ? <p>Describe a contribution or result, then confirm it to use it in resumes.</p> : <>
-            <div className="cp-filters" role="group" aria-label="Highlight review status">
-                {(Object.keys(groups) as (keyof typeof groups)[]).map(g => <button key={g} type="button"
-                    aria-pressed={group === g} onClick={() => choose(g)}>{g} <span>{groups[g].length}</span></button>)}
+    return (
+        <>
+            <div className="cp-row cp-count">
+                <div>
+                    <h2>Highlights</h2>
+                    <span role="status">
+                        {facts.filter((f) => f.status === "confirmed").length} of {facts.length} confirmed
+                    </span>
+                </div>
+                <SudoButton
+                    type="button"
+                    isDisabled={controls.busy}
+                    onClick={() => void edit()}
+                >
+                    <Plus size={16} />
+                    Add bullet
+                </SudoButton>
             </div>
-            <div className="cp-row cp-search">
-                <input type="search" aria-label="Search highlights" value={query} placeholder="Search highlights"
-                    onChange={e => search(e.target.value)} />
-                {!!terms.length && <SudoNativeSelect value={active} aria-label="Filter by skill" onChange={e => filter(e.currentTarget.value)}>
-                    <option value="">All skills & keywords</option>
-                    {terms.map(t => <option key={t} value={t}>{t}</option>)}
-                </SudoNativeSelect>}
-            </div>
-            {!shown.length && <p role="status">No matching highlights in this group.</p>}
-            <ul className="cp-bullets">{shown.map(f => <Highlight {...controls} key={f.id} fact={f} library={library} edit={() => edit(f)} />)}</ul>
-        </>}
-    </>;
+            {!facts.length ? (
+                <p>Describe a contribution or result, then confirm it to use it in resumes.</p>
+            ) : (
+                <>
+                    <div
+                        className="cp-filters"
+                        role="group"
+                        aria-label="Highlight review status"
+                    >
+                        {(Object.keys(groups) as (keyof typeof groups)[]).map((g) => (
+                            <button
+                                key={g}
+                                type="button"
+                                aria-pressed={group === g}
+                                onClick={() => void choose(g)}
+                            >
+                                {g} <span>{groups[g].length}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <div className="cp-row cp-search">
+                        <input
+                            type="search"
+                            aria-label="Search highlights"
+                            value={query}
+                            placeholder="Search highlights"
+                            onChange={(e) => void search(e.target.value)}
+                        />
+                        {!!terms.length && (
+                            <SudoNativeSelect
+                                value={active}
+                                aria-label="Filter by skill"
+                                onChange={(e) => void filter(e.currentTarget.value)}
+                            >
+                                <option value="">All skills & keywords</option>
+                                {terms.map((t) => (
+                                    <option
+                                        key={t}
+                                        value={t}
+                                    >
+                                        {t}
+                                    </option>
+                                ))}
+                            </SudoNativeSelect>
+                        )}
+                    </div>
+                    {!shown.length && <p role="status">No matching highlights in this group.</p>}
+                    <ul className="cp-bullets">
+                        {shown.map((f) => (
+                            <Highlight
+                                {...controls}
+                                key={f.id}
+                                fact={f}
+                                library={library}
+                                edit={() => void edit(f)}
+                            />
+                        ))}
+                    </ul>
+                </>
+            )}
+        </>
+    );
 }

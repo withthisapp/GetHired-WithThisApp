@@ -575,6 +575,12 @@ Use **Job & resume** to paste a job description or select **Use page text**.
 The latter imports the selection or extracts page text locally. Check that
 only the intended job description is present before choosing **Analyze job**.
 Review quoted requirements, supporting bullets and questions about gaps.
+The panel counts required criteria backed by selected highlights separately
+from evidence left out of the resume. **Review evidence and impact** shows
+the original statements, their relevance and any exact outcome excerpts.
+Core experience comes first. Supporting highlights need a quoted requirement
+with a matching citation. Duplicate statements appear once. To add missing
+scale or results, update and confirm the source in Career profile.
 Use **Preview** or **Save PDF** directly from the job. Under **Resume text**,
 **Copy draft** copies work and project sections using the original bullet
 text. Choose **Edit tailored resume** to open an unsaved version with those
@@ -585,8 +591,8 @@ Review the selection before saving or exporting. No profile edits are made.
 The main process calls the [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
 with `gpt-6-luna` for classifications and evidence ranking. For writing and
 analysis, up to 100 confirmed bullet texts and titles are considered by Luna.
-Sol receives the top four bullets with their roles, organizations, dates and
-star preferences.
+Sol initially receives up to ten ranked bullets for job analysis or four
+for answers, with their roles, organizations, dates and star preferences.
 It can search the remaining ranked evidence twice, retrieving up to eight
 more bullets each time. Only evidence it has seen can be cited. Requests
 use the Responses API with `store: false`. Source notes and

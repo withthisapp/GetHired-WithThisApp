@@ -21,3 +21,5 @@ Track applications locally in List, Board and Insights. Review previous attempts
 Choose a default one- or two-page limit in the resume editor. New job analyses use that limit when selecting highlights.
 
 Preview, export and attach locally typeset LaTeX resumes. Choose Classic, Modern or Compact, check the PDF text and download the editable LaTeX project with its fonts.
+
+Review core resume evidence, supported requirements and quoted outcomes.
