@@ -6,7 +6,7 @@
  */
 
 import { strict as assert } from "node:assert";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -18,11 +18,12 @@ import { checkChat, checkProfile, checkSettings } from "./profile.ts";
 
 function session(app: ElectronApplication, shell: Page, storage: boolean) {
     const open = (name: string) => shell.locator("aside").getByRole("button", { name, exact: true }).click();
-    const current = (script: string) => app.evaluate(({ BrowserWindow }, script) => {
-        const view = BrowserWindow.getAllWindows()[0].contentView.children.at(-1) as Electron.WebContentsView;
-        const child = view.children.at(-1) as Electron.WebContentsView | undefined;
-        return (child ?? view).webContents.executeJavaScript(script, true);
-    }, script);
+    const current = (script: string) =>
+        app.evaluate(({ BrowserWindow }, testScript) => {
+            const view = BrowserWindow.getAllWindows()[0]!.contentView.children.at(-1) as Electron.WebContentsView;
+            const child = view.children.at(-1) as Electron.WebContentsView | undefined;
+            return (child ?? view).webContents.executeJavaScript(testScript, true);
+        }, script);
     const panel = shell.getByRole("region", { name: "Application assistant" });
     const action = (name: string) => shell.locator(".gh-bar").getByRole("button", { name, exact: true });
     const replace = (html: string) => current("document.body.innerHTML = " + JSON.stringify(html));
@@ -36,42 +37,58 @@ const profile = await mkdtemp(join(tmpdir(), "get-hired-smoke-"));
 
 async function run(reopen: boolean) {
     const app = await _electron.launch({
-        executablePath, args: ["--user-data-dir=" + profile, "--use-mock-keychain", resolve("scripts/testing/fixture.cjs")], timeout: 15000,
+        executablePath,
+        args: ["--user-data-dir=" + profile, "--use-mock-keychain", resolve("scripts/testing/fixture.cjs")],
+        timeout: 15000,
         chromiumSandbox: true,
     });
     try {
         const shell = await app.firstWindow({ timeout: 10000 });
         shell.setDefaultTimeout(6000);
-        const storage = await app.evaluate(async ({ safeStorage }) => await safeStorage.isAsyncEncryptionAvailable() &&
-            (process.platform !== "linux" || !["basic_text", "unknown"].includes(safeStorage.getSelectedStorageBackend())));
+        const storage = await app.evaluate(
+            async ({ safeStorage }) =>
+                (await safeStorage.isAsyncEncryptionAvailable()) &&
+                (process.platform !== "linux" ||
+                    !["basic_text", "unknown"].includes(safeStorage.getSelectedStorageBackend())),
+        );
         const desktopSession = session(app, shell, storage);
         const { open, current } = desktopSession;
         const major = await app.evaluate(() => process.versions.chrome.split(".")[0]);
         const home = "https://www.linkedin.com/jobs/search";
         async function waitForPage(url: string) {
-            await shell.waitForFunction(url =>
-                document.querySelector<HTMLInputElement>(".address input")?.value === url &&
-                document.querySelector('button[aria-label="Reload"]'), url);
+            await shell.waitForFunction(
+                (testUrl) =>
+                    document.querySelector<HTMLInputElement>(".address input")?.value === testUrl &&
+                    document.querySelector('button[aria-label="Reload"]'),
+                url,
+            );
         }
         async function checkAgent() {
-            const [request, agent] = await current("[decodeURIComponent(document.body.dataset.agent), navigator.userAgent]");
+            const [request, agent] = await current(
+                "[decodeURIComponent(document.body.dataset.agent), navigator.userAgent]",
+            );
             assert.equal(request, agent);
             assert.ok(agent.includes("Chrome/" + major + ".0.0.0"));
             assert.doesNotMatch(agent, /Electron\/|GetHired\//);
             return agent;
         }
         const linkedIn = shell.getByRole("button", { name: "LinkedIn Jobs", exact: true });
-        if (!reopen) await linkedIn.click();
+        if (!reopen) {
+            await linkedIn.click();
+        }
         await waitForPage(home);
         if (!reopen) {
-            await shell.evaluate(() => localStorage.setItem("assistant-contact-v1", JSON.stringify({ city: "Madison" })));
+            await shell.evaluate(
+                () => void localStorage.setItem("assistant-contact-v1", JSON.stringify({ city: "Madison" })),
+            );
             await shell.reload();
             await waitForPage(home);
             await shell.waitForFunction(() => localStorage.getItem("assistant-contact-v1") === null);
         }
         const agent = await checkAgent();
         // The local shell's CSP requires a separately emitted image.
-        await shell.getByRole("img", { name: "Get Hired with this app" })
+        await shell
+            .getByRole("img", { name: "Get Hired with this app" })
             .evaluate((image: HTMLImageElement) => image.decode());
         await checkSettings(desktopSession, profile, reopen);
         await checkProfile(desktopSession, reopen);
@@ -82,28 +99,86 @@ async function run(reopen: boolean) {
             assert.equal(await current('localStorage.getItem("example")'), "active");
             assert.equal((await shell.evaluate(() => window.career.readDetails()))?.city, "Chicago");
             const posting = "https://example.myworkdayjobs.com/job/Engineer_R42";
-            await shell.evaluate(url => window.browser.tab({ action: "new", url }), posting);
+            await shell.evaluate((url) => void window.browser.tab({ action: "new", url }), posting);
             await desktopSession.panel.getByText("Start autofill", { exact: true }).click();
             await waitForPage(posting + "/apply/applyManually");
             await desktopSession.panel.getByText(/1 field filled/).waitFor();
             assert.equal(await current("document.querySelector('input').value"), "Chicago");
+            await desktopSession.replace(
+                '<main><div data-automation-id="progressBar"><div data-automation-id="progressBarActiveStep">current step 1 of 5</div></div>' +
+                    '<div data-automation-id="jobApplicationPage"><h2>My Information</h2><input aria-label="City" value="Chicago">' +
+                    '<input type="checkbox" name="preferredCheck" aria-required="false"></div>' +
+                    '<button data-automation-id="pageFooterNextButton">Next</button></main>',
+            );
+            const step = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(step.kind === "fields" && step.next, JSON.stringify(step));
+            await current('document.querySelector("main button").setAttribute("form", "application")');
+            const unsafe = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(unsafe.kind === "fields" && !unsafe.next);
+            await current(`document.querySelector("main button").removeAttribute("form");
+                document.querySelector("[data-automation-id=jobApplicationPage]").replaceChildren()`);
+            const loading = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(loading.kind === "fields" && !loading.next && !loading.fields.length);
+            await current(`
+                document.querySelector("[data-automation-id=jobApplicationPage]").innerHTML =
+                    '<section data-automation-id="formField-">Upload a file*<div data-automation-id="attachments-FileUpload">' +
+                    '<input type="file" multiple style="display:none" data-automation-id="file-upload-input-ref">' +
+                    '<button type="button" data-automation-id="select-files" id="resumeAttachments--attachments">Select files</button></div></section>'`);
+            const upload = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(upload.kind === "fields" && upload.resume && upload.resumeRequired && !upload.next);
+            await current('document.querySelector("section").insertAdjacentHTML("beforeend", "<h3>Alerts Found</h3>")');
+            const rejected = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(rejected.kind === "fields" && rejected.step === upload.step && !rejected.next);
+            await current('document.querySelector("section h3").outerHTML = "<span>Resume.pdf</span>"');
+            const attached = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(attached.kind === "fields" && attached.resumeAttached && !attached.resume);
+            await current(`document.querySelector("section").insertAdjacentHTML("beforeend",
+                '<div role="alert" data-automation-id="ariaLiveMessage">Resume.pdf: Successfully Uploaded!</div>')`);
+            const receipt = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(receipt.kind === "fields" && receipt.resumeAttached && receipt.next);
+            await current(`document.querySelector('[role=alert]').textContent = "Resume.pdf: Upload failed"`);
+            const failure = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(failure.kind === "fields" && !failure.resumeAttached && !failure.next);
+            await current(`document.querySelector('section').innerHTML =
+                '<fieldset><legend>Teaching language*</legend>' +
+                '<button type="button" aria-haspopup="listbox" id="primaryQuestionnaire--123" aria-label=" Select One Required">Select One</button></fieldset>'`);
+            await current(`document.querySelector("section").insertAdjacentHTML("afterend",
+                '<section data-automation-id="formField-group"><legend>Current employment*</legend>' +
+                '<fieldset id="primaryQuestionnaire--group" data-automation-id="1-CheckboxGroup" aria-required="true">' +
+                '<input type="checkbox"><input type="checkbox"></fieldset></section>')`);
+            const questionnaire = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(
+                questionnaire.kind === "fields" &&
+                    questionnaire.fields.length === 2 &&
+                    !questionnaire.next &&
+                    questionnaire.fields.some(
+                        (f) => f.label === "Teaching language" && f.required && f.questionnaire,
+                    ) &&
+                    questionnaire.fields.some((f) => f.label === "Current employment" && f.required && f.siteOnly),
+                JSON.stringify(questionnaire),
+            );
             const records = (await shell.evaluate(() => window.assistant.track({ action: "list" }))).records!;
-            assert.equal(records.filter(row => row.url === posting && row.status === "Applying").length, 1);
+            assert.equal(records.filter((row) => row.url === posting && row.status === "Applying").length, 1);
             return;
         }
-        const shortcut = (key: string) => app.evaluate(({ BrowserWindow }, key) => {
-            const view = BrowserWindow.getAllWindows()[0].contentView.children.at(-1) as Electron.WebContentsView;
-            const modifier = process.platform === "darwin" ? "meta" : "control";
-            view.webContents.focus();
-            for (const type of ["keyDown", "keyUp"] as const) {
-                view.webContents.sendInputEvent({ type, keyCode: key, modifiers: [modifier] });
-            }
-        }, key);
+        const shortcut = (key: string) =>
+            app.evaluate(({ BrowserWindow }, testKey) => {
+                const view = BrowserWindow.getAllWindows()[0]!.contentView.children.at(-1) as Electron.WebContentsView;
+                const modifier = process.platform === "darwin" ? "meta" : "control";
+                view.webContents.focus();
+                for (const type of ["keyDown", "keyUp"] as const) {
+                    view.webContents.sendInputEvent({ type, keyCode: testKey, modifiers: [modifier] });
+                }
+            }, key);
         await shortcut("L");
         await shell.waitForFunction(() => {
             const input = document.activeElement;
-            return input instanceof HTMLInputElement && input.value.length > 0 &&
-                input.selectionStart === 0 && input.selectionEnd === input.value.length;
+            return (
+                input instanceof HTMLInputElement &&
+                input.value.length > 0 &&
+                input.selectionStart === 0 &&
+                input.selectionEnd === input.value.length
+            );
         });
         for (const name of ["Collapse sidebar", "Expand sidebar"]) {
             const toggle = shell.getByRole("button", { name });
@@ -112,9 +187,13 @@ async function run(reopen: boolean) {
             const area = await shell.locator(".gh-viewport").boundingBox();
             assert.ok(area);
             // The renderer reports the new layout to the main process asynchronously.
-            const bounds = () => app.evaluate(({ BrowserWindow }) =>
-                BrowserWindow.getAllWindows()[0].contentView.children.at(-1)!.getBounds());
-            for (let attempt = 0; attempt < 50 && (await bounds()).x !== area.x; attempt++) await delay(20);
+            const bounds = () =>
+                app.evaluate(({ BrowserWindow }) =>
+                    BrowserWindow.getAllWindows()[0]!.contentView.children.at(-1)!.getBounds(),
+                );
+            for (let attempt = 0; attempt < 50 && (await bounds()).x !== area.x; attempt++) {
+                await delay(20);
+            }
             assert.deepEqual(await bounds(), area);
         }
         await checkFields(desktopSession);
@@ -141,7 +220,9 @@ async function run(reopen: boolean) {
         const search = tabs.getByRole("button", { name: "Job search", exact: true });
         await employer.locator("img").evaluate((image: HTMLImageElement) => image.decode());
         await employer.dragTo(search);
-        await shell.waitForFunction(() => document.querySelector(".gh-tab-link")?.getAttribute("aria-label") === "Employer application");
+        await shell.waitForFunction(
+            () => document.querySelector(".gh-tab-link")?.getAttribute("aria-label") === "Employer application",
+        );
         await shortcut("1");
         await waitForPage("https://apply.example/form");
         assert.equal(await answer(), "application draft");
@@ -180,10 +261,34 @@ async function run(reopen: boolean) {
     }
 }
 
+async function verify(reopen: boolean) {
+    let failure: Error | undefined;
+    try {
+        await run(reopen);
+    } catch (error) {
+        failure = error instanceof Error ? error : new Error("Electron smoke test failed", { cause: error });
+    }
+    const mainError = await readFile(join(profile, "smoke-error.log"), "utf8").catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") {
+            return undefined;
+        }
+        throw error;
+    });
+    if (mainError) {
+        throw new Error(mainError, { cause: failure });
+    }
+
+    if (failure) {
+        throw failure;
+    }
+}
+
 try {
-    await run(false);
-    await run(true);
-    console.log("Verified sign-in isolation, application detection, panel drafts, field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, Environment shortcuts, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, resume consent, profile review, usage statistics, career profile review and restart persistence.");
+    await verify(false);
+    await verify(true);
+    console.log(
+        "Verified sign-in isolation, application detection, panel drafts, field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, Environment shortcuts, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, resume consent, profile review, usage statistics, career profile review and restart persistence.",
+    );
 } finally {
     await rm(profile, { recursive: true, force: true });
 }

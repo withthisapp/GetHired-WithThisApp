@@ -1,0 +1,111 @@
+/**
+ * @author GetHired Contributors
+ * @package UI Career
+ * @namespace Answers
+ * @description Row
+ */
+
+import { expiration, memoryIssue, type SavedAnswer } from "@get-hired/career-profile/answers";
+import { AnswerEditor } from "./editor.tsx";
+import type { AnswerState } from "./use-answers.ts";
+
+export function AnswerRow({
+    answer,
+    state,
+}: {
+    answer: SavedAnswer;
+    state: Pick<AnswerState, "editing" | "busy" | "checked" | "select" | "resolve" | "begin" | "edit" | "save">;
+}) {
+    const { editing, busy, checked, select, resolve, begin, edit, save } = state;
+    return (
+        <div className="cp-answer">
+            {!answer.proposed && (
+                <label className="cp-row">
+                    <input
+                        type="checkbox"
+                        style={{ width: "auto" }}
+                        checked={checked.includes(answer.id)}
+                        disabled={busy || !!editing || (!checked.includes(answer.id) && checked.length >= 500)}
+                        onChange={(e) =>
+                            void select(
+                                e.target.checked ? [...checked, answer.id] : checked.filter((id) => id !== answer.id),
+                            )
+                        }
+                    />
+                    Select for review
+                </label>
+            )}
+            <strong>{answer.question}</strong>
+            <small>
+                {answer.job ?? (answer.company ? "Only at " + answer.company : "Across jobs")}
+                {answer.review && " · Confirm every time"}
+            </small>
+            {answer.condition && <small>Only for this context · {answer.condition}</small>}
+            <small>
+                {answer.updated && "Updated " + new Date(answer.updated).toLocaleDateString()}
+                {Number.isFinite(expiration(answer))
+                    ? " · " +
+                      (memoryIssue(answer) === "expired" ? "Expired " : "Review by ") +
+                      new Date(expiration(answer)).toLocaleDateString()
+                    : " · No scheduled reminder"}
+            </small>
+            {editing?.id === answer.id ? (
+                <AnswerEditor
+                    editing={editing}
+                    busy={busy}
+                    edit={edit}
+                    save={save}
+                />
+            ) : (
+                <>
+                    <p>{answer.answer}</p>
+                    {answer.proposed && (
+                        <div className="cp-conflict">
+                            <strong>Answer changed on site</strong>
+                            <p>{answer.proposed}</p>
+                            <small>Reuse is paused. Which answer should I remember?</small>
+                            <div className="cp-row">
+                                <button
+                                    type="button"
+                                    disabled={busy || !!editing}
+                                    className="cp-link"
+                                    onClick={() => void resolve(answer, false)}
+                                >
+                                    Keep previous answer
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={busy || !!editing}
+                                    className="cp-link"
+                                    onClick={() => void resolve(answer, true)}
+                                >
+                                    Use new answer
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                    <div className="cp-row">
+                        <button
+                            type="button"
+                            className="cp-link"
+                            disabled={!!editing}
+
+                            onClick={() => void begin(answer, false)}
+                        >
+                            Edit answer
+                        </button>
+                        <button
+                            type="button"
+                            className="cp-link"
+                            disabled={!!editing}
+
+                            onClick={() => void begin(answer, true)}
+                        >
+                            Remove answer
+                        </button>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}

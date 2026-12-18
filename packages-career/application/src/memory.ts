@@ -8,28 +8,46 @@
 import { contactLimit } from "@get-hired/career-profile";
 import { defaultLifetime, memoryIssue, questionKey, type SavedAnswer } from "@get-hired/career-profile/answers";
 import {
-    contactMapping, direct, jobPreference, jobQuestion, localMapping, privacy, skillMenu, suggestedValue,
-    type Field, type Mapping, type Remember
+    contactMapping,
+    direct,
+    jobPreference,
+    jobQuestion,
+    localMapping,
+    privacy,
+    questionnaireField,
+    skillMenu,
+    suggestedValue,
+    type Field,
+    type Mapping,
+    type Remember,
 } from "./fields.ts";
 
-type Context = { employer: string; location?: string };
+type Context = { employer: string; location?: string | undefined };
 
 export function companyKey(job?: Context) {
     const employer = job?.employer.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
-    return employer && !/^(unknown|company|confidential|n\/a|employer|undisclosed)$/.test(employer) ? employer : undefined;
+    return employer && !/^(unknown|company|confidential|n\/a|employer|undisclosed)$/.test(employer)
+        ? employer
+        : undefined;
 }
 
 function locationBound(text: string) {
-    return /\b(relocat\w*|commut\w*|hybrid|on[ -]?site|in[ -]?office|(?<!microsoft )office|remote|travel|work location|days? (per|a|each) week)\b|通勤|搬迁|到岗|出差|远程/i.test(text);
+    return /\b(relocat\w*|commut\w*|hybrid|on[ -]?site|in[ -]?office|(?<!microsoft )office|remote|travel|work location|days? (per|a|each) week)\b|通勤|搬迁|到岗|出差|远程/i.test(
+        text,
+    );
 }
 
 // Keep context local. A different office, schedule or qualifying instruction
 // must not inherit a generic yes/no answer, even if the label is identical.
 export function answerCondition(field: Field, job?: Context, jobOnly = false) {
-    const parts = [field.group, field.help].filter(Boolean).map(s => questionKey(s!))
-        .filter(s => s && s !== questionKey(field.label));
+    const parts = [field.group, field.help]
+        .filter(Boolean)
+        .map((s) => questionKey(s!))
+        .filter((s) => s && s !== questionKey(field.label));
     if (!jobOnly && locationBound([field.label, ...parts].join(" "))) {
-        if (!job?.location?.trim()) return undefined;
+        if (!job?.location?.trim()) {
+            return undefined;
+        }
         parts.unshift(questionKey(job.location));
     }
     return parts.join(" · ");
@@ -37,95 +55,247 @@ export function answerCondition(field: Field, job?: Context, jobOnly = false) {
 
 // A follow-up without its preceding answer has no standalone meaning.
 function dependent(field: Pick<Field, "label" | "group" | "help" | "decision">) {
-    return field.decision?.scope === "dependent" ||
-        /\bif (?:yes|no|so|other|selected)\b|other[,: ]+please specify|如(?:选|果选择)[是否]/i.test([field.label, field.group, field.help].join(" "));
+    return (
+        field.decision?.scope === "dependent" ||
+        /\bif (?:yes|no|so|other|selected)\b|other[,: ]+please specify|如(?:选|果选择)[是否]/i.test(
+            [field.label, field.group, field.help].join(" "),
+        )
+    );
 }
 
 export function semanticCandidate(item: SavedAnswer) {
-    return !item.review && !item.jobId && !item.company && !item.condition && !memoryIssue(item) &&
-        !dependent({ label: item.question }) && !locationBound(item.question) && !jobQuestion(item.question) && !privacy({ label: item.question });
+    return (
+        !item.review &&
+        !item.jobId &&
+        !item.company &&
+        !item.condition &&
+        !memoryIssue(item) &&
+        !dependent({ label: item.question }) &&
+        !locationBound(item.question) &&
+        !jobQuestion(item.question) &&
+        !privacy({ label: item.question })
+    );
 }
 
 // Only an explicit change of calendar weeks to days (or the inverse) can
 // be computed here. Business days and rounded durations need an applicant.
 export function comparisonKind(field: Field, question: string): "equivalent" | "convertible" | undefined {
-    if (dependent(field) || jobQuestion(field.label) || answerCondition(field) !== "" || privacy(field)) return;
-    const units = (label: string) => Array.from(label.toLowerCase().matchAll(/\b(hour|day|week|month|year)s?\b|小时|天|周|月|年/g),
-        match => match[1] ?? match[0]).sort().join(",");
-    const from = units(question), to = units(field.label);
+    if (dependent(field) || jobQuestion(field.label) || answerCondition(field) !== "" || privacy(field)) {
+        return;
+    }
+    const units = (label: string) =>
+        Array.from(
+            label.toLowerCase().matchAll(/\b(hour|day|week|month|year)s?\b|小时|天|周|月|年/g),
+            (match) => match[1] ?? match[0],
+        )
+            .sort()
+            .join(",");
+    const from = units(question),
+        to = units(field.label);
     const business = /business|working|workdays?|weekdays?|工作日/i;
-    if (business.test(question) !== business.test(field.label)) return;
-    if (from === to) return "equivalent";
-    if (!["text", "number", "select"].includes(field.kind) ||
-        /business|working|workdays?|weekdays?|per (day|week)|工作日/i.test(question + " " + field.label)) return;
-    if (from === "week" && to === "day" || from === "day" && to === "week") return "convertible";
+    if (business.test(question) !== business.test(field.label)) {
+        return;
+    }
+    if (from === to) {
+        return "equivalent";
+    }
+    if (
+        !["text", "number", "select"].includes(field.kind) ||
+        /business|working|workdays?|weekdays?|per (day|week)|工作日/i.test(question + " " + field.label)
+    ) {
+        return;
+    }
+    if ((from === "week" && to === "day") || (from === "day" && to === "week")) {
+        return "convertible";
+    }
+
+    return undefined;
 }
 
 export function savedValue(field: Field, saved: SavedAnswer, mapping?: Mapping) {
-    if (questionKey(saved.question) === questionKey(field.label)) return suggestedValue(field, saved.answer);
-    if (typeof mapping !== "object" || mapping.answerId !== saved.id || !semanticCandidate(saved)) return "";
+    if (questionKey(saved.question) === questionKey(field.label)) {
+        return suggestedValue(field, saved.answer);
+    }
+    if (typeof mapping !== "object" || mapping.answerId !== saved.id || !semanticCandidate(saved)) {
+        return "";
+    }
     const kind = comparisonKind(field, saved.question);
-    if (!mapping.convert) return kind === "equivalent" ? suggestedValue(field, saved.answer) : "";
-    if (kind !== "convertible" || !/^\d+$/.test(saved.answer.trim())) return "";
+    if (!mapping.convert) {
+        return kind === "equivalent" ? suggestedValue(field, saved.answer) : "";
+    }
+    if (kind !== "convertible" || !/^\d+$/.test(saved.answer.trim())) {
+        return "";
+    }
     const count = Number(saved.answer);
     const result = /\bweeks?\b/i.test(saved.question) ? count * 7 : count / 7;
     return Number.isSafeInteger(count) && Number.isSafeInteger(result) ? suggestedValue(field, String(result)) : "";
 }
 
-export function memoryTarget(field: Field, answers: SavedAnswer[], scope: Remember, jobId?: string,
-    job?: Context, mapping?: Mapping) {
+export function memoryTarget(
+    field: Field,
+    answers: SavedAnswer[],
+    scope: Remember,
+    jobId?: string,
+    job?: Context,
+    mapping?: Mapping,
+) {
     const condition = answerCondition(field, job, scope === "job");
     const company = scope === "company" ? companyKey(job) : undefined;
-    if (condition === undefined || scope === "company" && !company || scope === "job" && !jobId) return;
+    if (condition === undefined || (scope === "company" && !company) || (scope === "job" && !jobId)) {
+        return;
+    }
     const review = privacy(field) === "review";
     const key = questionKey(field.label);
-    const exact = answers.find(a => a.review === review && questionKey(a.question) === key &&
-        a.jobId === (scope === "job" ? jobId : undefined) && a.company === company && (a.condition ?? "") === condition);
-    const semantic = scope === "shared" && typeof mapping === "object" ?
-        answers.find(a => a.id === mapping.answerId && semanticCandidate(a) && !mapping.convert && comparisonKind(field, a.question) === "equivalent") : undefined;
+    const exact = answers.find(
+        (a) =>
+            a.review === review &&
+            questionKey(a.question) === key &&
+            a.jobId === (scope === "job" ? jobId : undefined) &&
+            a.company === company &&
+            (a.condition ?? "") === condition,
+    );
+    const semantic =
+        scope === "shared" && typeof mapping === "object"
+            ? answers.find(
+                  (a) =>
+                      a.id === mapping.answerId &&
+                      semanticCandidate(a) &&
+                      !mapping.convert &&
+                      comparisonKind(field, a.question) === "equivalent",
+              )
+            : undefined;
     return { company, condition, previous: exact ?? semantic };
 }
 
 export function savedForField(field: Field, answers: SavedAnswer[], jobId?: string, mapping?: Mapping, job?: Context) {
     const contact = contactMapping(mapping);
-    if (mapping === "manual" || dependent(field) || field.section || privacy(field) === "manual" || skillMenu(field) || contact && !jobPreference(contact)) return;
+    if (
+        questionnaireField(field) ||
+        mapping === "manual" ||
+        dependent(field) ||
+        field.section ||
+        privacy(field) === "manual" ||
+        skillMenu(field) ||
+        (contact && !jobPreference(contact))
+    ) {
+        return;
+    }
     const specific = memoryTarget(field, answers, "job", jobId)?.previous;
-    if (specific) return specific;
-    if (field.decision?.scope === "job" || mapping === "question" || mapping === "jobPreference" || jobQuestion(field.label) || privacy(field) === "review" && /visa|sponsor|work|permit|授权|许可|签证/i.test(field.label)) return;
+    if (specific) {
+        return specific;
+    }
+    if (
+        field.decision?.scope === "job" ||
+        mapping === "question" ||
+        mapping === "jobPreference" ||
+        jobQuestion(field.label) ||
+        (privacy(field) === "review" && /visa|sponsor|work|permit|授权|许可|签证/i.test(field.label))
+    ) {
+        return;
+    }
     const company = memoryTarget(field, answers, "company", jobId, job)?.previous;
-    if (company) return company;
-    if (contact || field.decision?.scope === "company" || mapping === "companyPreference") return;
+    if (company) {
+        return company;
+    }
+    if (contact || field.decision?.scope === "company" || mapping === "companyPreference") {
+        return;
+    }
     const shared = memoryTarget(field, answers, "shared", jobId, job, mapping)?.previous;
-    if (shared) return shared;
+    if (shared) {
+        return shared;
+    }
     // A converted suggestion can be read but never edited in the original unit.
-    if (typeof mapping === "object" && mapping.convert)
-        return answers.find(item => item.id === mapping.answerId && !!savedValue(field, item, mapping));
+    if (typeof mapping === "object" && mapping.convert) {
+        return answers.find((item) => item.id === mapping.answerId && !!savedValue(field, item, mapping));
+    }
+
+    return undefined;
 }
 
 export function memoryAdvice(field: Field, mapping?: Mapping) {
     const contact = contactMapping(mapping);
     const decision = field.decision;
     const duration = decision?.lifetime ?? (mapping === "temporaryPreference" ? "90" : defaultLifetime(field.label));
-    const scope: Remember = privacy(field) || jobQuestion(field.label) || mapping === "jobPreference" || mapping === "question" ||
-        contact === "source" || contact === "referrer" || decision?.scope === "job" || decision?.scope === "dependent" ||
-        !decision?.scope && field.kind === "textarea" && (!mapping || mapping === "ask") ? "job" :
-        mapping === "companyPreference" || decision?.scope === "company" || locationBound(field.label) || contact === "workLocation" ? "company" : contact ?? "shared";
-    const reason = scope === "company" ? "Workplace or employer-specific preference" :
-        scope === "job" ? "Depends on this application" : contact ? "Personal details" :
-            duration !== "always" ? "May change over time" : mapping === "fact" ? "Reusable fact" : "General preference";
+    let scope: Remember;
+    if (
+        privacy(field) ||
+        jobQuestion(field.label) ||
+        mapping === "jobPreference" ||
+        mapping === "question" ||
+        contact === "source" ||
+        contact === "referrer" ||
+        decision?.scope === "job" ||
+        decision?.scope === "dependent" ||
+        (!decision?.scope && field.kind === "textarea" && (!mapping || mapping === "ask"))
+    ) {
+        scope = "job";
+    } else if (
+        mapping === "companyPreference" ||
+        decision?.scope === "company" ||
+        locationBound(field.label) ||
+        contact === "workLocation"
+    ) {
+        scope = "company";
+    } else {
+        scope = contact ?? "shared";
+    }
+    let reason;
+    if (scope === "company") {
+        reason = "Workplace or employer-specific preference";
+    } else if (scope === "job") {
+        reason = "Depends on this application";
+    } else if (contact) {
+        reason = "Personal details";
+    } else if (duration !== "always") {
+        reason = "May change over time";
+    } else if (mapping === "fact") {
+        reason = "Reusable fact";
+    } else {
+        reason = "General preference";
+    }
     return { scope, reason, duration };
 }
 
 // Panel edits and trusted site changes use the same decision. Never widen a
 // scoped answer just because the job or its employer could not be identified.
-export function automaticMemory(field: Field, policy: ReturnType<typeof fieldPolicy>, value: string,
-    job?: Context & { id: string }, saved?: SavedAnswer) {
-    if (dependent(field) || policy.manual || policy.review || field.unverified || typeof policy.mapping === "object" && policy.mapping.confirm) return;
+export function automaticMemory(
+    field: Field,
+    policy: ReturnType<typeof fieldPolicy>,
+    value: string,
+    job?: Context & { id: string },
+    saved?: SavedAnswer,
+) {
+    if (
+        dependent(field) ||
+        policy.manual ||
+        policy.review ||
+        field.unverified ||
+        (typeof policy.mapping === "object" && policy.mapping.confirm)
+    ) {
+        return;
+    }
     const advice = memoryAdvice(field, policy.mapping);
-    const preferred = saved ? saved.jobId ? "job" : saved.company ? "company" : "shared" : advice.scope;
+    let preferred: Remember;
+    if (saved) {
+        if (saved.jobId) {
+            preferred = "job";
+        } else if (saved.company) {
+            preferred = "company";
+        } else {
+            preferred = "shared";
+        }
+    } else {
+        preferred = advice.scope;
+    }
     const allowed = (scope: Remember) => policy.canSave(scope, value, job?.id, job);
-    if (allowed(preferred)) return preferred;
-    if (preferred === "company" && allowed("job")) return "job";
+    if (allowed(preferred)) {
+        return preferred;
+    }
+    if (preferred === "company" && allowed("job")) {
+        return "job";
+    }
+
+    return undefined;
 }
 
 // Resolve from the current field on every write. A model can narrow the
@@ -133,56 +303,119 @@ export function automaticMemory(field: Field, policy: ReturnType<typeof fieldPol
 export function fieldPolicy(field: Field, match?: Mapping) {
     const local = localMapping(field);
     const fixed = direct(field, local);
-    const mapping = !privacy(field) && !field.section && field.kind === "textarea" && /^additional information$/i.test(field.label) ?
-        "question" : fixed ? local : dependent(field) ? "ask" : match ?? local;
+    let mapping: Mapping | undefined;
+    if (questionnaireField(field) && privacy(field) !== "manual") {
+        mapping = "ask";
+    } else if (
+        !privacy(field) &&
+        !field.section &&
+        field.kind === "textarea" &&
+        /^additional information$/i.test(field.label)
+    ) {
+        mapping = "question";
+    } else if (fixed) {
+        mapping = local;
+    } else if (dependent(field)) {
+        mapping = "ask";
+    } else {
+        mapping = match ?? local;
+    }
     const protectedField = privacy(field);
     const review = protectedField === "review" && !field.section;
-    const manual = mapping === "manual" && !review || field.kind === "select" && mapping === "question";
+    const manual = (mapping === "manual" && !review) || (field.kind === "select" && mapping === "question");
     const contact = contactMapping(mapping);
     const skill = skillMenu(field);
     const allowAI = !field.section && !protectedField && !manual && !fixed;
     const allowDraft = allowAI && field.kind !== "select" && (mapping === "question" || !mapping);
     const memoryScopes: Remember[] = [];
-    if (!field.section && !manual && !skill && !dependent(field)) {
+    if (!questionnaireField(field) && !field.section && !manual && !skill && !dependent(field)) {
         if (contact) {
             memoryScopes.push(contact);
             if (jobPreference(contact)) {
-                if (!jobQuestion(field.label)) memoryScopes.push("company");
+                if (!jobQuestion(field.label)) {
+                    memoryScopes.push("company");
+                }
                 memoryScopes.push("job");
             }
         } else {
-            if (!jobQuestion(field.label) && !review && mapping !== "jobPreference") memoryScopes.push("company");
-            if (!jobQuestion(field.label) && mapping !== "jobPreference" && !(review && /visa|sponsor|work|permit|授权|许可|签证/i.test(field.label))) memoryScopes.push("shared");
+            if (!jobQuestion(field.label) && !review && mapping !== "jobPreference") {
+                memoryScopes.push("company");
+            }
+            if (
+                !jobQuestion(field.label) &&
+                mapping !== "jobPreference" &&
+                !(review && /visa|sponsor|work|permit|授权|许可|签证/i.test(field.label))
+            ) {
+                memoryScopes.push("shared");
+            }
             memoryScopes.push("job");
         }
     }
     const limit = Math.min(5000, field.limit ?? 5000);
-    function valid(value: string) { return !!value.trim() && value.length <= limit; }
+    function valid(value: string) {
+        return !!value.trim() && value.length <= limit;
+    }
     return {
-        mapping, contact, skill, manual, review, memoryScopes,
-        allowMatch: mapping !== "question" && !match && !fixed && !protectedField && !skill && !field.decision && !dependent(field),
-        allowDraft, showDraft: allowDraft && (mapping === "question" || field.kind === "textarea"),
+        mapping,
+        contact,
+        skill,
+        manual,
+        review,
+        memoryScopes,
+        allowMatch:
+            !questionnaireField(field) &&
+            mapping !== "question" &&
+            !match &&
+            !fixed &&
+            !protectedField &&
+            !skill &&
+            !field.decision &&
+            !dependent(field),
+        allowDraft,
+        showDraft: allowDraft && (mapping === "question" || field.kind === "textarea"),
         canSave(scope: Remember, value: string, jobId?: string, job?: Context) {
-            return (field.decision?.scope !== "job" || scope === "job") &&
+            return (
+                (field.decision?.scope !== "job" || scope === "job") &&
                 (field.decision?.scope !== "company" || scope === "company" || scope === "job") &&
-                memoryScopes.includes(scope) && valid(value) && (scope !== "job" || !!jobId) &&
-                (scope !== "company" || !!jobId && !!companyKey(job)) &&
-                (scope !== "shared" && scope !== "company" || answerCondition(field, job) !== undefined) &&
-                (!contact || value.length <= contactLimit);
+                memoryScopes.includes(scope) &&
+                valid(value) &&
+                (scope !== "job" || !!jobId) &&
+                (scope !== "company" || (!!jobId && !!companyKey(job))) &&
+                ((scope !== "shared" && scope !== "company") || answerCondition(field, job) !== undefined) &&
+                (!contact || value.length <= contactLimit)
+            );
         },
         canFill(value: string, confirmed = false) {
             return !manual && (!review || confirmed) && valid(value);
         },
         canBatch(value: string, saved?: SavedAnswer, pending?: Remember, reuse = false) {
-            if (typeof mapping === "object" && (mapping.confirm || !saved)) return false;
+            if (typeof mapping === "object" && (mapping.confirm || !saved)) {
+                return false;
+            }
             if (saved) {
-                if (!reuse || saved.review || memoryIssue(saved) || dependent(field) || savedValue(field, saved, mapping) !== value) return false;
-                if (field.kind === "number" && !/^-?\d+(\.\d+)?$/.test(value)) return false;
+                if (
+                    !reuse ||
+                    saved.review ||
+                    memoryIssue(saved) ||
+                    dependent(field) ||
+                    savedValue(field, saved, mapping) !== value
+                ) {
+                    return false;
+                }
+                if (field.kind === "number" && !/^-?\d+(\.\d+)?$/.test(value)) {
+                    return false;
+                }
             }
             // Category uncertainty cannot invalidate an independently verified
             // exact answer. Unmatched values still require an explicit edit.
-            return (mapping !== "ask" || !!saved && questionKey(saved.question) === questionKey(field.label)) &&
-                !manual && !review && !pending && !field.unverified && valid(value);
+            return (
+                (mapping !== "ask" || (!!saved && questionKey(saved.question) === questionKey(field.label))) &&
+                !manual &&
+                !review &&
+                !pending &&
+                !field.unverified &&
+                valid(value)
+            );
         },
     };
 }

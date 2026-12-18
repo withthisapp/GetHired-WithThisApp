@@ -1,0 +1,95 @@
+/**
+ * @author GetHired Contributors
+ * @package Desktop
+ * @namespace Main_Controls
+ * @description Scan
+ */
+
+import type { Field } from "@get-hired/career-application";
+import type { Operation } from "./operation.ts";
+
+export type Edit = { field: Field; value: string; url: string; fingerprint: string };
+
+// The isolated world retains DOM identities and trusted edits for one posting.
+export function beginScan(operation: Operation, applying: boolean, identityStep: string, posting?: string) {
+    const world = globalThis as typeof globalThis & {
+        rejected?: WeakSet<Element>;
+        fieldIds?: WeakMap<Element, { id: string; fingerprint: string }> | undefined;
+        fieldPosting?: string | undefined;
+        answerChanges?: Map<string, unknown>;
+        watchedAnswers?: WeakMap<Element, AbortController>;
+        listening?: boolean;
+        changed?: Map<Element, Edit>;
+        watch?: WeakMap<Element, { fingerprint: string; id: string; read: () => Edit | undefined }> | undefined;
+    };
+    if (world.fieldPosting !== posting) {
+        world.fieldPosting = posting;
+        world.rejected = new WeakSet();
+        world.fieldIds = world.watch = undefined;
+        world.changed?.clear();
+    }
+    if (operation.action === "scan" && operation.learn && applying && !world.listening) {
+        world.changed = new Map();
+        world.listening = true;
+        function record(event: Event) {
+            const target = event.target;
+            if (
+                !event.isTrusted ||
+                !(
+                    target instanceof HTMLInputElement ||
+                    target instanceof HTMLSelectElement ||
+                    target instanceof HTMLTextAreaElement
+                )
+            ) {
+                return;
+            }
+            // A scripted radio click also generates a trusted change. Only the
+            // click itself distinguishes it from a user's choice.
+            if ((target.type === "radio") !== (event.type === "click")) {
+                return;
+            }
+            const changed = world.changed;
+            if (!changed) {
+                return;
+            }
+            changed.delete(target);
+            const edit = world.watch?.get(target)?.read();
+            if (edit && changed.size < 100) {
+                changed.set(target, edit);
+            }
+        }
+        document.addEventListener("change", record, true);
+        document.addEventListener("click", record, true);
+    }
+    const learning = operation.action === "scan" && operation.learn && applying;
+    const prior = world.watch;
+    const learned: { field: Field; value: string }[] = [];
+    if (operation.action === "scan" && operation.learn !== undefined) {
+        world.watch = learning ? new WeakMap() : undefined;
+        // A site can remove the whole step synchronously in its change handler.
+        // Keep only edits verified before removal in the same document and posting.
+        if (learning) {
+            for (const [node, edit] of world.changed ?? []) {
+                if (!node.isConnected && edit.url === location.href) {
+                    learned.push({ field: edit.field, value: edit.value });
+                }
+            }
+        }
+        if (!learning) {
+            world.changed?.clear();
+        }
+    }
+    const ids = (world.fieldIds ??= new WeakMap());
+    function identify(element: Element, fingerprint: string) {
+        fingerprint = identityStep + fingerprint;
+        let identity = ids.get(element);
+        if (identity?.fingerprint !== fingerprint) {
+            identity = { id: crypto.randomUUID(), fingerprint };
+            ids.set(element, identity);
+        }
+        return identity.id;
+    }
+    const rejected = (world.rejected ??= new WeakSet());
+
+    return { world, ids, identify, rejected, learning, prior, learned };
+}

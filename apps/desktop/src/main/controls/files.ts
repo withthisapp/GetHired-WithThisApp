@@ -6,105 +6,155 @@
  */
 
 import type { ControlRuntime } from "./runtime.ts";
+import type { createUpload } from "./upload.ts";
 
-export function createFiles(runtime: ControlRuntime) {
-    const { area, platform, applying, operation, visible, fields, count, identify, siteError,
-        headings, errorTitle, notify, wait, world, posting, ids } = runtime;
+export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof createUpload>) {
+    const { busy, failed, workdayGroup, success, receipt, attach } = upload;
+    const { area, platform, applying, operation, visible, fields, count, identify, siteError, ids } = runtime;
     const files: { element: HTMLInputElement; label: string; required: boolean }[] = [];
 
+    let workdayAttached = false;
+    let workdayPending = false;
     function inspect(element: HTMLInputElement, label: string, meta: ReturnType<ControlRuntime["metadata"]>) {
-        if (element.id === "cover_letter") label = "Cover Letter";
-        const upload = element.closest(".file-upload__wrapper")?.parentElement;
-        if (upload?.innerText.split("\n")[0]?.includes("*")) meta.required = true;
+        if (element.id === "cover_letter") {
+            label = "Cover Letter";
+        }
+        const wrapperParent = element.closest(".file-upload__wrapper")?.parentElement;
+        if (wrapperParent?.innerText.split("\n")[0]?.includes("*")) {
+            meta.required = true;
+        }
         const hint = [label, element.name, element.id, element.getAttribute("data-automation-id")].join(" ");
-        const wrapper = element.closest('[data-automation-id="resumeUpload"],.resume-upload,[data-qa="resume-upload"]');
-        if (applying && (visible(element) || Array.from(element.labels ?? []).some(visible) || wrapper && visible(wrapper)) &&
-            !element.closest('[hidden],[inert],[aria-hidden=true]') && !element.multiple &&
-            (/resume|résumé|\bcv\b|简历/i.test(hint) || wrapper) && !/cover|letter|photo|portfolio/i.test(hint) &&
-            (!element.accept || /pdf|\*\/\*/i.test(element.accept))) files.push({ element, label: hint, required: meta.required });
-        else if (applying && visible(element.closest(".ashby-application-form-field-entry,.field") ?? element) &&
-            /cover letter|portfolio/i.test(label) && fields.length < 100) {
-            if (element.files?.length && (siteError || element.matches('[aria-invalid=true]'))) {
+        const documents = workdayGroup(element);
+        if (documents && applying && visible(documents)) {
+            if (receipt(documents, "Resume.pdf")) {
+                workdayAttached = true;
+                return;
+            }
+            if (
+                documents.querySelector(busy + "," + failed) ||
+                element.files?.length ||
+                /\.(pdf|docx?|rtf|txt)\b/i.test(documents.innerText)
+            ) {
+                workdayPending = true;
+                return;
+            }
+            meta.required ||= /\*|\brequired\b/i.test(documents.innerText);
+        }
+        const wrapper =
+            documents ??
+            element.closest('[data-automation-id="resumeUpload"],.resume-upload,[data-qa="resume-upload"]');
+        if (
+            applying &&
+            (visible(element) || Array.from(element.labels ?? []).some(visible) || (wrapper && visible(wrapper))) &&
+            !element.closest("[hidden],[inert],[aria-hidden=true]") &&
+            (!element.multiple || documents) &&
+            (/resume|résumé|\bcv\b|简历/i.test(hint) || wrapper) &&
+            !/cover|letter|photo|portfolio/i.test(hint) &&
+            (!element.accept || /pdf|\*\/\*/i.test(element.accept))
+        ) {
+            files.push({ element, label: hint, required: meta.required });
+        } else if (
+            applying &&
+            visible(element.closest(".ashby-application-form-field-entry,.field") ?? element) &&
+            /cover letter|portfolio/i.test(label) &&
+            fields.length < 100
+        ) {
+            if (element.files?.length && (siteError || element.matches("[aria-invalid=true]"))) {
                 fields.push({
-                    id: identify(element, "unverifiedFile"), label, ...meta, kind: "file", unverified: true,
-                    siteOnly: true, autocomplete: "", options: []
+                    id: identify(element, "unverifiedFile"),
+                    label,
+                    ...meta,
+                    kind: "file",
+                    unverified: true,
+                    siteOnly: true,
+                    autocomplete: "",
+                    options: [],
                 });
-            } else if (element.files?.length) count(meta.required);
-            else {
-                const letter = /^cover letter$/i.test(label) && !element.multiple && !wrapper &&
-                    !element.closest("[hidden],[inert],[aria-hidden=true]") && !/resume|résumé|\bcv\b|photo|portfolio/i.test(hint) &&
+            } else if (element.files?.length) {
+                count(meta.required);
+            } else {
+                const letter =
+                    /^cover letter$/i.test(label) &&
+                    !element.multiple &&
+                    !wrapper &&
+                    !element.closest("[hidden],[inert],[aria-hidden=true]") &&
+                    !/resume|résumé|\bcv\b|photo|portfolio/i.test(hint) &&
                     (!element.accept || /pdf|\*\/\*/i.test(element.accept));
                 const id = identify(element, JSON.stringify(["attachment", hint, element.accept, letter]));
-                if (letter && operation.action === "upload" && operation.letter && operation.id === id)
+                if (letter && operation.action === "upload" && operation.letter && operation.id === id) {
                     return attach(element, operation.pdf, "Cover Letter.pdf");
-                fields.push({ id, label, ...meta, letter, kind: "file", autocomplete: "", options: [], siteOnly: true });
+                }
+                fields.push({
+                    id,
+                    label,
+                    ...meta,
+                    letter,
+                    kind: "file",
+                    autocomplete: "",
+                    options: [],
+                    siteOnly: true,
+                });
             }
         }
-    }
 
-    // Greenhouse replaces the input during an upload. A progress indicator
-    // or a detached FileList is not a receipt from the live form.
-    function receipt(group: Element, name: string) {
-        return area.contains(group) && visible(group) && !group.querySelector('[role=progressbar],[role=alert],[aria-invalid=true]') &&
-            Array.from(group.querySelectorAll<HTMLElement>("*")).some(node => visible(node) && node.innerText?.trim() === name);
-    }
-    async function attach(element: HTMLInputElement, pdf: string, name: string) {
-        const originalURL = location.href;
-        const group = platform === "Greenhouse" ? element.closest(".file-upload[role=group]") : null;
-        const bytes = Uint8Array.from(atob(pdf), char => char.charCodeAt(0));
-        const transfer = new DataTransfer();
-        transfer.items.add(new File([bytes], name, { type: "application/pdf" }));
-        element.files = transfer.files;
-        notify(element);
-        for (let i = 0; i < 30; i++) {
-            await wait(platform === "Ashby" ? 450 : 150);
-            if (headings().some(errorTitle) || location.href !== originalURL || world.fieldPosting !== posting || !area.isConnected) return false;
-            if (area.contains(element) && !element.matches(':invalid,[aria-invalid=true]') &&
-                element.files.length === 1 && element.files[0].name === name && element.files[0].size === bytes.length &&
-                !group?.querySelector('[role=progressbar],[role=alert]')) return true;
-            if (!group || !area.contains(group)) return false;
-            if (receipt(group, name)) return true;
-            if (!group.querySelector('[role=progressbar]')) return false;
-        }
-        return false;
+        return undefined;
     }
 
     function finish() {
-        let resumeAttached = false;
-        let pendingUpload = false;
+        let resumeAttached = workdayAttached;
+        let pendingUpload = workdayPending;
         if (platform === "Greenhouse" && applying) {
-            for (const group of area.querySelectorAll('.file-upload[role=group]')) {
-                if (!visible(group) || group.querySelector('input[type=file]')) continue;
+            for (const group of area.querySelectorAll(".file-upload[role=group]")) {
+                if (!visible(group) || group.querySelector("input[type=file]")) {
+                    continue;
+                }
                 const label = group.getAttribute("aria-labelledby");
                 const letter = label === "upload-label-cover_letter";
-                if (!letter && label !== "upload-label-resume") continue;
-                const required = group.matches('[aria-required=true]');
+                if (!letter && label !== "upload-label-resume") {
+                    continue;
+                }
+                const required = group.matches("[aria-required=true]");
                 if (receipt(group, letter ? "Cover Letter.pdf" : "Resume.pdf")) {
-                    if (letter) count(required);
-                    else resumeAttached = true;
-                } else if (group.querySelector('[role=progressbar],[role=alert]')) {
+                    if (letter) {
+                        count(required);
+                    } else {
+                        resumeAttached = true;
+                    }
+                } else if (group.querySelector(busy + "," + failed)) {
                     pendingUpload = true;
-                    if (letter && fields.length < 100) fields.push({
-                        id: identify(group, "pendingLetter"), label: "Cover Letter",
-                        kind: "file", required, siteOnly: true, unverified: true, autocomplete: "", options: []
-                    });
+                    if (letter && fields.length < 100) {
+                        fields.push({
+                            id: identify(group, "pendingLetter"),
+                            label: "Cover Letter",
+                            kind: "file",
+                            required,
+                            siteOnly: true,
+                            unverified: true,
+                            autocomplete: "",
+                            options: [],
+                        });
+                    }
                 }
             }
         }
         let resume: string | undefined;
         if (files.length === 1) {
-            const { element, label } = files[0];
-            if (element.files?.length) ids.delete(element);
-            else {
+            const { element, label } = files[0]!;
+            if (element.files?.length) {
+                ids.delete(element);
+            } else {
                 resume = identify(element, JSON.stringify(["resume", label, element.accept]));
-                if (operation.action === "upload" && !operation.letter && resume === operation.id)
+                if (operation.action === "upload" && !operation.letter && resume === operation.id) {
                     return attach(element, operation.pdf, "Resume.pdf");
+                }
             }
         }
         return {
-            resume, pendingUpload, resumeRequired: files.length === 1 && files[0].required,
-            resumeAttached: !siteError && (resumeAttached || files.length === 1 && !!files[0].element.files?.length)
+            resume,
+            pendingUpload,
+            resumeRequired: files.length === 1 && !!files[0]?.required,
+            resumeAttached: !siteError && (resumeAttached || (files.length === 1 && !!files[0]?.element.files?.length)),
         };
     }
-    return { inspect, finish };
+    return { inspect, finish, success };
 }

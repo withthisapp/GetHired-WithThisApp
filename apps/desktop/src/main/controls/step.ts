@@ -1,0 +1,218 @@
+/**
+ * @author GetHired Contributors
+ * @package Desktop
+ * @namespace Main_Controls
+ * @description Step
+ */
+
+import type { AddRow } from "@get-hired/career-application";
+import type { Control, ControlRuntime } from "./runtime.ts";
+import type { createMenus } from "./menus.ts";
+import type { createFiles } from "./files.ts";
+
+// Runs in the page after all controls are inspected. A step may advance
+// only if the live form still satisfies every navigation check.
+export function inspectStep(
+    runtime: ControlRuntime,
+    kind: string,
+    totals: Record<AddRow["section"], number>,
+    controls: Control[],
+    files: ReturnType<typeof createFiles>,
+    selected: ReturnType<typeof createMenus>["selected"],
+    optionalPreference: (node: Element) => boolean,
+) {
+    const {
+        area,
+        platform,
+        applying,
+        operation,
+        world,
+        ids,
+        identify,
+        visible,
+        available,
+        fields,
+        labelOf,
+        siteError,
+        heading,
+        step,
+        classify,
+        sectionOf,
+        learning,
+        learned,
+    } = runtime;
+    const result = files.finish();
+    if (result instanceof Promise) {
+        return result;
+    }
+    const { resume, pendingUpload, resumeRequired, resumeAttached } = result;
+    const add: AddRow[] = [];
+    for (const button of area.querySelectorAll<HTMLButtonElement>('button[type="button"]')) {
+        if (!available(button) || button.form?.querySelector('input[type="password"]')) {
+            continue;
+        }
+        const label = (button.innerText || button.getAttribute("aria-label") || "")
+            .trim()
+            .replace(/^\+\s*/, "")
+            .replace(/\s+/g, " ");
+        if (
+            !/^add(?: another| more| new)?(?: work experience| employment| education| project| experience| school)?$/i.test(
+                label,
+            )
+        ) {
+            continue;
+        }
+        const section = classify(label) ?? sectionOf(button);
+        if (!section || !applying) {
+            continue;
+        }
+        const id = identify(button, JSON.stringify([location.href, label, section]));
+        if (operation.action === "add" && id === operation.id && section === operation.section) {
+            button.click();
+            return true;
+        }
+        add.push({ id, section, count: totals[section] });
+    }
+    let next: string | undefined;
+    const workday = runtime.workdayStep;
+    const number = (workday?.innerText ?? heading).match(/\bstep\s+(\d+)\s+(?:of|\/)\s*(\d+)\b/i);
+    const allButtons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>("button,input[type=submit],[role=button]"),
+    ).filter(visible);
+    const unsafe =
+        /submit|finish|review|confirm|declar|consent|signature|attest|certify|agree|voluntary|disclosure|self.identif|提交|确认/i;
+    // Workday places its untyped Next button outside the form. Never
+    // accept a native submitter, even if its visible label says Next.
+    const footer = (button: HTMLButtonElement) =>
+        workday &&
+        !button.form &&
+        button.matches("button[data-automation-id=pageFooterNextButton]:not([type])") &&
+        !button.matches(":disabled,[aria-disabled=true]") &&
+        !button.closest("a,[role=link],[formaction]") &&
+        !!button.closest("main")?.contains(workday) &&
+        /^next$/i.test(button.innerText.trim());
+    const candidates = allButtons.filter(
+        (button) =>
+            (footer(button) ||
+                (area.contains(button) && button.matches('button[type="button"]') && available(button))) &&
+            !button.hasAttribute("form") &&
+            /^(next( step)?|save and continue|continue|下一步)$/i.test(button.innerText.trim()),
+    );
+    const unchecked = Array.from(
+        area.querySelectorAll("input[type=checkbox]:not(:checked),[role=checkbox]:not([aria-checked=true])"),
+    ).some((c) => !workday || !optionalPreference(c));
+    if (
+        applying &&
+        area !== workday &&
+        !unchecked &&
+        number &&
+        Number(number[1]) > 0 &&
+        Number(number[1]) < Number(number[2]) &&
+        Number(number[2]) <= 20 &&
+        !fields.length &&
+        !resume &&
+        !siteError &&
+        !pendingUpload &&
+        candidates.length === 1 &&
+        !unsafe.test(heading) &&
+        !Array.from(area.querySelectorAll("[role=radiogroup]")).some(
+            (group) =>
+                visible(group) && !group.matches("[aria-checked=true]") && !group.querySelector("[aria-checked=true]"),
+        ) &&
+        !controls.some(
+            (c) =>
+                c instanceof HTMLInputElement &&
+                c.type === "radio" &&
+                visible(c) &&
+                !controls.some(
+                    (other) =>
+                        other instanceof HTMLInputElement &&
+                        other.type === "radio" &&
+                        other.name === c.name &&
+                        other.form === c.form &&
+                        other.checked,
+                ),
+        ) &&
+        !allButtons.some((b) =>
+            unsafe.test(
+                [
+                    b.innerText,
+                    b.value,
+                    b.getAttribute("aria-label"),
+                    b.title,
+                    b.id,
+                    b.name,
+                    b.getAttribute("onclick"),
+                ].join(" "),
+            ),
+        ) &&
+        !area.querySelector(":invalid,[aria-invalid=true],[aria-busy=true]") &&
+        Array.from(area.querySelectorAll("[role=alert]")).every((node) => resumeAttached && files.success(node)) &&
+        !controls.some(
+            (c) =>
+                visible(c) &&
+                (unsafe.test(labelOf(c)) ||
+                    (c.matches(
+                        "input:not([type=radio],[type=checkbox],[type=hidden],[type=button],[type=submit]),select,textarea",
+                    ) &&
+                        !c.value &&
+                        !(
+                            workday &&
+                            c instanceof HTMLInputElement &&
+                            c.matches("[role=combobox],#phoneNumber--countryPhoneCode") &&
+                            selected(c)
+                        ))),
+        )
+    ) {
+        const button = candidates[0];
+        if (!button) {
+            return false;
+        }
+        next = identify(button, JSON.stringify(["next", button.innerText, number[0]]));
+        if (operation.action === "next" && operation.id === next) {
+            ids.delete(button);
+            // Even a type=button can synchronously request a native submit.
+            function preventSubmit(event: Event) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+            window.addEventListener("submit", preventSubmit, true);
+            try {
+                button.click();
+            } finally {
+                window.removeEventListener("submit", preventSubmit, true);
+            }
+            return true;
+        }
+    }
+    if (operation.action !== "scan") {
+        return false;
+    }
+    if (learning) {
+        world.changed?.clear();
+    }
+    const final = allButtons.some((b) => /^(submit( (my )?application)?|finish|提交申请)$/i.test(b.innerText.trim()));
+    const guest = applying && allButtons.some((b) => /^(sign in|log in)$/i.test(b.innerText.trim()));
+    const token = identify(
+        document.documentElement,
+        JSON.stringify([kind, fields.map((f) => f.id), add, resume, next, guest, final]),
+    );
+    return {
+        fields,
+        add,
+        resume,
+        ...runtime.totals(),
+        resumeRequired,
+        resumeAttached,
+        next,
+        nextLabel: next && candidates[0]?.innerText.trim(),
+        step,
+        token,
+        guest,
+        final,
+        progress: number?.[0],
+        heading: heading.slice(0, 180),
+        platform: applying ? platform : undefined,
+        learned,
+    };
+}

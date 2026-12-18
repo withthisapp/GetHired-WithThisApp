@@ -361,6 +361,33 @@ city separately. For a low-confidence match, Luna can compare the question once
 more against the meaning of one applicable rule without receiving the answer.
 The desktop checks the current rule and field again before writing.
 
+### Workday questionnaire
+
+For supported Workday questionnaires the app reads each eligible menu on
+the page and asks Luna to classify the public question, employer and nearby
+instructions. Saved values and questionnaire menu choices stay local.
+Choose an answer, review its category and scope and select **Save rule & fill**.
+Only a verified write saves a rule. **Answer once instead** skips storage.
+Review the answer, change its validity date or remove it under **My details →
+Automatic answers → Workday questionnaire**.
+
+- Highest completed degree can travel across employers. Language levels are
+  separate for each language. Both default to one year.
+- Primary residence uses the country explicitly named by the question.
+  Employee or contractor history and current partner employment have
+  separate rules for the employer and Workday host.
+- Teaching campuses, preferred campus group and weekday availability
+  require the same employer, host and location. Other teaching modules are
+  limited to the posting. These and other time-sensitive answers default
+  to 90 days.
+
+A new phrasing requires a confident classification of the same fact within
+scope. Tentative suggestions require explicit approval to save and can
+only match the identical prompt and context at lower confidence. Each
+menu must still contain one exact match. Expired rules, ambiguous options
+and changed controls require review. Talent pool consent and virtualized
+checkbox groups stay on the site.
+
 For a supported Workday source menu, the assistant can open the list and
 match public options with Luna before checking the selected ID and label.
 Autofill considers resume upload once per step. An upload that only shows
@@ -1091,6 +1118,7 @@ handle standard fields, profile checks, citations and resume formatting.
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Decide an autofill step                                 | 1 Luna decision request                                                             |
 | Match up to 8 fields                                    | 1 Luna classification, 1 optional Luna comparison and up to 2 Sol turns             |
+| Classify up to 8 eligible Workday questionnaire prompts | 1 Luna decision request |
 | Check job conditions for up to 8 supported questions    | 1 Luna decision request, 1 optional city lookup and 1 optional Luna rule comparison |
 | Suggest an option                                       | 1 Luna classification and up to 2 Sol turns                                         |
 | Prepare automatically, analyze a job or draft an answer | 1 Luna ranking and 3 Sol turns                                                      |

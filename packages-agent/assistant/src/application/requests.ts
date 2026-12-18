@@ -16,15 +16,29 @@ export const applicationRequest = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("plan"), token: id, job: z.boolean() }),
     z.strictObject({ action: z.literal("open"), jobId }),
     z.strictObject({ action: z.literal("letter"), jobId, id, reviewed: z.string().min(1).max(2400).optional() }),
-    z.strictObject({ action: z.literal("upload"), id, jobId: jobId.optional() }),
+    z.strictObject({ action: z.literal("upload"), id, jobId: jobId.optional(), profile: z.literal(true).optional() }),
     z.strictObject({ action: z.literal("next"), id }),
     z.strictObject({
-        action: z.literal("add"), jobId: jobId.optional(), id, section: z.enum(["work", "project", "education"]),
-        count: z.int().min(1).max(20)
+        action: z.literal("add"),
+        jobId: jobId.optional(),
+        id,
+        section: z.enum(["work", "project", "education"]),
+        count: z.int().min(1).max(20),
     }),
     z.strictObject({
-        action: z.literal("batch"), jobId: jobId.optional(),
-        values: z.array(z.strictObject({ id, profile: z.literal(true).optional(), memory: z.string().max(80).optional(), value: z.string().min(1).max(5000) })).min(1).max(100)
+        action: z.literal("batch"),
+        jobId: jobId.optional(),
+        values: z
+            .array(
+                z.strictObject({
+                    id,
+                    profile: z.literal(true).optional(),
+                    memory: z.string().max(80).optional(),
+                    value: z.string().min(1).max(5000),
+                }),
+            )
+            .min(1)
+            .max(100),
     }),
     z.strictObject({ action: z.literal("detect"), version: z.int().positive().optional() }),
     z.strictObject({ action: z.literal("prepare"), jobId }),
@@ -37,19 +51,35 @@ export const requestSchema = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("job") }),
     z.strictObject({ action: z.literal("match"), jobId: jobId.optional(), ids: z.array(id).min(1).max(100) }),
     z.strictObject({
-        action: z.literal("analyze"), text: z.string().trim().min(1).max(16000),
-        source: z.strictObject({
-            host: z.string().min(1).max(253), title: z.string().max(180), employer: z.string().max(300),
-            url: z.string().max(4096).optional(), location: z.string().max(240).optional()
-        }).optional()
+        action: z.literal("analyze"),
+        text: z.string().trim().min(1).max(16000),
+        source: z
+            .strictObject({
+                host: z.string().min(1).max(253),
+                title: z.string().max(180),
+                employer: z.string().max(300),
+                url: z.string().max(4096).optional(),
+                location: z.string().max(240).optional(),
+            })
+            .optional(),
     }),
     z.strictObject({ action: z.literal("draft"), id, jobId: jobId.optional() }),
     z.strictObject({ action: z.literal("option"), id }),
     z.strictObject({
-        action: z.literal("fill"), id, value: z.string().min(1).max(5000),
-        confirmed: z.literal(true).optional(), jobId: jobId.optional(),
-        rule: z.strictObject({ scope: z.string().min(1).max(700), until: z.iso.date().optional(), limit: z.int().min(0).max(100).optional() }).optional(),
-        lifetime: z.enum(lifetimes).optional(), replace: z.string().max(contactLimit).optional(),
-        remember: z.enum(["shared", "company", "job", ...Object.keys(applicationFields)] as Remember[]).optional()
+        action: z.literal("fill"),
+        id,
+        value: z.string().min(1).max(5000),
+        confirmed: z.literal(true).optional(),
+        jobId: jobId.optional(),
+        rule: z
+            .strictObject({
+                scope: z.string().min(1).max(700),
+                until: z.iso.date().optional(),
+                limit: z.int().min(0).max(100).optional(),
+            })
+            .optional(),
+        lifetime: z.enum(lifetimes).optional(),
+        replace: z.string().max(contactLimit).optional(),
+        remember: z.enum(["shared", "company", "job", ...Object.keys(applicationFields)] as Remember[]).optional(),
     }),
 ]);

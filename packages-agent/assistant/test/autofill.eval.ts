@@ -15,7 +15,12 @@ import { matchFields } from "../src/service.ts";
 const notice = "What is your notice period (in days)?";
 const cases: [string, string, string, string | null, string?][] = [
     ["Sphere Oracle", "How many OAF Project implementations have you worked on?", "0", "0"],
-    ["Sphere Oracle", "How many years of experience as an Oracle Fusion Financial Technical Consultant do you have?", "0", "0"],
+    [
+        "Sphere Oracle",
+        "How many years of experience as an Oracle Fusion Financial Technical Consultant do you have?",
+        "0",
+        "0",
+    ],
     ["Sphere Agile", notice, "14", "14"],
     ["Mitsogo", "Years of Industry Experience", "6", "6"],
     ["Mitsogo", "Notice Period ( In Days )", "14", "14", notice],
@@ -42,17 +47,42 @@ export async function evaluateAutofill(client: ModelClient) {
         const field: Field = { id: "test", label, autocomplete: "", kind: "text", options: [] };
         const contact = localMapping(field);
         const details: Details = {};
-        if (contact && contact !== "manual" && !prior) details[contact] = answer;
-        const saved = contact ? [] :
-            [{ id: "candidate", question: prior ?? label, answer, review: false }];
-        const result = fieldPolicy(field).allowMatch ? await matchFields(client, [field], saved.map(({ id, question }) => ({ id, question }))) : undefined;
+        if (contact && contact !== "manual" && !prior) {
+            details[contact] = answer;
+        }
+        const saved = contact ? [] : [{ id: "candidate", question: prior ?? label, answer, review: false }];
+        const result = fieldPolicy(field).allowMatch
+            ? await matchFields(
+                  client,
+                  [field],
+                  saved.map(({ id, question }) => ({ id, question })),
+              )
+            : undefined;
         const decision = result?.decisions?.test;
-        const resolved = suggestField({ ...field, decision }, result?.matches.test, undefined, {}, saved, undefined, details);
-        const actual = resolved.policy.canBatch(resolved.value, resolved.saved, undefined, true) ? resolved.value : null;
-        rows.push({ name, expected, actual, relation: decision?.relation, source: decision?.source, confidence: decision?.reuse ?? decision?.confidence });
+        const resolved = suggestField(
+            { ...field, decision },
+            result?.matches.test,
+            undefined,
+            {},
+            saved,
+            undefined,
+            details,
+        );
+        const actual = resolved.policy.canBatch(resolved.value, resolved.saved, undefined, true)
+            ? resolved.value
+            : null;
+        rows.push({
+            name,
+            expected,
+            actual,
+            relation: decision?.relation,
+            source: decision?.source,
+            confidence: decision?.reuse ?? decision?.confidence,
+        });
     }
     return {
-        rows, incorrectWrites: rows.filter(r => r.actual !== null && r.actual !== r.expected).length,
-        unnecessaryQuestions: rows.filter(r => r.actual === null && r.expected !== null).length,
+        rows,
+        incorrectWrites: rows.filter((r) => r.actual !== null && r.actual !== r.expected).length,
+        unnecessaryQuestions: rows.filter((r) => r.actual === null && r.expected !== null).length,
     };
 }
