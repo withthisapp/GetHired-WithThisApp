@@ -8,7 +8,8 @@
 import type { FlowPlan, Request, Result } from "@get-hired/agent-assistant";
 import { contextKind, categories, optionCategory, suggestField, type Field, type Materials, type Posting } from "@get-hired/career-application";
 import type { Details } from "@get-hired/career-profile";
-import { memoryVersion, type SavedAnswer } from "@get-hired/career-profile/answers";
+import { batchValue } from "./review.ts";
+import type { SavedAnswer } from "@get-hired/career-profile/answers";
 import type { PanelDraft, UpdateDraft } from "./state.ts";
 
 // A site may rebuild its controls after every change. Only a fresh scan can
@@ -52,12 +53,15 @@ export async function autofill(fields: Field[], { draft, details, answers, reque
         !field.options.length && resolve(field).policy.contact === "source" &&
         categories.source.some(name => name.toLowerCase() === resolve(field).raw.toLowerCase());
     async function fillReady(target: Field[]) {
-        const ready = target.map(resolve).flatMap(({ field, policy, value, saved, rule }) => {
-            const profile = rule?.value && scan.settings?.reuse ? true as const : undefined;
-            if (attempted.has(field.id) || !saved && dynamicSource(field) || !profile && (rule || !policy.canBatch(value, saved, undefined, scan.settings?.reuse))) return [];
+        const ready = target.flatMap(field => {
+            if (attempted.has(field.id)) return [];
+            const item = resolve(field);
+            if (!item.saved && dynamicSource(field)) return [];
+            const entry = batchValue(item, scan.settings?.reuse);
+            if (!entry) return [];
             attempted.add(field.id);
-            if (profile) reasons.push(field.label + " · " + rule!.reason);
-            return [{ id: field.id, value, profile, memory: saved && memoryVersion(saved) }];
+            if (item.rule) reasons.push(field.label + " · " + item.rule.reason);
+            return entry;
         });
         await write(ready);
     }

@@ -14,8 +14,8 @@ import type { ShellIPC, Workflow } from "./shell.ts";
 export function registerResume(ipc: ShellIPC, win: BrowserWindow,
     { getCareer, getKey, pool, record, invalidateTasks }: Workflow) {
     let fitting: AbortController | undefined;
-    ipc.handle("resume:cancel-fit", event => { fitting?.abort(); });
-    ipc.handle("resume:fit", async (event, raw) => {
+    ipc.handle("resume:cancel-fit", () => { fitting?.abort(); });
+    ipc.handle("resume:fit", async (raw) => {
         const input = fitSchema.safeParse(raw);
         if (!input.success || fitting) return { error: "Check the selection or wait for the current request." };
         const controller = fitting = new AbortController();
@@ -31,7 +31,7 @@ export function registerResume(ipc: ShellIPC, win: BrowserWindow,
             return { error: error instanceof AssistantError ? error.message : "Could not optimize this resume. Check your selection." };
         } finally { fitting = undefined; }
     });
-    ipc.handle("resume:render", async (event, input, format) => {
+    ipc.handle("resume:render", async (input, format) => {
         if (!["preview", "pdf", "docx"].includes(format)) return { error: "Invalid request." };
         try {
             const store = getCareer();
@@ -39,18 +39,18 @@ export function registerResume(ipc: ShellIPC, win: BrowserWindow,
             return await renderResume(win, data, input.name, format);
         } catch { return { error: "Could not render or save. Check the selection, version name and file permissions." }; }
     });
-    ipc.handle("resume:preferences", event => getCareer().preferences());
-    ipc.handle("resume:save-preferences", (event, input) => {
+    ipc.handle("resume:preferences", () => getCareer().preferences());
+    ipc.handle("resume:save-preferences", (input) => {
         if (!getCareer().savePreferences(input)) return false;
         invalidateTasks();
         return true;
     });
-    ipc.handle("resume:versions", event => getCareer().versions());
-    ipc.handle("resume:save", (event, input) => {
+    ipc.handle("resume:versions", () => getCareer().versions());
+    ipc.handle("resume:save", (input) => {
         try { return getCareer().saveVersion(input); }
         catch { return null; }
     });
-    ipc.handle("resume:remove", (event, id, version) => typeof id === "string" && Number.isSafeInteger(version) && getCareer().removeVersion(id, version));
+    ipc.handle("resume:remove", (id, version) => typeof id === "string" && Number.isSafeInteger(version) && getCareer().removeVersion(id, version));
 
     ipc.onReset(() => fitting?.abort());
 }

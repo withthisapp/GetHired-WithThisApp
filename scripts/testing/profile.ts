@@ -10,7 +10,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Session } from "./smoke.ts";
 
-export async function checkSettings({ app, shell, open, storage }: Session, profile: string, reopen: boolean) {
+export async function checkSettings({ shell, open, storage }: Session, profile: string, reopen: boolean) {
     await open("Settings");
     const fixtureKey = "synthetic-key-for-isolated-smoke";
     const key = shell.getByLabel("API key", { exact: true });

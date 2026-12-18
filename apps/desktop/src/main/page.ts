@@ -7,7 +7,7 @@
 
 import { inspectChild } from "./frames.ts";
 import { placeKey, privacy } from "@get-hired/career-application";
-import { inspectControls } from "./controls.ts";
+import { controlHelpers, inspectControls } from "./controls.ts";
 import type { HistoryKind } from "@get-hired/career-application";
 import { classifyPage } from "./context.ts";
 import type { WebContents } from "electron";
@@ -18,7 +18,7 @@ export type Operation = { action: "focusMenu"; id: string } | { action: "upload"
 // This self-contained function runs in a separate JS world in the active main frame.
 // The page never receives a preload, IPC access, model output or the rest of the profile.
 function inspect(operation: Operation, expectedURL: string, classifyDocument: typeof classifyPage,
-    readControls: typeof inspectControls, normalize: typeof placeKey, embedded: boolean, outerPosting?: string, protect?: typeof privacy) {
+    readControls: typeof inspectControls, normalize: typeof placeKey, helpers: Parameters<typeof inspectControls>[3], embedded: boolean, outerPosting?: string, protect?: typeof privacy) {
     if (location.href !== expectedURL || location.protocol !== "https:") return null;
     if (operation.action === "observe") {
         const state = globalThis as typeof globalThis & { pageChanges?: { dirty: boolean; sampled: number } };
@@ -129,7 +129,7 @@ function inspect(operation: Operation, expectedURL: string, classifyDocument: ty
         return (clone.textContent ?? "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim().slice(0, 16000);
     }
     if (embedded && context.kind !== "application" && context.kind !== "step") return null;
-    return readControls(operation, context, normalize, outerPosting ?? readPosting()?.description, protect);
+    return readControls(operation, context, normalize, helpers, outerPosting ?? readPosting()?.description, protect);
 }
 
 export function inspectPage(contents: WebContents, operation: Operation) {
@@ -138,7 +138,7 @@ export function inspectPage(contents: WebContents, operation: Operation) {
     const code = (target: string, embedded = false, posting?: string) =>
         "(" + inspect.toString() + ")(" + JSON.stringify(operation) + "," + JSON.stringify(target) + "," +
         classifyPage.toString() + "," + (["observe", "detect", "job"].includes(operation.action) ? "null" : inspectControls.toString()) +
-        "," + (["observe", "detect", "job"].includes(operation.action) ? "null" : placeKey.toString()) + "," + embedded + "," + JSON.stringify(posting) +
+        "," + (["observe", "detect", "job"].includes(operation.action) ? "null,null" : placeKey.toString() + "," + controlHelpers) + "," + embedded + "," + JSON.stringify(posting) +
         (operation.action === "scan" && operation.learn ? "," + privacy.toString() : "") + ")";
     return contents.executeJavaScriptInIsolatedWorld(1001, [{ code: code(url) }]).then(raw => {
         if (!raw?.child) return raw;

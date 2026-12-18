@@ -11,9 +11,9 @@ import type { ShellIPC } from "./shell.ts";
 
 export function registerSettings(ipc: ShellIPC, settings: ReturnType<typeof createSettingsStore>,
     getUsage: () => ReturnType<typeof openUsageStore>) {
-    ipc.handle("ai:settings", (event, request) => settings(request));
+    ipc.handle("ai:settings", (request) => settings(request));
 
-    ipc.handle("ai:usage", (event, since) => {
+    ipc.handle("ai:usage", (since) => {
         if (!Number.isSafeInteger(since) || since < 0) return null;
         try { return getUsage().summary(since); }
         catch { return null; }

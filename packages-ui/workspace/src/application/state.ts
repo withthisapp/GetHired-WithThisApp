@@ -12,7 +12,7 @@ import { useLayoutEffect, useState } from "react";
 export interface PanelDraft {
     key: string;
     remember: Record<string, Remember | undefined>;
-    memory: Record<string, { lifetime?: Lifetime; replace?: string }>;
+    memory: Record<string, { until?: string; limit?: string; lifetime?: Lifetime; replace?: string }>;
     matches: Record<string, Mapping>;
     edits: Record<string, string>;
     rows: Record<string, number>;

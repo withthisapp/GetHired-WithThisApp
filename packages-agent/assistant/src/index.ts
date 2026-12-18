@@ -5,14 +5,14 @@
  * @description Index
  */
 
-import type { TrackerCommand, TrackerResult } from "@get-hired/career-application";
+import type { RuleInput, TrackerCommand, TrackerResult } from "@get-hired/career-application";
 import type { AddRow, Field, HistoryEntry, HistoryKind, JobSummary, Mapping, Materials, Posting,
     Remember, Report, Source } from "@get-hired/career-application";
 
 export type FlowAction = "open_application" | "continue_as_guest" | "fill_fields" | "next_step" |
     "wait_for_login" | "wait_for_user" | "ready_to_submit";
 export type FlowPlan = { kind: "plan"; action: FlowAction; prepare: boolean; answer: boolean; attach: boolean; local?: boolean };
-export type MemoryOptions = { remember?: Remember; jobId?: string; replace?: string; lifetime?: import("@get-hired/career-profile/answers").Lifetime };
+export type MemoryOptions = { rule?: RuleInput; remember?: Remember; jobId?: string; replace?: string; lifetime?: import("@get-hired/career-profile/answers").Lifetime };
 export type Request =
     | { action: "plan"; token: string; job: boolean }
     | { action: "open"; jobId: string }

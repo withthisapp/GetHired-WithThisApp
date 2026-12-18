@@ -21,11 +21,11 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
     const shell = win.webContents;
     let importing: AbortController | undefined;
     const unavailable = { ok: false, message: "Could not access the local review. Try again." } as const;
-    ipc.handle("resume:pending", (event): ImportResult => {
+    ipc.handle("resume:pending", (): ImportResult => {
         try { return { ok: true, review: getCareer().pendingImport() }; }
         catch { return unavailable; }
     });
-    ipc.handle("resume:import", async (event, input, mode): Promise<ImportResult> => {
+    ipc.handle("resume:import", async (input, mode): Promise<ImportResult> => {
         if (importing) return unavailable;
         importing = new AbortController();
         const { signal } = importing;
@@ -47,7 +47,7 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
             importing = undefined;
         }
     });
-    ipc.handle("resume:reviewed", (event, hashes) => {
+    ipc.handle("resume:reviewed", (hashes) => {
         if (!Array.isArray(hashes) || hashes.length > 40 ||
             !hashes.every(h => typeof h === "string" && /^[0-9a-f]{64}$/.test(h))) return [];
         try { return getUsage().reviewed(hashes); }
@@ -55,7 +55,7 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
     });
     let grant: { token: string; root: string } | undefined;
     let discovery: ReturnType<typeof createDiscovery> | undefined;
-    ipc.handle("resume:choose", async event => {
+    ipc.handle("resume:choose", async () => {
         if (importing) return null;
         grant = undefined;
         const result = await dialog.showOpenDialog(win, { properties: ["openDirectory", "dontAddToRecent"] });
@@ -64,8 +64,8 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
         grant = { token: crypto.randomUUID(), root };
         return { token: grant.token, name: basename(root) || "Selected folder" };
     });
-    ipc.handle("resume:answer", (event, answer) => (discovery?.answer(answer) ?? false));
-    ipc.handle("resume:discover", async (event, token, previous, consent, includeBuild): Promise<ImportResult> => {
+    ipc.handle("resume:answer", (answer) => (discovery?.answer(answer) ?? false));
+    ipc.handle("resume:discover", async (token, previous, consent, includeBuild): Promise<ImportResult> => {
         if (importing || !grant || grant.token !== token || consent !== "share-relative-names-and-document-text") return unavailable;
         const { root } = grant;
         grant = undefined;
@@ -100,7 +100,7 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
             importing = undefined;
         }
     });
-    ipc.handle("resume:folder", (event, input): ImportResult => {
+    ipc.handle("resume:folder", (input): ImportResult => {
         if (importing) return unavailable;
         const parsed = folderSchema.safeParse(input);
         if (!parsed.success) return { ok: false, message: "Check the selected files and text limits." };
@@ -122,15 +122,15 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
             return { ok: true, review: getCareer().mergeImport(previous, drafts, omitted) };
         } catch { return unavailable; }
     });
-    ipc.handle("resume:cancel", event => {
+    ipc.handle("resume:cancel", () => {
         grant = undefined;
         importing?.abort();
     });
-    ipc.handle("resume:discard", (event, id) => {
+    ipc.handle("resume:discard", (id) => {
         try { return getCareer().discardImport(id); }
         catch { return false; }
     });
-    ipc.handle("resume:confirm", (event, decision) => {
+    ipc.handle("resume:confirm", (decision) => {
         const failure = { ok: false, reason: "unavailable" };
         try {
             const result = getCareer().confirmImport(decision);

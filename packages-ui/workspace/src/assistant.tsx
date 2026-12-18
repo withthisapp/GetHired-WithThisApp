@@ -73,7 +73,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
             }
             if (result.kind === "filled" && request.action === "fill") {
                 if (result.saveFailed) setError("Field filled, but the answer could not be saved.");
-                else if (request.remember) {
+                else if (request.remember || request.rule) {
                     if (request.remember === "shared" || request.remember === "company" || request.remember === "job") await answers.refresh();
                     else await contactInfo.load();
                     setNote("Answer saved and field filled. Check the website.");

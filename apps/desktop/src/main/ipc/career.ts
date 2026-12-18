@@ -12,7 +12,7 @@ import type { ShellIPC, Workflow } from "./shell.ts";
 
 export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record, invalidateTasks }: Workflow) {
     let chatting: AbortController | undefined;
-    ipc.handle("career:chat", async (event, raw): Promise<ProfileReply> => {
+    ipc.handle("career:chat", async (raw): Promise<ProfileReply> => {
         const input = profileChatSchema.safeParse(raw);
         if (!input.success || chatting) return { ok: false, message: "Check your message or wait for the current reply." };
         const controller = chatting = new AbortController();
@@ -33,7 +33,7 @@ export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record,
     ipc.onReset(() => chatting?.abort());
 
     let checking: AbortController | undefined;
-    ipc.handle("career:check-profile", async (event, raw): Promise<ProfileCheckResult> => {
+    ipc.handle("career:check-profile", async (raw): Promise<ProfileCheckResult> => {
         const input = profileCheckSchema.safeParse(raw);
         if (!input.success) return { ok: false, message: "Invalid profile selection." };
         const controller = new AbortController();
@@ -59,7 +59,7 @@ export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record,
             if (checking === controller) checking = undefined;
         }
     });
-    ipc.handle("career:cancel-check", event => { checking?.abort(); });
+    ipc.handle("career:cancel-check", () => { checking?.abort(); });
     function accessCareer(update?: unknown): CareerResult {
         try {
             if (update === undefined) return { ok: true, profile: getCareer().read() };
@@ -70,19 +70,19 @@ export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record,
             return { ok: false, reason: "unavailable" };
         }
     }
-    ipc.handle("career:answers", (event, change) => {
+    ipc.handle("career:answers", (change) => {
         try { return getCareer().answers(change); }
         catch { return null; }
     });
-    ipc.handle("career:read-details", (event, legacy) => {
+    ipc.handle("career:read-details", (legacy) => {
         try { return getCareer().readDetails(legacy); }
         catch { return null; }
     });
-    ipc.handle("career:save-details", (event, details) => {
+    ipc.handle("career:save-details", (details) => {
         try { getCareer().saveDetails(details); return true; }
         catch { return false; }
     });
-    ipc.handle("career:read", event => accessCareer());
-    ipc.handle("career:update", (event, update) => accessCareer(update ?? null));
+    ipc.handle("career:read", () => accessCareer());
+    ipc.handle("career:update", (update) => accessCareer(update ?? null));
     ipc.onReset(() => checking?.abort());
 }

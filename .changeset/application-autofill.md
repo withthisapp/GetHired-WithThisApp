@@ -8,6 +8,8 @@ Configure automatic answers for work authorization by country, pay, employer his
 
 The assistant recognizes countries named in eligibility questions, checks uncertain rule matches again and skips inapplicable agency questions. It verifies Workday source choices and PDF attachments and avoids repeating resume checks on the same step.
 
+Create pay, employer history and workplace rules as you answer a question. Preview the scope or use the answer once. Office and travel limits can be set independently.
+
 Application memory prompts for missing answers and suggests where to reuse them. Save company or job preferences, set review intervals and resolve conflicts without silently replacing previous answers.
 
 Exact answers in scope take priority over uncertain classifications. Luna compares paraphrases and chooses available sources separately. Sol reviews semantic matches. Whole calendar weeks and days can be converted locally without rounding.

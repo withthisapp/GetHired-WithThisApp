@@ -50,7 +50,7 @@ export function applicationDetails(form: HTMLFormElement): Details {
         previous: choice("previous", i), contractorIncluded: choice("contractorIncluded", i), until: get("groupUntil", i) || undefined,
     }));
     if (data.has("office")) out.arrangements = data.getAll("office").map((_, i) => ({
-        location: get("office", i), days: Number(get("days", i)), travel: get("travel", i) ? Number(get("travel", i)) : undefined,
+        location: get("office", i), days: get("days", i) ? Number(get("days", i)) : undefined, travel: get("travel", i) ? Number(get("travel", i)) : undefined,
         until: get("officeUntil", i) || undefined,
     }));
     const enabled = Object.keys(disclosures).filter(k => get(k));
@@ -136,10 +136,10 @@ export function ContactFields({ details, disabled }: { details: Details; disable
                     <label>Valid through<input name="groupUntil" type="date" defaultValue={row.until}/></label>
                 </>}
             </Rules>
-            <Rules name="Work arrangement" rows={details.arrangements} hint="Use the location shown on the posting. Leave travel blank to decide each time.">
+            <Rules name="Work arrangement" rows={details.arrangements} hint="Use the location shown on the posting. Set one or both limits. Blank means ask each time.">
                 {row => <>
                     <label>Job location<input name="office" required maxLength={100} defaultValue={row.location}/></label>
-                    <label>Maximum office days per week<input name="days" required type="number" min={0} max={7} defaultValue={row.days}/></label>
+                    <label>Maximum office days per week<input name="days" type="number" min={0} max={7} defaultValue={row.days}/></label>
                     <label>Maximum travel (%)<input name="travel" type="number" min={0} max={100} defaultValue={row.travel}/></label>
                     <label>Valid through<input name="officeUntil" type="date" defaultValue={row.until}/></label>
                 </>}

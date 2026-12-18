@@ -13,35 +13,35 @@ import type { ShellIPC } from "./shell.ts";
 export function registerBrowser(ipc: ShellIPC, workspace: ReturnType<typeof createBrowserWorkspace>,
     active: () => Electron.WebContents | undefined, preparation: Preparation,
     resize: (viewport: { left: number; top: number; width: number }) => void) {
-    ipc.handle("browser:context", (event, pageId) => {
+    ipc.handle("browser:context", (pageId) => {
         const page = active();
         if (!page || page.id !== pageId) return null;
         const info = preparation.snapshot(page);
         return info ? { version: info.version, kind: info.kind, method: info.method, document: info.document, scope: info.scope } : null;
     });
-    ipc.on("viewport", (event, left: number, top: number, width: number) => {
+    ipc.on("viewport", (left: number, top: number, width: number) => {
         if (!Number.isFinite(left) || !Number.isFinite(top) || left < 0 || top < 0) return;
         if (!Number.isFinite(width) || width < 0) return;
         resize({ left, top, width });
     });
-    ipc.handle("workspace:read-shortcuts", event => workspace.readShortcuts());
-    ipc.handle("workspace:save-shortcuts", (event, sites) => workspace.saveShortcuts(sites));
-    ipc.on("workspace:subscribe", event => {
+    ipc.handle("workspace:read-shortcuts", () => workspace.readShortcuts());
+    ipc.handle("workspace:save-shortcuts", (sites) => workspace.saveShortcuts(sites));
+    ipc.on("workspace:subscribe", () => {
         workspace.display();
     });
-    ipc.on("workspace:show", (event, screen) => {
+    ipc.on("workspace:show", (screen) => {
         workspace.show(screen);
     });
-    ipc.on("workspace:toggle-sidebar", event => {
+    ipc.on("workspace:toggle-sidebar", () => {
         workspace.toggleSidebar();
     });
-    ipc.on("tab", (event, action: TabAction) => {
+    ipc.on("tab", (action: TabAction) => {
         if (action) workspace.tab(action);
     });
-    ipc.on("navigate", (event, input: string) => {
+    ipc.on("navigate", (input: string) => {
         workspace.navigate(input);
     });
-    ipc.on("command", (event, command: Command) => {
+    ipc.on("command", (command: Command) => {
         workspace.command(command);
     });
 }

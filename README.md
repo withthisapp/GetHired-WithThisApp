@@ -311,6 +311,14 @@ reuse. Automatic reuse must also be on in Resume preferences. These rules
 are stored in the local details record without additional encryption.
 Review profile matches in the application panel before submitting.
 
+With automatic memory enabled, the first matching question can offer
+**Save rule & fill** directly in the panel. Check the scope and answer,
+or choose **Answer once instead**. A new rule is saved only after the
+site accepts the value. Existing, expired or conflicting rules need review
+in **My details**. Pay rules default to a 90-day validity period that you
+can change. For office days and travel, enter your maximum and preview
+the Yes or No answer. Setting one limit leaves the other unchanged.
+
 - **Country** stores work authorization and sponsorship now and later.
   Existing records start as reminders. The first matching application can
   ask about the country in one card. Check the country, enter the answers
@@ -960,6 +968,22 @@ shares a document snapshot across the toolbar, form review and background
 job preparation. DOM changes invalidate the snapshot, with periodic
 refreshes for changes the observer misses. Writes inspect the live control
 again. Sign-in follows a separate site-specific opt-in.
+
+### Application code
+
+- [Application rules](packages-career/application/src) own field policy,
+  memory scope and suggestions. The [preference helpers](packages-career/application/src/preferences)
+  share the same terms for reading and learning a rule.
+- [Assistant decisions](packages-agent/assistant/src/application) build
+  public model inputs, interpret matches and plan application steps.
+- [Desktop application actions](apps/desktop/src/main/application) recheck
+  the live field, write answers and commit verified changes. The
+  [control helpers](apps/desktop/src/main/controls) execute in the isolated
+  page world. Pass all runtime dependencies explicitly across that boundary.
+- [Application UI](packages-ui/workspace/src/application) keeps the review
+  plan, autofill session and answer cards separate.
+
+### Workspace packages
 
 | Private workspace | Responsibility |
 | --- | --- |

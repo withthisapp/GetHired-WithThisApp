@@ -11,6 +11,9 @@ import { confirmed } from "@get-hired/career-profile/evidence";
 import { versionSchema } from "@get-hired/career-profile/resume";
 
 export * from "./fields.ts";
+export * from "./memory.ts";
+export * from "./suggestions.ts";
+export * from "./preferences/learning.ts";
 export * from "./preferences.ts";
 export * from "./tracker.ts";
 

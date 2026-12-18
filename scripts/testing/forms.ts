@@ -38,7 +38,7 @@ export async function checkFields({ app, shell, current, storage, panel }: Sessi
         await app.evaluate(() => {
             globalThis.fetch = async (url, init) => {
                 const raw = String(init?.body);
-                if (/Private note|Chicago|Expected salary|Already entered|Do not send/.test(raw)) throw new Error("Unexpected disclosure");
+                if (/Private note|Chicago|Expected salary|Already entered|Do not send|123456/.test(raw)) throw new Error("Unexpected disclosure");
                 const body = JSON.parse(raw);
                 if (String(url).endsWith("/decisions")) {
                     if (body.questions[0].name === "country") {
@@ -114,7 +114,7 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
         await action("Review & fill").waitFor();
         await panel.getByText(/^Selected job ·/).waitFor();
     }
-    const posting = '<h1>Company</h1><h2 data-automation-id="jobPostingHeader">Engineer</h2>' +
+    const posting = '<h1 data-company-name>Example</h1><div class="location">Boston</div><h2 data-automation-id="jobPostingHeader">Engineer</h2>' +
         '<section><h2>Job description</h2>Requirements: Redis ' + 'Experience '.repeat(18) + '</section>';
     await replace(posting);
     await panel.getByRole("heading", { name: "Job & resume" }).waitFor();
@@ -181,10 +181,38 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
         await country.getByText("Save country preferences").click();
         await panel.getByText("2 / 2 fields filled.", { exact: false }).waitFor();
         assert.deepEqual(await current("Array.from(document.querySelectorAll('input'),e=>e.value)"), ["Yes", "Yes"]);
+        await replace('<h2>Apply for this job</h2><input aria-label="Current CTC" onchange="this.value=\'\'">');
+        const pay = panel.getByLabel("Current CTC", { exact: true });
+        const saveRule = panel.getByRole("button", { name: "Save rule & fill" });
+        await saveRule.waitFor();
+        await pay.fill("123456");
+        await saveRule.click();
+        await panel.getByText(/Field changed or rejected/).waitFor();
+        assert.equal((await shell.evaluate(() => window.career.readDetails()))?.compensation, undefined);
+        await replace('<h2>Apply for this job</h2><input aria-label="Current annual CTC">');
+        await saveRule.waitFor();
+        await panel.getByLabel("Current annual CTC", { exact: true }).fill("123456");
+        await saveRule.click();
+        await panel.getByText(/Answer saved and field filled/).waitFor();
+        const details = await shell.evaluate(() => window.career.readDetails());
+        assert.equal(details?.compensation?.[0].amount, "123456");
+        await replace('<h2>Apply for this job</h2><input aria-label="Have you previously worked at Example?">');
+        await saveRule.waitFor();
+        await panel.getByLabel("Have you previously worked at Example?", { exact: true }).selectOption("No");
+        await saveRule.click();
+        await panel.getByText(/Answer saved and field filled/).waitFor();
+        assert.equal((await shell.evaluate(() => window.career.readDetails()))?.employment?.[0].previous, "No");
+        await replace('<h2>Apply for this job</h2><input aria-label="Can you work in the office 3 days per week?">');
+        await saveRule.waitFor();
+        await panel.locator(".ga-card input[type=number]").fill("2");
+        await panel.getByText("Will answer No").waitFor();
+        await saveRule.click();
+        await panel.getByText(/Answer saved and field filled/).waitFor();
+        assert.equal((await shell.evaluate(() => window.career.readDetails()))?.arrangements?.[0].days, 2);
         await replace('<h2>Apply for this job</h2><input aria-label="Do you currently need visa sponsorship?">' +
-            '<input type="file" aria-label="Cover Letter" accept=".pdf"><input type="file" aria-label="Resume" accept=".pdf">');
-        await panel.getByText(/1 field filled/).waitFor();
-        assert.equal(await current("document.querySelector('input').value"), "No");
+            '<input aria-label="Present CTC"><input type="file" aria-label="Cover Letter" accept=".pdf"><input type="file" aria-label="Resume" accept=".pdf">');
+        await panel.getByText(/2 fields filled/).waitFor();
+        assert.deepEqual(await current("Array.from(document.querySelectorAll('input:not([type=file])'),e=>e.value)"), ["No", "123456"]);
         const files = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
         assert.ok(files.kind === "fields" && files.resume);
         const letter = files.fields.find(f => f.letter);

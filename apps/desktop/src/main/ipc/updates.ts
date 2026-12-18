@@ -21,7 +21,7 @@ export function registerUpdates(ipc: ShellIPC, win: BrowserWindow, pool: Pool) {
         () => pool.snapshot().items.some(t => t.status === "queued" || t.status === "running"),
         state => { if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send("updates:state", state); });
     ipc.on("updates:subscribe", () => service.publish());
-    ipc.on("updates:command", (_, command) => { void service.run(command); });
+    ipc.on("updates:command", (command) => { void service.run(command); });
     if (!enabled) return;
     const progress = ({ percent }: { percent: number }) => service.progress(percent);
     autoUpdater.on("error", service.failed);

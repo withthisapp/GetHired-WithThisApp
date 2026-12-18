@@ -13,8 +13,8 @@ import type { ShellIPC } from "./shell.ts";
 
 export function registerAssistant(ipc: ShellIPC, assistant: ReturnType<typeof createAssistant>, pool: Pool,
     preparation: Preparation, getUsage: () => ReturnType<typeof openUsageStore>, publishTasks: () => void) {
-    ipc.on("tasks:subscribe", event => { publishTasks(); });
-    ipc.on("tasks:command", (event, command) => {
+    ipc.on("tasks:subscribe", () => { publishTasks(); });
+    ipc.on("tasks:command", (command) => {
         if (!command) return;
         if (command.action === "limit") pool.limit(command.limit);
         if (command.action === "pause" || command.action === "resume") pool.pause(command.action === "pause");
@@ -27,9 +27,9 @@ export function registerAssistant(ipc: ShellIPC, assistant: ReturnType<typeof cr
         if (command.action === "cancel") pool.cancel(command.id);
         if (command.action === "retry") preparation.retry(command.id);
     });
-    ipc.handle("assistant:track", (event, command) => assistant.track(command));
-    ipc.handle("assistant:run", (event, request) => assistant.run(request));
-    ipc.on("assistant:cancel", event => { assistant.cancel(); });
+    ipc.handle("assistant:track", (command) => assistant.track(command));
+    ipc.handle("assistant:run", (request) => assistant.run(request));
+    ipc.on("assistant:cancel", () => { assistant.cancel(); });
 
     ipc.onReset(assistant.cancel);
 }

@@ -20,21 +20,25 @@ export interface Workflow {
 
 export type ShellIPC = ReturnType<typeof bindShell>;
 
+// Keep the native event inside the sender check. Handlers receive only
+// the channel payload, with the same argument types as Electron IPC.
+type Payload<T> = T extends (event: never, ...args: infer Args) => infer R ? (...args: Args) => R : never;
+
 export function bindShell(win: BrowserWindow) {
     const shell = win.webContents;
     const cleanup: (() => void)[] = [];
     function trusted(event: IpcMainEvent | IpcMainInvokeEvent) {
         return !shell.isDestroyed() && event.sender === shell && event.senderFrame === shell.mainFrame;
     }
-    function handle(channel: string, listener: Parameters<typeof ipcMain.handle>[1]) {
+    function handle(channel: string, listener: Payload<Parameters<typeof ipcMain.handle>[1]>) {
         ipcMain.handle(channel, (event, ...args) => {
-            if (trusted(event)) return listener(event, ...args);
+            if (trusted(event)) return listener(...args);
         });
         cleanup.push(() => ipcMain.removeHandler(channel));
     }
-    function on(channel: string, listener: Parameters<typeof ipcMain.on>[1]) {
+    function on(channel: string, listener: Payload<Parameters<typeof ipcMain.on>[1]>) {
         const receive = (event: IpcMainEvent, ...args: unknown[]) => {
-            if (trusted(event)) listener(event, ...args);
+            if (trusted(event)) listener(...args);
         };
         ipcMain.on(channel, receive);
         cleanup.push(() => ipcMain.off(channel, receive));
