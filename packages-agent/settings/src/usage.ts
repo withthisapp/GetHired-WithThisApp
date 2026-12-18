@@ -72,7 +72,7 @@ export function openUsageStore(file: string) {
             started_at, duration_ms, model, endpoint, feature, outcome, http_status,
             input_tokens, output_tokens, cached_tokens, cache_write_tokens, reasoning_tokens, estimated_usd, agent, task_id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-        const summary = db.prepare(`SELECT model, feature, count(*) AS requests,
+        const summary = db.prepare(`SELECT model, feature, count(*) AS requests, sum(duration_ms) AS duration,
             sum(outcome = 'failed') AS failed, sum(outcome = 'cancelled') AS cancelled,
             count(input_tokens) AS measured, sum(input_tokens) AS input, sum(output_tokens) AS output,
             sum(cached_tokens) AS cached, sum(cache_write_tokens) AS written, sum(reasoning_tokens) AS reasoning,

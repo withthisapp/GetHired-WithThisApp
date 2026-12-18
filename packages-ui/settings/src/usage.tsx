@@ -10,7 +10,7 @@ import { ChartNoAxesColumn } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const features: Record<Feature, string> = {
-    chat: "Profile chat", profile: "Profile questions", explore: "Explore folder", import: "Import resume", match: "Match fields", option: "Suggest option", analyze: "Analyze job", fit: "Resume layout", draft: "Draft answer",
+    chat: "Profile chat", profile: "Profile questions", explore: "Explore folder", import: "Import resume", flow: "Autofill decisions", match: "Match fields", option: "Suggest option", analyze: "Analyze job", fit: "Resume layout", draft: "Draft answer",
 };
 const number = (value: number | null) => value?.toLocaleString() ?? "—";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
@@ -33,11 +33,11 @@ function Breakdown({ rows }: { rows: UsageRow[] }) {
         <div className="gh-usage-table">
             <table aria-label="API requests by feature and model">
                 <thead><tr><th scope="col">Feature / model</th><th scope="col">Requests</th>
-                    <th scope="col">Input</th><th scope="col">Output</th><th scope="col">Est. cost</th></tr></thead>
+                    <th scope="col">Input</th><th scope="col">Output</th><th scope="col">Avg. time</th><th scope="col">Est. cost</th></tr></thead>
                 <tbody>{rows.map(row => <tr key={row.feature + row.model}>
                     <th scope="row">{features[row.feature]}<small>{row.model}</small></th>
                     <td>{number(row.requests)}</td><td>{number(row.input)}</td><td>{number(row.output)}</td>
-                    <td>{money(row.cost)}</td>
+                    <td>{Math.round(row.duration / row.requests)} ms</td><td>{money(row.cost)}</td>
                 </tr>)}</tbody>
             </table>
         </div>

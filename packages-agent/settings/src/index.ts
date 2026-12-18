@@ -14,7 +14,7 @@ export const resumeModel = {
 export type SettingsState = { state: "empty" | "locked" | "unavailable" | "configured" };
 export type SettingsResult = SettingsState | { state: "error"; reason: "invalidKey" | "storage" };
 
-export type Feature = "match" | "option" | "analyze" | "fit" | "draft" | "import" | "explore" | "profile" | "chat";
+export type Feature = "flow" | "match" | "option" | "analyze" | "fit" | "draft" | "import" | "explore" | "profile" | "chat";
 export interface UsageEvent {
     taskId: string;
     agent: "profile" | "discovery" | "resume" | "application";
@@ -34,6 +34,7 @@ export interface UsageRow {
     requests: number;
     failed: number;
     cancelled: number;
+    duration: number;
     measured: number;
     input: number | null;
     output: number | null;
