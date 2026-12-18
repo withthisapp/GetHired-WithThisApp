@@ -5,32 +5,52 @@
  * @description Measurement
  */
 
-import type { CareerProfile, Details } from "@get-hired/career-profile";
-import { compose, type ResumeVersion } from "@get-hired/career-profile/resume";
-import { layout, lines, markup, type paginate } from "@get-hired/career-profile/layout";
+import { useEffect, useState } from "react";
+import type { CareerAPI, Details } from "@get-hired/career-profile";
+import type { ResumeVersion, ResumeOutput } from "@get-hired/career-profile/resume";
 
-export type Plan = ReturnType<typeof paginate>;
-
-// Measure unscaled text inside an isolated stylesheet. Only escaped document rows
-// enter the shadow tree. The app's typography and zoom controls never change wrapping.
-export function measure(host: HTMLElement, version: ResumeVersion, profile: CareerProfile, details: Details) {
-    const data = compose(version, profile, details);
-    const rows = lines(data);
-    if (!data.entries.length && !data.skills.size) throw new Error("Choose entries or skills to start your resume.");
-    if (rows.length > 300) throw new Error("Reduce the selection to preview this resume.");
-    const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-    const css = new CSSStyleSheet();
-    root.adoptedStyleSheets = [css];
-    root.innerHTML = "<article>" + rows.map(row => markup(row)).join("") + "</article>";
-    const elements = Array.from(root.querySelectorAll("article > div"));
-    const search = layout(rows, data);
-    let step = search.next();
-    while (!step.done) {
-        css.replaceSync(step.value.css);
-        step = search.next(elements.map(e => e.getBoundingClientRect().height));
+// Only the current version may publish a proof. A fast edit never presents
+// the previous PDF as the file that will be exported.
+export function useProof(career: Pick<CareerAPI, "renderResume">, version?: ResumeVersion, details?: Details | null) {
+    const [ready, setReady] = useState<{ version: ResumeVersion; details?: Details | null; result: ResumeOutput }>();
+    useEffect(() => {
+        if (!version || !details || !version.name.trim()) {
+            return;
+        }
+        let active = true;
+        const timer = setTimeout(() => {
+            void career
+                .renderResume(version, "preview")
+                .catch(() => ({ error: "Could not generate PDF." }))
+                .then((result) => {
+                    if (active) {
+                        setReady({ version, details, result });
+                    }
+                });
+        }, 300);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [career, version, details]);
+    const result = ready && ready.version === version && ready.details === details ? ready.result : undefined;
+    let status;
+    if (!version) {
+        status = "";
+    } else if (!version.name.trim()) {
+        status = "Enter a version name.";
+    } else if (details === null) {
+        status = "Contact details unavailable.";
+    } else if (!result) {
+        status = "Typesetting…";
+    } else if ("error" in result) {
+        status = result.error;
+    } else {
+        status = "";
     }
-    const plan = step.value;
-    css.replaceSync(plan.sheet.css);
-    root.innerHTML = plan.pages.map(page => "<article>" + page.map(row => markup(row)).join("") + "</article>").join("");
-    return plan;
+    return {
+        status,
+        plan: result && "plan" in result ? result.plan : undefined,
+        bytes: result && "bytes" in result ? result.bytes : undefined,
+    };
 }

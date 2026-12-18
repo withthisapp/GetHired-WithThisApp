@@ -1,3 +1,12 @@
-.rv-measure { position:fixed; left:-10000px; top:0; visibility:hidden; width:900px; }
-.rv-proof { position:absolute; inset:0; background:var(--background); padding:12px; overflow:auto; }
-.rv-proof canvas { width:100%; margin:12px 0; box-shadow:0 3px 16px #17263820; }
+.rv-proof {
+    position: absolute;
+    inset: 0;
+    background: var(--background);
+    padding: 12px;
+    overflow: auto;
+}
+.rv-proof canvas {
+    width: 100%;
+    margin: 12px 0;
+    box-shadow: 0 3px 16px #17263820;
+}

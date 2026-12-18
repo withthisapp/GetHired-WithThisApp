@@ -19,3 +19,5 @@ Ordinary answers now default to automatic memory and reuse. Change the suggested
 Track applications locally in List, Board and Insights. Review previous attempts, application snapshots, follow-up dates and resume outcomes. Autofill records an attempt and recognizes supported submission confirmations after you submit.
 
 Choose a default one- or two-page limit in the resume editor. New job analyses use that limit when selecting highlights.
+
+Preview, export and attach locally typeset LaTeX resumes. Choose Classic, Modern or Compact, check the PDF text and download the editable LaTeX project with its fonts.

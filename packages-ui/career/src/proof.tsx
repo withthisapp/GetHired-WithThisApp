@@ -6,79 +6,155 @@
  */
 
 import type { CareerAPI, Details } from "@get-hired/career-profile";
-import type { ResumeVersion } from "@get-hired/career-profile/resume";
+import type { Plan, ResumeVersion } from "@get-hired/career-profile/resume";
 import { usage } from "@get-hired/career-profile/layout";
 import { useEffect, useRef, useState } from "react";
-import { measure } from "./measurement.ts";
+import { useProof } from "./measurement.ts";
 import "./proof.css";
 
-export function Proof({ career, version, bytes }: { career: CareerAPI; version: ResumeVersion; bytes?: never } |
-{ bytes: Uint8Array; career?: never; version?: never }) {
+export function Proof({
+    career,
+    version,
+    bytes,
+    width,
+    plan,
+}:
+    | { career: Pick<CareerAPI, "renderResume">; version: ResumeVersion; bytes?: never; width?: never; plan?: never }
+    | { bytes: Uint8Array; width?: number; plan?: Plan | undefined; career?: never; version?: never }) {
     const holder = useRef<HTMLDivElement>(null);
     const [status, setStatus] = useState("Preparing preview…");
     useEffect(() => {
-        let active = true;
+        const controller = new AbortController();
+        const isActive = () => !controller.signal.aborted;
         const target = holder.current!;
         target.replaceChildren();
         setStatus("Preparing preview…");
         async function preview() {
             const result = bytes ? { bytes } : await career.renderResume(version, "preview");
-            if (!active) return;
+            if (!isActive()) {
+                return;
+            }
             if (!("bytes" in result)) {
                 setStatus("error" in result ? result.error : "Preview unavailable.");
                 return;
             }
             const [pdf, { default: Worker }] = await Promise.all([
-                import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.mjs?worker"),
+                import("pdfjs-dist"),
+                import("pdfjs-dist/build/pdf.worker.mjs?worker"),
             ]);
-            if (!active) return;
+            if (!isActive()) {
+                return;
+            }
             const port = new Worker();
             const worker = pdf.PDFWorker.create({ port });
             try {
-                const doc = await pdf.getDocument({ data: new Uint8Array(result.bytes), worker, useWasm: false }).promise;
-                if (doc.numPages > (bytes ? 10 : version.pages === "auto" ? 2 : version.pages)) throw new Error();
-                for (let n = 1; active && n <= doc.numPages; n++) {
+                const doc = await pdf.getDocument({ data: new Uint8Array(result.bytes), worker, useWasm: false })
+                    .promise;
+                const getPageLimit = () => {
+                    if (bytes) {
+                        return 10;
+                    }
+                    if (version.pages === "auto") {
+                        return 2;
+                    }
+                    return version.pages;
+                };
+                if (doc.numPages > getPageLimit()) {
+                    throw new Error();
+                }
+                const expected = plan ?? ("plan" in result ? result.plan : undefined);
+                // Compare text in reading order. Ignore layout spacing and contact separators.
+                const normalize = (text: string) =>
+                    text
+                        .normalize("NFKC")
+                        .toLowerCase()
+                        .replace(/[\s·•|]/g, "");
+                let verified = expected?.pages.length === doc.numPages;
+                for (let n = 1; isActive() && n <= doc.numPages; n++) {
                     const page = await doc.getPage(n);
+                    if (expected) {
+                        const actual = (await page.getTextContent()).items
+                            .map((item) => ("str" in item ? item.str : ""))
+                            .join("");
+                        const text =
+                            expected.pages[n - 1]
+                                ?.map((row) => (row.label ? row.label + ":" : "") + row.text + (row.right ?? ""))
+                                .join("") ?? "";
+                        verified &&= normalize(actual) === normalize(text);
+                    }
                     const canvas = document.createElement("canvas");
                     const viewport = page.getViewport({ scale: 2 });
                     canvas.width = viewport.width;
                     canvas.height = viewport.height;
                     canvas.setAttribute("aria-label", "Resume page " + n);
                     await page.render({ canvas, viewport }).promise;
-                    if (active) target.appendChild(canvas);
+                    if (isActive()) {
+                        target.appendChild(canvas);
+                    }
                 }
-                if (active) {
-                    setStatus(doc.numPages + (doc.numPages === 1 ? " page" : " pages") + " · PDF proof");
+                if (isActive()) {
+                    const getProofStatus = () => {
+                        if (expected) {
+                            if (verified) {
+                                return " · Text verified";
+                            }
+                            return " · Check PDF text and reading order";
+                        }
+                        return "";
+                    };
+                    setStatus(
+                        doc.numPages + (doc.numPages === 1 ? " page" : " pages") + " · PDF proof" + getProofStatus(),
+                    );
                 }
-            } finally { worker.destroy(); port.terminate(); }
+            } finally {
+                worker.destroy();
+                port.terminate();
+            }
         }
-        const timer = window.setTimeout(() => {
-            void preview().catch(() => { if (active) setStatus("Could not display PDF. Try reducing the selection."); });
-        }, 350);
-        return () => { active = false; clearTimeout(timer); };
-    }, [version, career, bytes]);
-    return <div className="rv-proof"><p role="status">{status}</p><div ref={holder} /></div>;
+        const timer = window.setTimeout(
+            () => {
+                void preview().catch(() => {
+                    if (isActive()) {
+                        setStatus("Could not display PDF. Try reducing the selection.");
+                    }
+                });
+            },
+            bytes ? 0 : 300,
+        );
+        return () => {
+            controller.abort();
+            clearTimeout(timer);
+        };
+    }, [version, career, bytes, plan]);
+    return (
+        <div className="rv-proof">
+            <p role="status">{status}</p>
+            <div
+                ref={holder}
+                style={width ? { width, margin: "0 auto" } : undefined}
+            />
+        </div>
+    );
 }
 
-export function ResumeStats({ career, version, details }: {
-    career: CareerAPI; version: ResumeVersion; details?: Details | null;
+export function ResumeStats({
+    career,
+    version,
+    details,
+}: {
+    career: Pick<CareerAPI, "renderResume">;
+    version: ResumeVersion;
+    details?: Details | null | undefined;
 }) {
-    const host = useRef<HTMLDivElement>(null);
-    const [status, setStatus] = useState("Measuring…");
-    useEffect(() => {
-        if (!details) { setStatus(details === null ? "Details unavailable" : "Measuring…"); return; }
-        let active = true;
-        void career.read().then(result => {
-            if (!active) return;
-            if (!result.ok) throw new Error();
-            const plan = measure(host.current!, version, result.profile, details);
-            const stats = usage(plan, version.pages);
-            const count = plan.pages.length;
-            const overflow = plan.tooTall || count > (version.pages === "auto" ? 2 : version.pages);
-            setStatus(count + (count === 1 ? " page" : " pages") + " · " + stats.percent + "% used" +
-                (overflow ? " · Reduce content before exporting" : ""));
-        }).catch(() => { if (active) setStatus("Review selection in the editor"); });
-        return () => { active = false; };
-    }, [career, version, details]);
-    return <><div className="rv-measure" aria-hidden="true" ref={host} /><span>{status}</span></>;
+    const { plan, status } = useProof(career, version, details);
+    if (!plan) {
+        return <span>{status}</span>;
+    }
+    const stats = usage(plan, version.pages);
+    const count = plan.pages.length;
+    return (
+        <span>
+            {count} {count === 1 ? "page" : "pages"} · {stats.percent}% used{status && " · " + status}
+        </span>
+    );
 }

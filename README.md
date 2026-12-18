@@ -807,7 +807,8 @@ skills. Select other highlights, summaries and coursework as needed.
 Choose contact fields from **My details** and use the arrows to change order
 within sections. Use **Save version** or **Save a copy** to keep a selection.
 
-The live HTML preview updates as you edit. Zoom in to check text or choose
+The live preview shows the PDF compiled locally by Tectonic. It refreshes after
+you pause editing. Zoom in to check text or choose
 **Fit page**. In **Design**, choose Classic, Modern or Compact and customize
 the font, size, margins, spacing, dates and section order. Choose Letter or A4
 and **Auto** or a one- or two-page limit. Auto uses measured text heights
@@ -834,9 +835,20 @@ drops removed entries and unconfirmed highlights. Wording overrides expire
 when the underlying highlight loses its original confirmation. Export a file
 to keep a fixed record of what you sent.
 
-**PDF proof** displays the locally rendered PDF before export. **Export PDF**
-uses the same layout. **Export DOCX** creates editable paragraphs with page
-breaks. Word can reflow text when fonts or paragraph metrics differ.
+Classic uses a centered XCharter header and ruled sections inspired by the
+Resume project. Modern uses left-aligned Heros with green accents. Compact
+uses Termes with tighter spacing. Older font selections map to bundled
+substitutes. Noto Sans CJK covers Chinese, Japanese and Korean text.
+Missing glyphs and overflowing lines block export.
+
+**PDF proof** checks the extracted text against the selected content in
+reading order. Review any differences before applying. **Export PDF** and
+autofill reuse the compiled PDF for unchanged content in the same window.
+Cover letters use the same offline compiler. **LaTeX project (.zip)** includes
+the PDF, source, required fonts and notices. Compile `resume.tex` in the
+extracted folder with Tectonic or XeLaTeX. **Export .tex** saves only the source
+and expects the same fonts alongside it. **Export DOCX** creates editable
+paragraphs with page breaks. Word can reflow text when fonts differ.
 
 ### Skills
 
@@ -1110,6 +1122,14 @@ The browser, career and UI packages ship with the desktop version.
   Compare both counts before changing confidence thresholds. This evaluation
   never opens a browser or submits a form.
   `make build` produces the unpackaged app under `apps/desktop/dist`.
+  On first build, [the resource script](apps/desktop/scripts/tex.ts) downloads
+  Tectonic 0.17.0 from GitHub, the locked TeX Live subset from
+  data1b.fullyjustified.net and Noto Sans CJK from GitHub. Keep HTTP range
+  requests enabled. The script verifies SHA-256 digests and reuses
+  `apps/desktop/dist/tex`. Packaged builds include these resources and
+  require no TeX installation or runtime downloads. The first compilation
+  builds a local format cache. Only generated templates run in untrusted
+  mode in temporary directories. There is no raw LaTeX input.
 - `make lint` checks Prettier formatting, ESLint (including React hooks and
   type-aware rules for production and tooling), Stylelint, workspace
   boundaries and workflow pins. Run `make format` to format sources or
