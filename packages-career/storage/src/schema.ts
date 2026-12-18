@@ -33,7 +33,7 @@ const schema = `
 // Every version change and the legacy JSON import share the caller's transaction.
 export function initialize(db: DatabaseSync) {
     const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
-    if (version > 9) throw new Error("Unsupported career database version");
+    if (version > 10) throw new Error("Unsupported career database version");
     if (version < 4) initializeSections(db, version);
     if (version < 5) db.exec(`CREATE TABLE resumes (
         id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version > 0), selection TEXT NOT NULL CHECK(json_valid(selection))
@@ -68,7 +68,33 @@ export function initialize(db: DatabaseSync) {
         ALTER TABLE highlights DROP COLUMN is_default;
         ALTER TABLE highlights ADD COLUMN starred INTEGER NOT NULL DEFAULT 0 CHECK(starred IN (0,1));
     `);
-    if (version < 9) db.exec("PRAGMA user_version = 9");
+    if (version < 10) db.exec(`
+        ALTER TABLE jobs ADD COLUMN url TEXT NOT NULL DEFAULT '';
+        ALTER TABLE jobs ADD COLUMN location TEXT NOT NULL DEFAULT '';
+        CREATE TABLE job_postings (
+            id TEXT PRIMARY KEY, external TEXT NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL,
+            employer TEXT NOT NULL, location TEXT NOT NULL, description TEXT NOT NULL
+        ) STRICT;
+        CREATE INDEX postings_by_external ON job_postings(external);
+        CREATE INDEX postings_by_url ON job_postings(url);
+        CREATE TABLE application_records (
+            id TEXT PRIMARY KEY, posting TEXT NOT NULL REFERENCES job_postings(id), status TEXT NOT NULL,
+            created INTEGER NOT NULL, updated INTEGER NOT NULL, applied INTEGER, interviewed INTEGER, offered INTEGER,
+            followUp TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', resume TEXT NOT NULL DEFAULT '', step TEXT NOT NULL DEFAULT ''
+        ) STRICT;
+        CREATE INDEX records_by_posting ON application_records(posting,created DESC);
+        CREATE TABLE application_events (
+            id INTEGER PRIMARY KEY, record TEXT NOT NULL REFERENCES application_records(id) ON DELETE CASCADE,
+            time INTEGER NOT NULL, message TEXT NOT NULL
+        ) STRICT;
+        CREATE INDEX events_by_record ON application_events(record);
+        CREATE TABLE application_snapshots (
+            record TEXT PRIMARY KEY REFERENCES application_records(id) ON DELETE CASCADE,
+            source TEXT NOT NULL CHECK(json_valid(source)), report TEXT, answers TEXT NOT NULL DEFAULT '[]', pdf BLOB
+        ) STRICT;
+        PRAGMA user_version = 10;
+    `);
+
 }
 
 function initializeSections(db: DatabaseSync, version: number) {

@@ -11,6 +11,7 @@ import { confirmed } from "@get-hired/career-profile/evidence";
 import { versionSchema } from "@get-hired/career-profile/resume";
 
 export * from "./fields.ts";
+export * from "./tracker.ts";
 
 const source = z.object({
     id: z.string(), title: z.string(), organization: z.string().nullable(),
@@ -25,9 +26,10 @@ const report = z.object({
 export type Source = z.infer<typeof source>;
 export type Report = z.infer<typeof report>;
 export const applicationSchema = z.strictObject({
+    channel: z.enum(["LinkedIn", "Indeed", "GitHub"]).optional(),
     id: z.string().regex(/^[a-f0-9]{64}$/), employer: z.string().max(300), host: z.string(),
-    description: z.string().min(1).max(16000), report,
-    answers: z.array(z.object({ question: z.string(), text: z.string(), sources: z.array(source) })),
+    description: z.string().min(1).max(16000), url: z.string().optional(), location: z.string().optional(), report,
+    answers: z.array(z.object({ key: z.string().optional(), question: z.string(), text: z.string(), sources: z.array(source) })),
 });
 export type Application = z.infer<typeof applicationSchema>;
 export type JobSummary = { id: string; title: string; employer: string; host: string; stale?: boolean };
@@ -35,13 +37,13 @@ export type JobSummary = { id: string; title: string; employer: string; host: st
 // The resume limits presentation, never eligibility for an employment row.
 // Use the agent's citations first, then match the job against each owner's
 // remaining confirmed statements. Only the order changes, never the facts.
-export function applicationHistory(profile: CareerProfile, job: Application) {
-    const { report, description } = job;
-    const selected = new Set(report.selection.highlights);
-    const cited = new Set(report.requirements.flatMap(r => r.sources.map(s => s.id)));
-    const ranking = new Map(report.ranking.map((id, i) => [id, report.ranking.length - i]));
+export function applicationHistory(profile: CareerProfile, job?: Application) {
+    const selected = new Set(job?.report.selection.highlights);
+    const cited = new Set(job?.report.requirements.flatMap(r => r.sources.map(s => s.id)));
+    const order = job?.report.ranking ?? [];
+    const ranking = new Map(order.map((id, i) => [id, order.length - i]));
     const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\d+#.]{3,}/gu) ?? []);
-    const terms = words(description);
+    const terms = words(job?.description ?? "");
     const ranked = profile.facts.filter(confirmed)
         .map(f => ({ f, score: (selected.has(f.id) ? 1000 : cited.has(f.id) ? 500 : 0) +
             (ranking.get(f.id) ?? 0) * 10 +
@@ -57,5 +59,5 @@ export function applicationHistory(profile: CareerProfile, job: Application) {
 }
 export type HistoryEntry = ReturnType<typeof applicationHistory>[number];
 
-export interface Posting extends JobSummary { description: string }
+export interface Posting extends JobSummary { description: string; url?: string; location?: string }
 export type Materials = Application & { history: HistoryEntry[]; skills: string[] };

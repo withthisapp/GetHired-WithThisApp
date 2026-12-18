@@ -10,6 +10,7 @@ import { answerStore } from "./answers.ts";
 import { applicationStore } from "./applications.ts";
 import { importStore } from "./imports.ts";
 import { profileStore } from "./profile.ts";
+import { trackerStore } from "./tracker.ts";
 import { resumeStore } from "./resumes.ts";
 import { initialize } from "./schema.ts";
 
@@ -38,6 +39,7 @@ export function openCareerStore(file: string) {
     const profile = profileStore(db, transaction);
     return {
         ...profile,
+        tracker: trackerStore(db, transaction),
         ...importStore(db, transaction, profile),
         ...answerStore(db),
         ...applicationStore(db, transaction),

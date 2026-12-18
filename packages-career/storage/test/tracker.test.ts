@@ -1,0 +1,96 @@
+/**
+ * @author GetHired Contributers
+ * @package Career Storage
+ * @namespace Test
+ * @description Tracker Test
+ */
+
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { rates } from "@get-hired/career-application";
+import { newVersion } from "@get-hired/career-profile/resume";
+import { openCareerStore } from "../src/index.ts";
+
+const source = { url: "https://jobs.lever.co/example/123?utm_source=search#apply", title: "Engineer",
+    employer: "Example", location: "Chicago", description: "Build a search product", jobId: "a".repeat(64) };
+const start = { action: "begin" as const, pageId: 1, source, again: false, step: "Experience" };
+
+test("browsing creates nothing, stable identities resume a draft and repeat applications require a new attempt", t => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const { run } = store.tracker;
+    assert.equal(run({ action: "check", source }).match, undefined);
+    assert.equal(run({ action: "list" }).records?.length, 0);
+    const saved = run({ action: "save", source }).match!;
+    assert.equal(saved.status, "Saved");
+    assert.equal(saved.url, "https://jobs.lever.co/example/123");
+    const started = run({ ...start, source: { ...source, url: saved.url + "/apply" } }).match!;
+    assert.equal(started.id, saved.id);
+    assert.equal(started.url, saved.url);
+    assert.equal(started.status, "Applying");
+    const possible = run({ action: "check", source: { ...source, url: "https://jobs.lever.co/example/456" } });
+    assert.ok(possible.similar);
+    const second = run({ ...start, step: "Questions" }).match!;
+    assert.equal(second.id, saved.id);
+    const confirmed = { action: "confirm" as const, pageId: 1, id: saved.id };
+    run(confirmed);
+    assert.equal(run(confirmed).item?.events.filter(e => e.message.startsWith("Applied")).length, 1);
+    assert.ok(run(start).error);
+    const next = run({ ...start, again: true }).match!;
+    assert.notEqual(next.id, saved.id);
+    assert.equal(run({ action: "list" }).records?.length, 2);
+    run({ action: "remove", id: next.id });
+    assert.equal(run({ action: "check", source }).match?.id, saved.id);
+});
+
+test("a Workday guest application matches the original posting even when opened from the form", t => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const url = "https://example.myworkdayjobs.com/en-US/jobs/job/Berlin/Engineer_R42";
+    const record = store.tracker.run({ ...start, source: { ...source, url: url + "/apply/applyManually" } }).match!;
+    const found = store.tracker.run({ action: "check", source: { ...source, url } });
+    assert.equal(found.match?.id, record.id);
+    assert.equal(found.similar, false);
+});
+
+test("a submitted snapshot survives cache invalidation, deletion and restart without protected answers", t => {
+    const dir = mkdtempSync(join(tmpdir(), "gh-tracker-"));
+    const path = join(dir, "career.sqlite");
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const store = openCareerStore(path);
+    const report = { title: source.title, selection: newVersion(store.read()), ranking: [], bullets: [], requirements: [], resume: "Original" };
+    store.saveApplication({ report, host: "jobs.lever.co", id: source.jobId, description: source.description, employer: source.employer, answers: [] });
+    const { id } = store.tracker.run(start, report).match!;
+    const question = "Why this role?";
+    store.tracker.answer(id, { question, draft: "First" });
+    store.tracker.answer(id, { question, answer: "Final" });
+    store.tracker.answer(id, { question: "Desired salary", answer: "Private" });
+    store.tracker.attach(id, new Uint8Array([1,2,3]), "Classic", "first");
+    store.tracker.run({ action: "confirm", id, pageId: 1 });
+    store.tracker.answer(id, { question, answer: "Later" });
+    assert.throws(() => store.tracker.attach(id, new Uint8Array([4]), "Modern"));
+    store.tracker.saveReport(id, { ...report, resume: "Later" });
+    assert.ok(store.update({ revision: 0, change: { action: "addExperience", fields: {
+        kind: "work", title: "Other", organization: "Employer", start: "", end: "",
+    } } }).ok);
+    assert.equal(store.application(source.jobId), undefined);
+    store.removeApplication(source.jobId);
+    store.close();
+    const restored = openCareerStore(path);
+    t.after(restored.close);
+    const { run } = restored.tracker;
+    const item = run({ action: "detail", id }).item!;
+    assert.equal(item.report?.resume, "Original");
+    assert.deepEqual(item.answers, [{ question, draft: "First", answer: "Final" }]);
+    assert.deepEqual(run({ action: "pdf", id }).bytes, new Uint8Array([1,2,3]));
+    run({ action: "edit", id, status: "Interview", followUp: "2026-10-01", notes: "Recruiter call" });
+    run({ action: "edit", id, status: "Rejected" });
+    assert.equal(run({ action: "due", day: "2026-10-02" }).due, 1);
+    assert.equal(rates(run({ action: "list" }).records!).interviewRate, "100%");
+    run({ action: "remove", id });
+    assert.equal(run({ action: "due", day: "2026-10-02" }).due, 0);
+    assert.equal(run({ action: "pdf", id }).bytes, undefined);
+});
