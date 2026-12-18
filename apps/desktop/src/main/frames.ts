@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Frames
@@ -32,8 +32,10 @@ async function attach(contents: WebContents) {
         sessions.delete(contents);
         client.off("message", track);
     });
-    await client.sendCommand("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false,
-        flatten: true, filter: [{ type: "iframe" }, { exclude: true }] });
+    await client.sendCommand("Target.setAutoAttach", {
+        autoAttach: true, waitForDebuggerOnStart: false,
+        flatten: true, filter: [{ type: "iframe" }, { exclude: true }]
+    });
     return frames;
 }
 

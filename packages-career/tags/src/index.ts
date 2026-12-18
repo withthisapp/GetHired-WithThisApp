@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Tags
  * @namespace Root
  * @description Index

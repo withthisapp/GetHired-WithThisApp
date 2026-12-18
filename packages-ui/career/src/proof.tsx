@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Proof
@@ -13,7 +13,7 @@ import { measure } from "./measurement.ts";
 import "./proof.css";
 
 export function Proof({ career, version, bytes }: { career: CareerAPI; version: ResumeVersion; bytes?: never } |
-    { bytes: Uint8Array; career?: never; version?: never }) {
+{ bytes: Uint8Array; career?: never; version?: never }) {
     const holder = useRef<HTMLDivElement>(null);
     const [status, setStatus] = useState("Preparing preview…");
     useEffect(() => {
@@ -57,7 +57,7 @@ export function Proof({ career, version, bytes }: { career: CareerAPI; version: 
         }, 350);
         return () => { active = false; clearTimeout(timer); };
     }, [version, career, bytes]);
-    return <div className="rv-proof"><p role="status">{status}</p><div ref={holder}/></div>;
+    return <div className="rv-proof"><p role="status">{status}</p><div ref={holder} /></div>;
 }
 
 export function ResumeStats({ career, version, details }: {
@@ -80,5 +80,5 @@ export function ResumeStats({ career, version, details }: {
         }).catch(() => { if (active) setStatus("Review selection in the editor"); });
         return () => { active = false; };
     }, [career, version, details]);
-    return <><div className="rv-measure" aria-hidden="true" ref={host}/><span>{status}</span></>;
+    return <><div className="rv-measure" aria-hidden="true" ref={host} /><span>{status}</span></>;
 }

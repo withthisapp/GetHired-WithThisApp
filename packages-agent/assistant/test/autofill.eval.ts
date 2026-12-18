@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Assistant
  * @namespace Test
  * @description Autofill Eval

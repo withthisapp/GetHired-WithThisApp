@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Storage
  * @namespace Root
  * @description Imports
@@ -33,8 +33,10 @@ export function importStore(db: DatabaseSync, transaction: Transaction,
             if ((current?.id ?? null) !== previous || !drafts.length) throw new Error("Review changed");
             const [first, ...additional] = [...(current ? reviewSources(current) : []), ...drafts];
             // Rotate the ID so a selection from a previous review cannot approve the merged rows.
-            const draft = draftSchema.parse({ ...first, id: randomUUID(), additional,
-                omitted: [...(current?.omitted ?? []), ...omitted].slice(-64) });
+            const draft = draftSchema.parse({
+                ...first, id: randomUUID(), additional,
+                omitted: [...(current?.omitted ?? []), ...omitted].slice(-64)
+            });
             db.prepare("INSERT INTO resume_review VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET draft = excluded.draft")
                 .run(JSON.stringify(draft));
             return pending();

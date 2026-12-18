@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Controls
  * @description Groups
@@ -39,8 +39,10 @@ export async function inspectGroups(runtime: ControlRuntime, handled: Set<Elemen
                 await wait(120);
                 return group.isConnected && visible(group) && match[0].isConnected && match[0].checked;
             }
-            if (fields.length < 100) fields.push({ id, label: clean(raw), ...meta, kind: "select",
-                siteOnly, options, autocomplete: "" });
+            if (fields.length < 100) fields.push({
+                id, label: clean(raw), ...meta, kind: "select",
+                siteOnly, options, autocomplete: ""
+            });
         }
     }
     // Some providers render Yes/No as submit buttons with a hidden checkbox.
@@ -77,7 +79,9 @@ export async function inspectGroups(runtime: ControlRuntime, handled: Set<Elemen
             match[0].click();
             return verify(group, () => active(match[0]) && choices.filter(active).length === 1);
         }
-        if (fields.length < 100) fields.push({ id, label, kind: "select", autocomplete: "", options, ...meta,
-            siteOnly, unverified: rejected.has(group) });
+        if (fields.length < 100) fields.push({
+            id, label, kind: "select", autocomplete: "", options, ...meta,
+            siteOnly, unverified: rejected.has(group)
+        });
     }
 }

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Resumes
@@ -28,10 +28,10 @@ function Pick({ id, text, selected, change, peers = selected }: {
     }
     return <div className="rv-pick">
         <label><input type="checkbox" checked={checked}
-            onChange={() => change(checked ? selected.filter(k => k !== id) : [...selected, id])}/>{text}</label>
+            onChange={() => change(checked ? selected.filter(k => k !== id) : [...selected, id])} />{text}</label>
         {checked && order.length > 1 && <>
-            <button type="button" aria-label={"Move up " + text} disabled={order[0] === id} onClick={() => move(-1)}><ArrowUp size={14}/></button>
-            <button type="button" aria-label={"Move down " + text} disabled={order.at(-1) === id} onClick={() => move(1)}><ArrowDown size={14}/></button>
+            <button type="button" aria-label={"Move up " + text} disabled={order[0] === id} onClick={() => move(-1)}><ArrowUp size={14} /></button>
+            <button type="button" aria-label={"Move down " + text} disabled={order.at(-1) === id} onClick={() => move(1)}><ArrowDown size={14} /></button>
         </>}
     </div>;
 }
@@ -60,13 +60,13 @@ function Appearance({ value, apply }: { value: Design; apply: (design: Design) =
         {select("font", "Font", ["Times New Roman", "Georgia", "Arial", "Helvetica"])}
         <div className="rv-pair">
             <label>Font size · {value.size} pt<input type="range" min="9" max="13" step="0.5" value={value.size}
-                onChange={e => update({ size: +e.target.value })}/></label>
+                onChange={e => update({ size: +e.target.value })} /></label>
             <label>Margins · {value.margin} in<input type="range" min="0.3" max="1" step="0.05" value={value.margin}
-                onChange={e => update({ margin: +e.target.value })}/></label>
+                onChange={e => update({ margin: +e.target.value })} /></label>
         </div>
         {select("density", "Density", ["Roomy", "Standard", "Tight"])}
         <label className="cp-check"><input type="checkbox" checked={value.auto}
-            onChange={e => update({ auto: e.target.checked })}/>Optimize layout automatically</label>
+            onChange={e => update({ auto: e.target.checked })} />Optimize layout automatically</label>
         <small>Reduce spacing, margins and type size only as needed. The preview shows the applied settings.</small>
         <h2>Section order</h2>
         <div>{value.order.map((key, i) => <div className="rv-pick" key={key}>
@@ -76,7 +76,7 @@ function Appearance({ value, apply }: { value: Design; apply: (design: Design) =
                     const order = [...value.order];
                     [order[i], order[i + step]] = [order[i + step], order[i]];
                     update({ order });
-                }}>{step < 0 ? <ArrowUp size={15}/> : <ArrowDown size={15}/>}</button>)}
+                }}>{step < 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}</button>)}
         </div>)}</div>
     </div>;
 }
@@ -161,7 +161,7 @@ export default function Resumes({ career, preferences, savePreferences, profile,
                     if (dirty) ask(next); else load(next);
                 }}><option value="">New resume</option>{versions.map(item =>
                     <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-                <label>Version name<input value={v.name} disabled={busy} maxLength={120} onChange={e => change({ name: e.target.value })}/></label>
+                <label>Version name<input value={v.name} disabled={busy} maxLength={120} onChange={e => change({ name: e.target.value })} /></label>
                 <label>Page limit<select value={v.pages} disabled={busy} onChange={e => change({ pages: e.target.value === "auto" ? "auto" : e.target.value === "1" ? 1 : 2 })}>
                     <option value="auto">Auto</option><option value="1">One page</option><option value="2">Two pages</option>
                 </select></label>
@@ -174,7 +174,7 @@ export default function Resumes({ career, preferences, savePreferences, profile,
         </div>
         <div className="rv-note cp-row">
             <button type="button" className="cp-link" disabled={busy} onClick={() => dirty ? ask("close") : close()}>
-                <ArrowLeft size={14}/>Back to profile</button>
+                <ArrowLeft size={14} />Back to profile</button>
             {v.pages === preferences.pages ? <small>Default page limit</small> :
                 <button className="cp-link" type="button" disabled={busy} onClick={async () => {
                     lock(true);
@@ -193,7 +193,7 @@ export default function Resumes({ career, preferences, savePreferences, profile,
             <fieldset disabled={busy} className="cp-panel rv-list">
                 <div className="rv-tabs">{["Content", "Design"].map(t =>
                     <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
-                {tab === "Design" && <Appearance value={design} apply={design => change({ design })}/>}
+                {tab === "Design" && <Appearance value={design} apply={design => change({ design })} />}
                 <div hidden={tab !== "Content"} className="rv-content">
                     <p>Only confirmed highlights are available. Use arrows to change their order.</p>
                     <button className="cp-link" type="button" onClick={() => change({ entries: [], skills: [], highlights: [] })}>Clear content</button>
@@ -204,18 +204,18 @@ export default function Resumes({ career, preferences, savePreferences, profile,
                     {!!v.rewrites?.length && <button className="cp-link" type="button"
                         onClick={() => change({ rewrites: [] })}>Restore original wording</button>}
                     <div className="rv-pick"><label><input type="checkbox" checked={!!v.showSummaries}
-                        onChange={e => change({ showSummaries: e.target.checked })}/>Include summaries</label></div>
+                        onChange={e => change({ showSummaries: e.target.checked })} />Include summaries</label></div>
                     <div className="rv-pick"><label><input type="checkbox" checked={!!v.showCourses}
-                        onChange={e => change({ showCourses: e.target.checked })}/>Include coursework</label></div>
+                        onChange={e => change({ showCourses: e.target.checked })} />Include coursework</label></div>
                     <details><summary>Contact details</summary><small>Only checked fields from My details appear.</small>
                         {ordered((Object.keys(contacts) as Contact[]).map(id => ({ id })), v.header).map(({ id }) =>
-                            <Pick key={id} id={id} text={contacts[id]} selected={v.header} change={header => change({ header: header as Contact[] })}/>)}
+                            <Pick key={id} id={id} text={contacts[id]} selected={v.header} change={header => change({ header: header as Contact[] })} />)}
                     </details>
                     {design.order.map(kind => {
                         if (kind === "skills") return <details key={kind}><summary>Technical skills · {v.skills.length}</summary>
-                                {ordered(profile.tags.filter(t => t.type !== "unclassified"), v.skills).map(t =>
-                                    <Pick key={t.id} id={t.id} text={t.name} selected={v.skills} change={skills => change({ skills })}/>)}
-                            </details>;
+                            {ordered(profile.tags.filter(t => t.type !== "unclassified"), v.skills).map(t =>
+                                <Pick key={t.id} id={t.id} text={t.name} selected={v.skills} change={skills => change({ skills })} />)}
+                        </details>;
                         const entries = ordered(profile.experiences.filter(e => e.kind === kind), v.entries);
                         return !!entries.length && <details key={kind} open={kind === "work"}>
                             <summary>{entryLabels[kind]} · {entries.filter(e => v.entries.includes(e.id)).length} / {entries.length}</summary>
@@ -224,13 +224,15 @@ export default function Resumes({ career, preferences, savePreferences, profile,
                                 const enabled = v.entries.includes(e.id);
                                 return <div key={e.id} className="rv-entry">
                                     <Pick id={e.id} text={[e.title, e.organization].filter(Boolean).join(" · ")} selected={v.entries}
-                                        peers={entries.map(x => x.id)} change={entries => change({ entries,
+                                        peers={entries.map(x => x.id)} change={entries => change({
+                                            entries,
                                             highlights: enabled ? v.highlights.filter(id => !bullets.some(b => b.id === id)) :
-                                                [...v.highlights, ...bullets.map(f => f.id)] })}/>
+                                                [...v.highlights, ...bullets.map(f => f.id)]
+                                        })} />
                                     {enabled && !!bullets.length && <details><summary>{bullets.filter(f => v.highlights.includes(f.id)).length} highlights selected</summary>
                                         {bullets.map(f => <Pick key={f.id} text={(f.starred ? "★ " : "") +
                                             (wording.has(f.id) ? "Edited · " + wording.get(f.id) : f.statement)}
-                                            id={f.id} selected={v.highlights} peers={bullets.map(x => x.id)} change={highlights => change({ highlights })}/>)}
+                                            id={f.id} selected={v.highlights} peers={bullets.map(x => x.id)} change={highlights => change({ highlights })} />)}
                                     </details>}
                                 </div>;
                             })}
@@ -238,7 +240,7 @@ export default function Resumes({ career, preferences, savePreferences, profile,
                     })}
                 </div>
             </fieldset>
-            {active && <Preview career={career} version={v} profile={profile} details={details} change={change}/>}
+            {active && <Preview career={career} version={v} profile={profile} details={details} change={change} />}
         </div>
     </article>;
 }

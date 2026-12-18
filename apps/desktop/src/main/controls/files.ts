@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Controls
  * @description Files
@@ -25,8 +25,10 @@ export function createFiles(runtime: ControlRuntime) {
         else if (applying && visible(element.closest(".ashby-application-form-field-entry,.field") ?? element) &&
             /cover letter|portfolio/i.test(label) && fields.length < 100) {
             if (element.files?.length && (siteError || element.matches('[aria-invalid=true]'))) {
-                fields.push({ id: identify(element, "unverifiedFile"), label, ...meta, kind: "file", unverified: true,
-                    siteOnly: true, autocomplete: "", options: [] });
+                fields.push({
+                    id: identify(element, "unverifiedFile"), label, ...meta, kind: "file", unverified: true,
+                    siteOnly: true, autocomplete: "", options: []
+                });
             } else if (element.files?.length) count(meta.required);
             else {
                 const letter = /^cover letter$/i.test(label) && !element.multiple && !wrapper &&
@@ -82,8 +84,10 @@ export function createFiles(runtime: ControlRuntime) {
                     else resumeAttached = true;
                 } else if (group.querySelector('[role=progressbar],[role=alert]')) {
                     pendingUpload = true;
-                    if (letter && fields.length < 100) fields.push({ id: identify(group, "pendingLetter"), label: "Cover Letter",
-                        kind: "file", required, siteOnly: true, unverified: true, autocomplete: "", options: [] });
+                    if (letter && fields.length < 100) fields.push({
+                        id: identify(group, "pendingLetter"), label: "Cover Letter",
+                        kind: "file", required, siteOnly: true, unverified: true, autocomplete: "", options: []
+                    });
                 }
             }
         }
@@ -97,8 +101,10 @@ export function createFiles(runtime: ControlRuntime) {
                     return attach(element, operation.pdf, "Resume.pdf");
             }
         }
-        return { resume, pendingUpload, resumeRequired: files.length === 1 && files[0].required,
-            resumeAttached: !siteError && (resumeAttached || files.length === 1 && !!files[0].element.files?.length) };
+        return {
+            resume, pendingUpload, resumeRequired: files.length === 1 && files[0].required,
+            resumeAttached: !siteError && (resumeAttached || files.length === 1 && !!files[0].element.files?.length)
+        };
     }
     return { inspect, finish };
 }

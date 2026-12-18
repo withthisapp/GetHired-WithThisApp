@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Storage
  * @namespace Root
  * @description Profile
@@ -46,6 +46,8 @@ export function profileStore(db: DatabaseSync, transaction: Transaction) {
         return row ? detailsSchema.parse(JSON.parse(String(row.data))) : {};
     }
 
-    return { readDetails, saveDetails, revision: () => readRevision(db),
-        read: () => transaction("BEGIN", () => readProfile(db)), update };
+    return {
+        readDetails, saveDetails, revision: () => readRevision(db),
+        read: () => transaction("BEGIN", () => readProfile(db)), update
+    };
 }

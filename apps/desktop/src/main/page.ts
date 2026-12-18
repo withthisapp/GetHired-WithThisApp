@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Page
@@ -13,7 +13,7 @@ import { classifyPage } from "./context.ts";
 import type { WebContents } from "electron";
 
 export type Operation = { action: "focusMenu"; id: string } | { action: "upload"; id: string; pdf: string; letter?: true } | { action: "next"; id: string } |
-    { action: "scan"; learn?: boolean } | { action: "observe"; force: boolean } | { action: "job" | "detect" | "entry" } | { action: "add"; id: string; section: HistoryKind } | { action: "fill"; id: string; value: string; capture?: { record: string; question: string } };
+{ action: "scan"; learn?: boolean } | { action: "observe"; force: boolean } | { action: "job" | "detect" | "entry" } | { action: "add"; id: string; section: HistoryKind } | { action: "fill"; id: string; value: string; capture?: { record: string; question: string } };
 
 // This self-contained function runs in a separate JS world in the active main frame.
 // The page never receives a preload, IPC access, model output or the rest of the profile.
@@ -72,8 +72,8 @@ function inspect(operation: Operation, expectedURL: string, classifyDocument: ty
         const brand = host.endsWith(".lever.co") && document.title.endsWith(" - " + title) ?
             document.title.slice(0, -title.length - 3) :
             host.endsWith(".ashbyhq.com") && document.title.startsWith(title + " @ ") ? document.title.slice(title.length + 3) :
-            host.endsWith(".greenhouse.io") ? document.title.split(title + " at ")[1] :
-            host.endsWith(".myworkdayjobs.com") ? host.split(".")[0] : undefined;
+                host.endsWith(".greenhouse.io") ? document.title.split(title + " at ")[1] :
+                    host.endsWith(".myworkdayjobs.com") ? host.split(".")[0] : undefined;
         const employer = visible('[itemprop="hiringOrganization"], .job-details-jobs-unified-top-card__company-name, ' +
             '[data-company-name], [data-testid="inlineHeader-companyName"], .company-name')?.innerText.trim().slice(0, 300) || brand?.trim().slice(0, 300) || "";
         const description = root.innerText.trim().replace(/[ \t]+/g, " ").slice(0, 15000);
@@ -113,8 +113,10 @@ function inspect(operation: Operation, expectedURL: string, classifyDocument: ty
         const memory = globalThis as typeof globalThis & { answerChanges?: Map<string, unknown> };
         const changes = Array.from(memory.answerChanges?.values() ?? []);
         memory.answerChanges?.clear();
-        return { child, changes, kind: context.kind, document: context.key, method: "method" in context ? context.method : undefined,
-            signedIn, entry: !!entry(), posting: blocked ? null : readPosting() };
+        return {
+            child, changes, kind: context.kind, document: context.key, method: "method" in context ? context.method : undefined,
+            signedIn, entry: !!entry(), posting: blocked ? null : readPosting()
+        };
     }
     if (blocked) return null;
     if (child) return { child, posting: readPosting() };
@@ -146,8 +148,10 @@ export function inspectPage(contents: WebContents, operation: Operation) {
         return inspectChild(contents, url, child, code(child, true, top.posting?.description)).catch(() => null).then(result => {
             if (operation.action === "observe") {
                 if (!result || result === "unchanged" || result.kind === "ordinary") return top;
-                return { ...top, kind: result.kind, frame: new URL(child).host, changes: result.changes, document: top.document + "/" + result.document,
-                    posting: ["application", "step"].includes(result.kind) ? top.posting ?? result.posting : null };
+                return {
+                    ...top, kind: result.kind, frame: new URL(child).host, changes: result.changes, document: top.document + "/" + result.document,
+                    posting: ["application", "step"].includes(result.kind) ? top.posting ?? result.posting : null
+                };
             }
             if (operation.action === "scan" && result) return { ...result, frame: new URL(child).host };
             return result;

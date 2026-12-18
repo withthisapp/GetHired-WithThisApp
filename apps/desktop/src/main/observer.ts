@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Observer
@@ -45,8 +45,10 @@ export function observePages(active: () => WebContents | undefined, loaded: () =
                 }
                 const { changes, ...metadata } = raw;
                 for (const edit of changes ?? []) recordEdit?.(edit);
-                entry.snapshot = { ...metadata, scope: accountScope(url), version: ++version,
-                    posting: postingFor(new URL(url).hostname, raw.posting, url) };
+                entry.snapshot = {
+                    ...metadata, scope: accountScope(url), version: ++version,
+                    posting: postingFor(new URL(url).hostname, raw.posting, url)
+                };
             }
             const page = entry.snapshot;
             if (!page) return;

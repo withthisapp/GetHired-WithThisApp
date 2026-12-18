@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Browser Navigation
  * @namespace Test
  * @description Navigation Test

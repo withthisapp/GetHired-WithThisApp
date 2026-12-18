@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Application
  * @namespace Root
  * @description Memory
@@ -7,8 +7,10 @@
 
 import { contactLimit } from "@get-hired/career-profile";
 import { defaultLifetime, memoryIssue, questionKey, type SavedAnswer } from "@get-hired/career-profile/answers";
-import { contactMapping, direct, jobPreference, jobQuestion, localMapping, privacy, skillMenu, suggestedValue,
-    type Field, type Mapping, type Remember } from "./fields.ts";
+import {
+    contactMapping, direct, jobPreference, jobQuestion, localMapping, privacy, skillMenu, suggestedValue,
+    type Field, type Mapping, type Remember
+} from "./fields.ts";
 
 type Context = { employer: string; location?: string };
 
@@ -110,7 +112,7 @@ export function memoryAdvice(field: Field, mapping?: Mapping) {
         mapping === "companyPreference" || decision?.scope === "company" || locationBound(field.label) || contact === "workLocation" ? "company" : contact ?? "shared";
     const reason = scope === "company" ? "Workplace or employer-specific preference" :
         scope === "job" ? "Depends on this application" : contact ? "Personal details" :
-        duration !== "always" ? "May change over time" : mapping === "fact" ? "Reusable fact" : "General preference";
+            duration !== "always" ? "May change over time" : mapping === "fact" ? "Reusable fact" : "General preference";
     return { scope, reason, duration };
 }
 

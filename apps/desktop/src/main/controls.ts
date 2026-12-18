@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Controls
@@ -45,8 +45,10 @@ export async function inspectControls(operation: Operation, context: ReturnType<
         if ((rejected.has(element) || greenMenu && element.matches('[aria-invalid=true]')) &&
             element.matches(":disabled,[aria-disabled=true]") && visible(element.closest(".select__container") ?? element)) {
             const raw = labelOf(element);
-            if (fields.length < 100) fields.push({ id: identify(element, "disabled" + raw), label: clean(raw), ...metadata(element, raw),
-                kind: "select", siteOnly: true, unverified: true, options: [], autocomplete: "" });
+            if (fields.length < 100) fields.push({
+                id: identify(element, "disabled" + raw), label: clean(raw), ...metadata(element, raw),
+                kind: "select", siteOnly: true, unverified: true, options: [], autocomplete: ""
+            });
             continue;
         }
         if (element.matches('[data-automation-id="beecatcher"]') || element.form?.querySelector('input[type="password"]') ||
@@ -64,7 +66,7 @@ export async function inspectControls(operation: Operation, context: ReturnType<
         const toggle = element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type);
         const kind = select || custom || toggle ? "select" : element.type;
         const hiddenRadio = toggle && element.type === "radio" && !available(element) && Array.from(element.labels ?? []).some(visible);
-        if (!["text","email","tel","url","textarea","select","month","number","date"].includes(kind) ||
+        if (!["text", "email", "tel", "url", "textarea", "select", "month", "number", "date"].includes(kind) ||
             !hiddenRadio && (!available(element) || element.clientWidth < (custom ? 1 : 8) || element.clientHeight < 8) ||
             (select && element.multiple)) continue;
         const auto = ("autocomplete" in element ? element.autocomplete : "").split(" ").at(-1) ?? "";
@@ -82,7 +84,7 @@ export async function inspectControls(operation: Operation, context: ReturnType<
         const section = classify(element.name) ?? sectionOf(element);
         if (!section && kind === "month") continue;
         const hint = [element.name, element.id, element.getAttribute("placeholder"), element.getAttribute("data-automation-id"),
-            ...radios.map(labelOf)].join(" ").slice(0, 500);
+        ...radios.map(labelOf)].join(" ").slice(0, 500);
         if (section && /month|year/i.test(label + hint)) {
             const group = element.closest('[data-automation-id^=formField],fieldset,[role=group]');
             const period = [label, hint, group?.getAttribute("data-automation-id"), group?.querySelector("legend,label")?.textContent].join(" ");
@@ -94,8 +96,8 @@ export async function inspectControls(operation: Operation, context: ReturnType<
         const options = select ? Array.from(element.options).filter(o => o.value && !o.matches(":disabled") && !o.hidden)
             .slice(0, 400).map(o => ({ text: o.label.trim().slice(0, 160), value: o.value.slice(0, 160) })) :
             radios.length ? radios.map(node => ({ text: radioText(node), value: node.value })) :
-            toggle ? [{ text: "Yes", value: "Yes" }] :
-            custom ? menuItems(element).slice(0, 100).map(o => ({ text: o.innerText.trim(), value: o.innerText.trim() })) : [];
+                toggle ? [{ text: "Yes", value: "Yes" }] :
+                    custom ? menuItems(element).slice(0, 100).map(o => ({ text: o.innerText.trim(), value: o.innerText.trim() })) : [];
         const limit = "maxLength" in element && element.maxLength >= 0 ? element.maxLength : undefined;
         // Include occupied controls in row numbering, without returning their values.
         let row: number | undefined;
@@ -214,8 +216,10 @@ export async function inspectControls(operation: Operation, context: ReturnType<
                 current.value.replace(/[() .-]/g, "") === value.replace(/[() .-]/g, ""), 0);
         }
         const phoneCountry = platform === "Greenhouse" && element.id === "country" && !!area.querySelector("#phone");
-        fields.push({ id, label, hint, kind, autocomplete: auto, options, section, row, limit, custom,
-            ...meta, siteOnly, phoneCountry, source, hasPortfolio: !!area.querySelector('input[name="urls[Portfolio]"]'), unverified: invalid || rejected.has(element) });
+        fields.push({
+            id, label, hint, kind, autocomplete: auto, options, section, row, limit, custom,
+            ...meta, siteOnly, phoneCountry, source, hasPortfolio: !!area.querySelector('input[name="urls[Portfolio]"]'), unverified: invalid || rejected.has(element)
+        });
     }
     const result = files.finish();
     if (result instanceof Promise) return result;
@@ -271,7 +275,9 @@ export async function inspectControls(operation: Operation, context: ReturnType<
     const final = allButtons.some(b => /^(submit( (my )?application)?|finish|提交申请)$/i.test(b.innerText.trim()));
     const guest = applying && allButtons.some(b => /^(sign in|log in)$/i.test(b.innerText.trim()));
     const token = identify(document.documentElement, JSON.stringify([context.kind, fields.map(f => f.id), add, resume, next, guest, final]));
-    return { fields, add, resume, ...runtime.totals(), resumeRequired,
+    return {
+        fields, add, resume, ...runtime.totals(), resumeRequired,
         resumeAttached, next, nextLabel: next && candidates[0].innerText.trim(), step, token, guest, final, progress: number?.[0], heading: heading.slice(0, 180),
-        platform: applying ? platform : undefined, learned };
+        platform: applying ? platform : undefined, learned
+    };
 }

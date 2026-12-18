@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Authentication
@@ -108,8 +108,10 @@ export function authentication(active: () => WebContents | undefined, focused: (
                     "Automatic sign-in paused. Check the site and sign in manually.");
             }
         }
-        return { version: info.version, kind: info.kind, document: info.document, method: info.method, scope,
-            automatic: info.kind === "sign-in" ? notices.get(info.document) : undefined };
+        return {
+            version: info.version, kind: info.kind, document: info.document, method: info.method, scope,
+            automatic: info.kind === "sign-in" ? notices.get(info.document) : undefined
+        };
     }
     async function run(command: AccountCommand): Promise<AccountResult> {
         const db = store();
@@ -137,8 +139,10 @@ export function authentication(active: () => WebContents | undefined, focused: (
                     if (cookie.domain?.replace(/^\./, "") !== hostname) continue;
                     await profile.cookies.remove(origin + (cookie.path || "/"), cookie.name);
                 }
-                await profile.clearData({ origins: [origin], originMatchingMode: "origin-in-all-contexts",
-                    dataTypes: ["localStorage", "indexedDB", "serviceWorkers"] });
+                await profile.clearData({
+                    origins: [origin], originMatchingMode: "origin-in-all-contexts",
+                    dataTypes: ["localStorage", "indexedDB", "serviceWorkers"]
+                });
                 for (const site of sites.keys()) if (new URL(site).origin === origin) sites.delete(site);
                 for (const account of db.list()) if (new URL(account.scope).origin === origin) attempts.add(account.scope);
                 return { sites: Object.fromEntries(sites), accounts: db.list(), message: "Site data cleared. Reload open tabs. Shared sign-in providers may stay signed in." };
@@ -149,7 +153,7 @@ export function authentication(active: () => WebContents | undefined, focused: (
     let pending = Promise.resolve();
     function execute<T>(work: () => Promise<T>, fallback: T) {
         const result = pending.then(work).catch(() => fallback);
-        pending = result.then(() => {});
+        pending = result.then(() => { });
         return result;
     }
     return {

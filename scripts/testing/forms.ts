@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Scripts
  * @namespace Scripts_Testing
  * @description Forms
@@ -42,8 +42,10 @@ export async function checkFields({ app, shell, current, storage, panel }: Sessi
                 const body = JSON.parse(raw);
                 if (String(url).endsWith("/decisions")) {
                     if (body.questions[0].name === "country") {
-                        return Response.json({ answers: [{ name: "country", type: "choice", choice: "United States", confidence: 1 },
-                            ...body.questions.slice(1).map(({ name }: { name: string }) => ({ name, type: "predicate", probability: 1 }))] });
+                        return Response.json({
+                            answers: [{ name: "country", type: "choice", choice: "United States", confidence: 1 },
+                            ...body.questions.slice(1).map(({ name }: { name: string }) => ({ name, type: "predicate", probability: 1 }))]
+                        });
                     }
                     if (body.questions[0].name === "action") {
                         const { candidate } = JSON.parse(body.input);
@@ -67,8 +69,10 @@ export async function checkFields({ app, shell, current, storage, panel }: Sessi
                     JSON.parse(input.task).context !== "Keep it concise." || JSON.parse(input.task).maxCharacters !== 120 || input.evidence[0].statement !== "Designed a cache with a teammate.")) throw new Error("Missing context");
                 const args = name === "review_matches" ? { accept: ["f0"] } : name === "draft_answer" ?
                     { text: "I designed a cache with a teammate.", sources: [input.evidence[0].id] } :
-                    { title: "Engineer", requirements: [{ text: "Redis", required: true, sources: [], question: "" }],
-                        bullets: [input.evidence[0].id] };
+                    {
+                        title: "Engineer", requirements: [{ text: "Redis", required: true, sources: [], question: "" }],
+                        bullets: [input.evidence[0].id]
+                    };
                 const item = { type: "function_call", id: "fc_job", call_id: "call_job", name, arguments: JSON.stringify(args) };
                 const response = { status: "completed", output: [item], usage: { input_tokens: 200, output_tokens: 50, total_tokens: 250 } };
                 const events = [{ type: "response.output_item.done", output_index: 0, item }, { type: "response.completed", response }];

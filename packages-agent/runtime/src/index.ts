@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Runtime
  * @namespace Root
  * @description Index
@@ -8,7 +8,7 @@
 import { resumeModel, type Feature, type UsageEvent } from "@get-hired/agent-settings";
 import { z } from "zod";
 
-export class AssistantError extends Error {}
+export class AssistantError extends Error { }
 
 interface TaskContext {
     signal: AbortSignal;
@@ -52,11 +52,13 @@ const policies = {
 } as const;
 
 const probability = z.number().min(0).max(1);
-const decisions = z.object({ answers: z.array(z.discriminatedUnion("type", [
-    z.object({ type: z.literal("choice"), name: z.string(), choice: z.string(), confidence: probability }),
-    z.object({ type: z.literal("predicate"), name: z.string(), probability }),
-    z.object({ type: z.literal("refusal"), name: z.string() }),
-])) });
+const decisions = z.object({
+    answers: z.array(z.discriminatedUnion("type", [
+        z.object({ type: z.literal("choice"), name: z.string(), choice: z.string(), confidence: probability }),
+        z.object({ type: z.literal("predicate"), name: z.string(), probability }),
+        z.object({ type: z.literal("refusal"), name: z.string() }),
+    ]))
+});
 type Question = { name: string; instructions: string } & (
     | { type: "choice"; choices: { value: string; description?: string }[] }
     | { type: "predicate" }
@@ -68,7 +70,7 @@ function parametersFor(schema: z.ZodType) {
     return parameters;
 }
 
-type Body = { model: string; [key: string]: unknown };
+type Body = { model: string;[key: string]: unknown };
 
 async function request<T>({ key, signal, record, rateLimited }: Pick<ModelClient, "signal" | "record" | "rateLimited"> & { key: string },
     taskId: string, feature: Feature, endpoint: UsageEvent["endpoint"], parse: (data: unknown) => T, body: Body) {

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Overview
@@ -27,8 +27,8 @@ export function Sections({ profile, visit }: { profile: CareerProfile; visit: (s
             const { title, icon: Icon, hint } = sections[kind];
             const count = kind === "library" ? profile.tags.length : profile.experiences.filter(e => e.kind === kind).length;
             return <button type="button" key={kind} onClick={() => visit(kind)}>
-                <Icon size={19}/><span><strong>{title}</strong><small>{hint}</small></span>
-                <b>{count}</b><ChevronRight size={16}/>
+                <Icon size={19} /><span><strong>{title}</strong><small>{hint}</small></span>
+                <b>{count}</b><ChevronRight size={16} />
             </button>;
         })}
     </section>;
@@ -44,19 +44,19 @@ export function PersonalInfo({ info, edit }: { info: ContactInfo; edit: () => vo
     const empty = !Object.values(d).some(value => typeof value === "string" ? value.trim() : Array.isArray(value) ? value.length : !!value);
     return <section className="cp-panel cp-person" aria-label="Personal information">
         <div className="cp-avatar" aria-hidden="true">{name ?
-            name.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() : <UserRound size={26}/>}</div>
+            name.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() : <UserRound size={26} />}</div>
         <div>
             <h2>{name || "Personal information"}</h2>
             {d.headline && <p>{d.headline}</p>}
             {empty && <p>Add contact details for applications or import them from a resume.</p>}
             <div className="cp-contact">
-                {location && <span><MapPin size={14}/>{location}</span>}
-                {d.email && <span><Mail size={14}/>{d.email}</span>}
-                {d.phone && <span><Phone size={14}/>{d.phone}</span>}
-                {!!links.length && <span><Link2 size={14}/>{links.join(" · ")}</span>}
+                {location && <span><MapPin size={14} />{location}</span>}
+                {d.email && <span><Mail size={14} />{d.email}</span>}
+                {d.phone && <span><Phone size={14} />{d.phone}</span>}
+                {!!links.length && <span><Link2 size={14} />{links.join(" · ")}</span>}
             </div>
         </div>
-        <button type="button" className="cp-link" onClick={edit}><Pencil size={14}/>{empty ? "Add details" : "Edit details"}</button>
+        <button type="button" className="cp-link" onClick={edit}><Pencil size={14} />{empty ? "Add details" : "Edit details"}</button>
     </section>;
 }
 
@@ -78,7 +78,7 @@ export function DetailsEditor({ info, close }: { info: ContactInfo; close: (save
     }}>
         <p>Shared with Assistant → My details. Only selected contact fields appear on resumes. Stored on this device without extra encryption.
             Clear a field and save to remove it.</p>
-        <div className="ap-editor"><ContactFields details={original ?? {}} disabled={busy}/></div>
+        <div className="ap-editor"><ContactFields details={original ?? {}} disabled={busy} /></div>
         {stale && <p role="alert">Details changed elsewhere. Copy any edits, cancel and reopen to see the latest values.</p>}
         {error && <p role="alert">{error}</p>}
         <div className="cp-actions">

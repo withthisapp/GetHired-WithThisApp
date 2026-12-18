@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Runtime
  * @namespace Root
  * @description Loop
@@ -99,8 +99,10 @@ export async function runLoop<T>(task: AgentTask, instructions: string, input: s
         void response.result().then(message => {
             if (start === undefined) return;
             const u = message.usage;
-            if (u.totalTokens || u.input || u.output || u.cacheRead || u.cacheWrite) event.tokens = { input: u.input + u.cacheRead + u.cacheWrite, output: u.output,
-                cached: u.cacheRead, written: u.cacheWrite, reasoning: u.reasoning ?? 0 };
+            if (u.totalTokens || u.input || u.output || u.cacheRead || u.cacheWrite) event.tokens = {
+                input: u.input + u.cacheRead + u.cacheWrite, output: u.output,
+                cached: u.cacheRead, written: u.cacheWrite, reasoning: u.reasoning ?? 0
+            };
             event.outcome = signal.aborted ? "cancelled" : message.stopReason === "toolUse" ? "success" : "failed";
             event.duration = Math.round(performance.now() - start);
             record(event);
@@ -111,21 +113,21 @@ export async function runLoop<T>(task: AgentTask, instructions: string, input: s
     const timestamp = Date.now();
     await runAgentLoop([{ role: "user", content: input, timestamp }],
         { messages: [{ role: "system", content: instructions, timestamp }], tools }, {
-            model, toolExecution: "sequential", convertToLlm: messages => messages,
-            async beforeToolCall({ assistantMessage }) {
-                check();
-                if (assistantMessage.content.filter(c => c.type === "toolCall").length !== 1) {
-                    return { block: true, reason: "Choose a single tool." };
-                }
-            },
-            finishTurn({ message }) {
-                check();
-                if (status === 401 || status === 403) throw new AssistantError("Check your OpenAI key and model access in Settings.");
-                if (status === 429) throw new AssistantError("OpenAI usage limit reached. Check your quota or retry later.");
-                if (message.stopReason !== "toolUse") throw new AssistantError("The agent stopped. Check your API key and connection.");
-                if (final || !remaining) return { action: "end" };
-            },
-        }, () => {}, signal, transport);
+        model, toolExecution: "sequential", convertToLlm: messages => messages,
+        async beforeToolCall({ assistantMessage }) {
+            check();
+            if (assistantMessage.content.filter(c => c.type === "toolCall").length !== 1) {
+                return { block: true, reason: "Choose a single tool." };
+            }
+        },
+        finishTurn({ message }) {
+            check();
+            if (status === 401 || status === 403) throw new AssistantError("Check your OpenAI key and model access in Settings.");
+            if (status === 429) throw new AssistantError("OpenAI usage limit reached. Check your quota or retry later.");
+            if (message.stopReason !== "toolUse") throw new AssistantError("The agent stopped. Check your API key and connection.");
+            if (final || !remaining) return { action: "end" };
+        },
+    }, () => { }, signal, transport);
     check();
     if (!final) throw new AssistantError("The agent did not return a valid result within its request limit.");
     return final.value;

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Document
@@ -37,12 +37,14 @@ async function pdfPages(bytes: Uint8Array, signal: AbortSignal) {
 async function wordText(bytes: Uint8Array) {
     const { unzipSync } = await import("fflate");
     let size = 0;
-    const files = unzipSync(bytes, { filter(entry) {
-        if (!/^word\/(document|header\d+|footer\d+)\.xml$/.test(entry.name)) return false;
-        size += entry.originalSize;
-        if (size > 8 * 1024 * 1024) throw new Error("Document too large.");
-        return true;
-    } });
+    const files = unzipSync(bytes, {
+        filter(entry) {
+            if (!/^word\/(document|header\d+|footer\d+)\.xml$/.test(entry.name)) return false;
+            size += entry.originalSize;
+            if (size > 8 * 1024 * 1024) throw new Error("Document too large.");
+            return true;
+        }
+    });
     if (!files["word/document.xml"]) throw new Error("Invalid document.");
     return Object.values(files).map(content => {
         const xml = new TextDecoder().decode(content);

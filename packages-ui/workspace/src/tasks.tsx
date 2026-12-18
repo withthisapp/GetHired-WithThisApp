@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Root
  * @description Tasks
@@ -19,14 +19,14 @@ export default function Tasks({ tasks, browser }: { tasks: TaskState; browser: B
         <h1>Background tasks</h1>
         <p>Job preparation continues when you switch tabs. Form edits stay on the active page.</p>
         <section>
-            <header><ListChecks size={20}/><div>
+            <header><ListChecks size={20} /><div>
                 <h2>{tasks.paused ? "Queue paused" : running || queued ? "In progress" : "Queue idle"}</h2>
                 <p role="status">{running} of {tasks.limit} running · {queued} queued</p>
             </div>
-            <SudoButton type="button" size="small" variant="outline"
-                onClick={() => browser.task({ action: tasks.paused ? "resume" : "pause" })}>
-                <Icon size={14}/>{tasks.paused ? "Resume queue" : "Pause queue"}
-            </SudoButton></header>
+                <SudoButton type="button" size="small" variant="outline"
+                    onClick={() => browser.task({ action: tasks.paused ? "resume" : "pause" })}>
+                    <Icon size={14} />{tasks.paused ? "Resume queue" : "Pause queue"}
+                </SudoButton></header>
             {tasks.paused && <p role="status">Running tasks can finish. New tasks will wait.</p>}
             {tasks.blockedUntil > Date.now() && <p role="status">OpenAI rate limit. Requests can continue after {new Date(tasks.blockedUntil).toLocaleTimeString()}.</p>}
             {!tasks.items.length && <p>Open a job posting or start an assistant request to see its progress here.</p>}

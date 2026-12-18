@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Tools Release
  * @namespace Root
  * @description Changesets
@@ -86,18 +86,24 @@ export function planRelease(root: string, target: string, channel = "", date = n
     const dir = target + "/.changeset/history/" + quarter;
     const ledger = snapshot(root, dir + "/ledger.yaml");
     const log = snapshot(root, dir + "/CHANGELOG.md");
-    const entry: Entry = { previousVersion: current.version, build: next.build, bump: changes.length ? bump : "promote",
-        digests: Object.fromEntries(changes.map(c => [c.id, digest(c.before)])) };
+    const entry: Entry = {
+        previousVersion: current.version, build: next.build, bump: changes.length ? bump : "promote",
+        digests: Object.fromEntries(changes.map(c => [c.id, digest(c.before)]))
+    };
     const summaries = changes.map(c => "- " + c.summary.replace(/\r?\n(?=[^\r\n])/g, "\n  "));
     if (beta && channel === "stable") {
         for (const [v, item] of versions) if (v.startsWith(next.version + "-beta.")) summaries.push(item.notes);
     }
     const text = "# Changelog\n\n## " + next.version + "\n\n" + summaries.join("\n\n");
     const writes: Write[] = [
-        { path: dir + "/CHANGELOG.md", before: log,
-            after: (text + "\n\n" + (log ?? "").replace(/^# Changelog\s*/, "")).trimEnd() + "\n" },
-        { path: dir + "/ledger.yaml", before: ledger,
-            after: (ledger ?? "") + stringify({ [next.version]: entry }, { lineWidth: 0 }) },
+        {
+            path: dir + "/CHANGELOG.md", before: log,
+            after: (text + "\n\n" + (log ?? "").replace(/^# Changelog\s*/, "")).trimEnd() + "\n"
+        },
+        {
+            path: dir + "/ledger.yaml", before: ledger,
+            after: (ledger ?? "") + stringify({ [next.version]: entry }, { lineWidth: 0 })
+        },
         { path, before: source, after: JSON.stringify(next, null, 2) + "\n" },
         ...changes.map(({ path, before }) => ({ path, before, after: null })),
     ];

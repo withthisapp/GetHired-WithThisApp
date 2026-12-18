@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Browser
  * @namespace Root
  * @description Environment
@@ -8,8 +8,10 @@
 import { defaultShortcuts, type BrowserAPI, type SiteShortcut } from "@get-hired/browser-core";
 import { addressURL, environmentInput } from "@get-hired/browser-navigation/url";
 import { SudoButton } from "@sudoui-react/button/styled";
-import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, BriefcaseBusiness, Building2, Check, Globe2,
-    Link2, ListOrdered, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import {
+    ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, BriefcaseBusiness, Building2, Check, Globe2,
+    Link2, ListOrdered, Pencil, Plus, Search, Sparkles, Trash2
+} from "lucide-react";
 import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 import "./environment.css";
 
@@ -17,7 +19,7 @@ function SiteIcon({ url }: { url: string }) {
     const host = new URL(url).hostname;
     const Icon = host === "www.linkedin.com" ? BriefcaseBusiness : host === "www.indeed.com" ? Search :
         host === "www.glassdoor.com" ? Building2 : Globe2;
-    return <Icon size={19} aria-hidden="true"/>;
+    return <Icon size={19} aria-hidden="true" />;
 }
 
 function ShortcutForm({ sites, site, busy, submit, cancel }: {
@@ -48,14 +50,14 @@ function ShortcutForm({ sites, site, busy, submit, cancel }: {
         }
     }}>
         <label>Name (optional)<input name="name" autoComplete="off" placeholder="Company careers"
-            defaultValue={site?.name} autoFocus={!!site} readOnly={busy}/></label>
+            defaultValue={site?.name} autoFocus={!!site} readOnly={busy} /></label>
         <label>Website address<input ref={link} inputMode="url" autoComplete="off" spellCheck={false}
             defaultValue={site?.url} readOnly={busy} placeholder="https://example.com/jobs" aria-invalid={!!invalid}
-            aria-describedby={invalid ? errorId : undefined} onChange={() => setInvalid("")}/></label>
+            aria-describedby={invalid ? errorId : undefined} onChange={() => setInvalid("")} /></label>
         <div className="gh-site-actions">
             {cancel && <SudoButton type="button" variant="ghost" isDisabled={busy} onClick={cancel}>Cancel</SudoButton>}
             <SudoButton type="submit" isDisabled={busy}>
-                {site ? <><Check size={16}/>Save changes</> : <><Plus size={16}/>Add shortcut</>}
+                {site ? <><Check size={16} />Save changes</> : <><Plus size={16} />Add shortcut</>}
             </SudoButton>
         </div>
         {invalid && <p id={errorId} role="alert">{invalid}</p>}
@@ -152,14 +154,14 @@ function JobSites({ browser }: { browser: BrowserAPI }) {
             <h2 id="site-heading">Job sites</h2>
             {saved && <SudoButton type="button" size="small" variant="ghost" isDisabled={locked}
                 onClick={() => { setManaging(!managing); setError(""); }}>
-                {managing ? <><Check size={16}/>Done</> : <><ListOrdered size={16}/>Manage shortcuts</>}
+                {managing ? <><Check size={16} />Done</> : <><ListOrdered size={16} />Manage shortcuts</>}
             </SudoButton>}
         </header>
         {saved === null && <p role="alert">Could not load your shortcuts. Showing the default sites.</p>}
         {error && <p role="alert">{error}</p>}
         {managing ? <>
             <div ref={add} hidden={!!editing}>
-                <ShortcutForm sites={sites} busy={busy} submit={site => save([...sites, site])}/>
+                <ShortcutForm sites={sites} busy={busy} submit={site => save([...sites, site])} />
             </div>
             <ol className="gh-site-list" ref={list}>
                 {sites.map((site, index) => {
@@ -174,26 +176,26 @@ function JobSites({ browser }: { browser: BrowserAPI }) {
                                 setEditing(undefined);
                                 focusRow(index);
                                 return true;
-                            }}/>
+                            }} />
                     </li>;
                     return <li key={url} tabIndex={-1} {...dragProps(index)}>
-                        <SiteIcon url={url}/>
+                        <SiteIcon url={url} />
                         <span><strong>{name}</strong><small title={url}>{url}</small></span>
                         <button type="button" disabled={locked} aria-label={"Edit " + name}
-                            title="Edit shortcut" onClick={() => { setEditing(url); setError(""); }}><Pencil size={16}/></button>
+                            title="Edit shortcut" onClick={() => { setEditing(url); setError(""); }}><Pencil size={16} /></button>
                         <button type="button" disabled={locked || index === 0} aria-label={"Move " + name + " up"}
-                            title="Move up" onClick={() => change(index, index - 1)}><ArrowUp size={16}/></button>
+                            title="Move up" onClick={() => change(index, index - 1)}><ArrowUp size={16} /></button>
                         <button type="button" disabled={locked || index === sites.length - 1} aria-label={"Move " + name + " down"}
-                            title="Move down" onClick={() => change(index, index + 1)}><ArrowDown size={16}/></button>
+                            title="Move down" onClick={() => change(index, index + 1)}><ArrowDown size={16} /></button>
                         <button type="button" disabled={locked} aria-label={"Remove " + name}
-                            title="Remove shortcut" onClick={() => change(index)}><Trash2 size={16}/></button>
+                            title="Remove shortcut" onClick={() => change(index)}><Trash2 size={16} /></button>
                     </li>;
                 })}
             </ol>
         </> : <div className="gh-sites">
             {sites.map(({ name, url }, index) => <button key={url} type="button" title={url} {...dragProps(index)}
                 onClick={() => browser.tab({ action: "new", url })}>
-                <SiteIcon url={url}/><span>{name}</span><ArrowUpRight size={15} aria-hidden="true"/>
+                <SiteIcon url={url} /><span>{name}</span><ArrowUpRight size={15} aria-hidden="true" />
             </button>)}
             {!sites.length && <p>Choose Manage shortcuts to add a job site.</p>}
         </div>}
@@ -224,20 +226,20 @@ export function Environment({ browser, address, children, busy, send }: {
                 address.current?.focus();
             } else if (await send(target.message)) setDraft("");
         }}>
-            <Icon size={20} aria-hidden="true"/>
+            <Icon size={20} aria-hidden="true" />
             <input id="job-link" ref={address} autoFocus autoComplete="off" spellCheck={false}
                 aria-label={children ? "Open a link or ask Profile Agent" : undefined}
                 placeholder="Paste a job link or ask a career question" aria-invalid={!!error}
                 aria-describedby={error ? "job-link-error" : "chat-sharing"} value={draft} readOnly={busy}
-                onChange={event => { setDraft(event.target.value); setError(""); }}/>
+                onChange={event => { setDraft(event.target.value); setError(""); }} />
             <SudoButton type="submit" isDisabled={busy || target.kind === "empty"}>
-                {message ? "Send" : "Open"} <ArrowRight size={17} aria-hidden="true"/>
+                {message ? "Send" : "Open"} <ArrowRight size={17} aria-hidden="true" />
             </SudoButton>
         </form>
         {error && <p id="job-link-error" role="alert">{error}</p>}
         <p id="chat-sharing">{children
             ? "OpenAI receives messages, matching work and project details and up to five prior exchanges. End chat to clear the conversation."
             : "Links open in a new tab. Ask Profile Agent to improve one bullet or review your work and projects with OpenAI."}</p>
-        {!children && <JobSites browser={browser}/>}
+        {!children && <JobSites browser={browser} />}
     </article>;
 }

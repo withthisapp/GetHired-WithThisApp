@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Settings
  * @namespace Test
  * @description Store Test

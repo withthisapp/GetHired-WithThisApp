@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Scripts
  * @namespace Scripts_Release
  * @description Github
@@ -36,8 +36,10 @@ function repository(name: string, token: string) {
         const url = "https://" + (upload ? "uploads" : "api") + ".github.com/repos/" + name + path;
         const response = await fetch(url, {
             method, redirect: "error",
-            headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json",
-                "Content-Type": upload ? "application/octet-stream" : "application/json" },
+            headers: {
+                Authorization: "Bearer " + token, Accept: "application/vnd.github+json",
+                "Content-Type": upload ? "application/octet-stream" : "application/json"
+            },
             body: upload ? body : JSON.stringify(body),
         });
         if (optional && response.status === 404) return;

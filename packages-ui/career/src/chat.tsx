@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Chat
@@ -22,15 +22,19 @@ export function preview(profile: CareerProfile, change: CareerChange) {
     if (change.action === "addExperience" || change.action === "editExperience") {
         const current = change.action === "editExperience" ? profile.experiences.find(e => e.id === change.id) : undefined;
         const count = profile.facts.filter(f => f.experienceId === current?.id && f.status === "confirmed").length;
-        return { title: current ? "Edit experience" : "Add experience", before: current && describe(current),
-            after: describe(change.fields), note: count ? "Confirmed bullets that will need review again: " + count : undefined };
+        return {
+            title: current ? "Edit experience" : "Add experience", before: current && describe(current),
+            after: describe(change.fields), note: count ? "Confirmed bullets that will need review again: " + count : undefined
+        };
     }
     if (change.action === "addFact" || change.action === "editFact") {
         const current = change.action === "editFact" ? profile.facts.find(f => f.id === change.id) : undefined;
         const owner = profile.experiences.find(e => e.id === (change.action === "addFact" ? change.experienceId : current?.experienceId))!;
         const target = describe({ ...owner, summary: "" });
-        return { title: (current ? "Edit bullet · " : "Add bullet · ") + target, before: current?.statement,
-            after: change.fields.statement, note: "Review this bullet separately before using it in a resume." };
+        return {
+            title: (current ? "Edit bullet · " : "Add bullet · ") + target, before: current?.statement,
+            after: change.fields.statement, note: "Review this bullet separately before using it in a resume."
+        };
     }
     throw new Error("Unexpected proposal");
 }
@@ -50,7 +54,7 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
         <header className="gh-launch">
             <h1>Profile Agent</h1>
             <SudoButton type="button" variant="ghost" isDisabled={!!busy} onClick={chat.close}>
-                <ArrowLeft size={16} aria-hidden="true"/>{history.length ? "End chat" : "Back to links"}
+                <ArrowLeft size={16} aria-hidden="true" />{history.length ? "End chat" : "Back to links"}
             </SudoButton>
         </header>
         <div className="cp-chat-log" ref={log} role="log" aria-label="Conversation">
@@ -78,7 +82,7 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
             {review && item && batch && <section className="cp-chat-review" ref={card}>
                 {batch.items.length > 1 && <div className="cp-chat-progress">
                     Suggestion {batch.items.indexOf(item) + 1} of {batch.items.length}
-                    <progress aria-label="Suggestions reviewed" value={batch.items.indexOf(item)} max={batch.items.length}/>
+                    <progress aria-label="Suggestions reviewed" value={batch.items.indexOf(item)} max={batch.items.length} />
                 </div>}
                 <h2>{review.title}</h2>
                 {review.before && <p><strong>Current</strong>{review.before}</p>}
@@ -87,7 +91,7 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
                 <div className="cp-chat-actions">
                     <SudoButton type="button" variant="ghost" isDisabled={!!busy} onClick={chat.skip}>Skip</SudoButton>
                     <SudoButton type="button" isDisabled={!!busy} onClick={confirm}>
-                        <Check size={16} aria-hidden="true"/>Confirm update
+                        <Check size={16} aria-hidden="true" />Confirm update
                     </SudoButton>
                 </div>
             </section>}

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Tracker
@@ -50,7 +50,7 @@ export function createTracker(active: () => WebContents | undefined, career: () 
                     bindings.delete(page);
                     return store.tracker.run(command);
                 }
-                if (!["application","step"].includes(view.kind) || view.frame !== command.frame) return { error: "Check the active form." };
+                if (!["application", "step"].includes(view.kind) || view.frame !== command.frame) return { error: "Check the active form." };
                 const jobId = command.source.jobId;
                 const result = store.tracker.run(command, jobId ? store.application(jobId)?.report : undefined);
                 if (result.match && !result.error) bindings.set(page, { id: result.match.id, jobId, origin, document: view.document, frame: view.frame });

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Profile
  * @namespace Root
  * @description Local
@@ -28,8 +28,10 @@ const resume = z.object({
     }).nullish(),
     work: z.array(z.object({ position: text, name: text, summary: text, location: text, ...evidence, ...dates })).optional(),
     education: z.array(z.object({ institution: text, studyType: text, area: text, location: text, score: text, courses: strings, ...dates })).optional(),
-    projects: z.array(z.object({ name: text, entity: z.string().trim().nullish(), description: text,
-        url: text, keywords: strings, roles: strings, ...evidence, ...dates })).optional(),
+    projects: z.array(z.object({
+        name: text, entity: z.string().trim().nullish(), description: text,
+        url: text, keywords: strings, roles: strings, ...evidence, ...dates
+    })).optional(),
     skills: z.array(z.object({ name: text, keywords: strings })).optional(),
     certificates: z.array(z.object({ name: text, issuer: text, date: text, url: text })).optional(),
 });
@@ -82,8 +84,10 @@ export function localDraft(input: unknown, folder = false): ResumeDraft {
             const end = /^present$/i.test(dates.endDate) ? "present" : month(dates.endDate);
             const values = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== "" && (!Array.isArray(v) || v.length)));
             const parsed = schema.experiences.element.safeParse({
-                fields: { ...values, title: fields.title, organization: fields.organization, start, end,
-                    ...(source?.id && { sourceId: source.id }) }, page: 1, quote: fields.title, bullets: [],
+                fields: {
+                    ...values, title: fields.title, organization: fields.organization, start, end,
+                    ...(source?.id && { sourceId: source.id })
+                }, page: 1, quote: fields.title, bullets: [],
             });
             if (!parsed.success || draft.experiences.length >= 40) { draft.skipped++; return; }
             const role = parsed.data;
@@ -101,12 +105,18 @@ export function localDraft(input: unknown, folder = false): ResumeDraft {
                 else draft.skipped++;
             }
         };
-        for (const w of data.work ?? []) add({ kind: "work", title: w.position, organization: w.name,
-            summary: w.summary, location: w.location }, w, w);
-        for (const s of data.education ?? []) add({ kind: "education", title: s.studyType || s.area, organization: s.institution,
-            area: s.studyType ? s.area : "", score: s.score, courses: s.courses, location: s.location }, s);
-        for (const p of data.projects ?? []) add({ kind: "project", title: p.name, organization: p.entity || null,
-            url: p.url, summary: p.description, role: p.roles.join(", "), keywords: p.keywords }, p, p);
+        for (const w of data.work ?? []) add({
+            kind: "work", title: w.position, organization: w.name,
+            summary: w.summary, location: w.location
+        }, w, w);
+        for (const s of data.education ?? []) add({
+            kind: "education", title: s.studyType || s.area, organization: s.institution,
+            area: s.studyType ? s.area : "", score: s.score, courses: s.courses, location: s.location
+        }, s);
+        for (const p of data.projects ?? []) add({
+            kind: "project", title: p.name, organization: p.entity || null,
+            url: p.url, summary: p.description, role: p.roles.join(", "), keywords: p.keywords
+        }, p, p);
         for (const c of data.certificates ?? []) add({ kind: "certification", title: c.name, organization: c.issuer, url: c.url },
             { startDate: c.date, endDate: "" });
         for (const skill of data.skills ?? []) {

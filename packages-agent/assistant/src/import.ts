@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Assistant
  * @namespace Root
  * @description Import
@@ -157,9 +157,11 @@ export async function discover(client: ModelClient, folder: DiscoveryTools) {
         loopTool("read_documents", "Read full extracted text for up to 8 relevant documents by ID in this session. Follow remainingFiles.",
             z.strictObject({ files: z.array(z.int().positive()).min(1).max(8) }), async ({ files }) => {
                 const { approved, remainingFiles } = await folder.readDocuments([...new Set(files)]);
-                return { remainingFiles, approved: approved.map(({ id, doc }) => ({
-                    fileId: id, document: documents.push(doc), pages: doc.pages.map((text, i) => ({ page: i + 1, text })),
-                })) };
+                return {
+                    remainingFiles, approved: approved.map(({ id, doc }) => ({
+                        fileId: id, document: documents.push(doc), pages: doc.pages.map((text, i) => ({ page: i + 1, text })),
+                    }))
+                };
             }),
     ], { schema: collection, description: "Finish with source-backed suggestions for local review." });
     // Preserve stable IDs and all highlights from structured resumes.

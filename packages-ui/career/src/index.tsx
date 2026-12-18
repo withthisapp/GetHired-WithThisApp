@@ -1,12 +1,14 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Index
  */
 
-import { entryLabels, hasHighlights, type CareerAPI, type CareerChange, type CareerFact,
-    type CareerProfile, type CareerResult, type EntryKind } from "@get-hired/career-profile";
+import {
+    entryLabels, hasHighlights, type CareerAPI, type CareerChange, type CareerFact,
+    type CareerProfile, type CareerResult, type EntryKind
+} from "@get-hired/career-profile";
 import { defaults as defaultPreferences, type Preferences, type ResumeVersion } from "@get-hired/career-profile/resume";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { ArrowLeft, ArrowRight, Check, FileUp, FolderSearch, Pencil, Plus } from "lucide-react";
@@ -62,7 +64,7 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
         let active = true;
         void career.pendingImport().then(result => {
             if (active && result.ok) setPending(!!result.review);
-        }).catch(() => {});
+        }).catch(() => { });
         return () => { active = false; };
     }, [career, importing]);
     const [profile, setProfile] = useState<CareerProfile>();
@@ -170,7 +172,7 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
         <div hidden={!resumes}>
             <Suspense fallback={<p className="cp" role="status">Opening resume editor…</p>}>
                 {editorOpen && preferences && editorReady ? <Resumes preferences={preferences} savePreferences={savePreferences} career={career} profile={profile}
-                    details={contactInfo.details} active={resumes} initial={tailored} close={closeEditor}/> :
+                    details={contactInfo.details} active={resumes} initial={tailored} close={closeEditor} /> :
                     resumes && <p className="cp" role="status">Opening resume editor…</p>}
             </Suspense>
         </div>
@@ -182,44 +184,44 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
                     void contactInfo.load();
                     setMessage("Selected items saved to your profile.");
                     leaveImport();
-                }}/>}
+                }} />}
             </Suspense>
             <article hidden={!!importing} className={browsing ? "cp cp-browse" : "cp"} aria-busy={busy}>
                 <div className="cp-row cp-heading">
                     <h1 tabIndex={-1} ref={heading}>{title}</h1>
                     {view === "home" && !asking && <div className="cp-row cp-tools">
                         <SudoButton type="button" variant="outline" isDisabled={busy}
-                            onClick={event => openImport(event.currentTarget, "folder")}><FolderSearch size={16}/>Explore folder</SudoButton>
+                            onClick={event => openImport(event.currentTarget, "folder")}><FolderSearch size={16} />Explore folder</SudoButton>
                         <SudoButton type="button" isDisabled={busy}
-                            onClick={event => openImport(event.currentTarget, "resume")}><FileUp size={16}/>{pending ? "Review import" : "Import resume"}</SudoButton>
+                            onClick={event => openImport(event.currentTarget, "resume")}><FileUp size={16} />{pending ? "Review import" : "Import resume"}</SudoButton>
                     </div>}
                     {(!editing || !item) && view !== "home" && view !== "details" && <button type="button" className="cp-link"
-                        disabled={busy} onClick={home}><ArrowLeft size={15}/>Back to profile</button>}
+                        disabled={busy} onClick={home}><ArrowLeft size={15} />Back to profile</button>}
                 </div>
                 {failure}
-                {message && <div role="status" className="cp-imported"><Check size={16}/>{message}</div>}
+                {message && <div role="status" className="cp-imported"><Check size={16} />{message}</div>}
                 <div hidden={view !== "home"}>
                     {!asking && <>
                         {contactInfo.warning && <p role="alert">{contactInfo.warning}</p>}
-                        <PersonalInfo info={contactInfo} edit={() => navigate("details")}/>
+                        <PersonalInfo info={contactInfo} edit={() => navigate("details")} />
                     </>}
                     <div className={asking ? undefined : "cp-overview"}>
                         {!asking && <Sections profile={profile} visit={section => {
                             if (section === "library") navigate("library");
                             else show(section, profile.experiences.find(e => e.kind === section)?.id);
-                        }}/>}
+                        }} />}
                         <div>
-                            {!asking && preferences && <ResumePreferences value={preferences} save={savePreferences}/>}
-                            {!asking && <ApplicationPreferences answers={answers}/>}
+                            {!asking && preferences && <ResumePreferences value={preferences} save={savePreferences} />}
+                            {!asking && <ApplicationPreferences answers={answers} />}
                             <ProfileAgent profile={profile} career={career} open={asking}
-                                toggle={value => { setAsking(value); setError(undefined); setMessage(""); }} confirm={run} busy={busy}/>
+                                toggle={value => { setAsking(value); setError(undefined); setMessage(""); }} confirm={run} busy={busy} />
                             {!asking && <section className="cp-panel cp-summary">
                                 <h2>Highlights</h2>
                                 <p>{profile.facts.length ? "Confirmed " + confirmed.length + " of " + profile.facts.length :
                                     "Add bullets to jobs and projects, then confirm them for resumes and answers."}</p>
                                 {!!confirmed.length && <>
                                     <p>{confirmed.filter(f => f.starred).length} starred · AI prefers starred bullets when relevant.</p>
-                                    <button type="button" className="cp-link" onClick={() => preview()}>View confirmed highlights <ArrowRight size={15}/></button>
+                                    <button type="button" className="cp-link" onClick={() => preview()}>View confirmed highlights <ArrowRight size={15} /></button>
                                 </>}
                             </section>}
                         </div>
@@ -228,19 +230,19 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
                 {view === "details" && <DetailsEditor info={contactInfo} close={saved => {
                     home();
                     if (saved) setMessage("Contact details saved on this device.");
-                }}/>}
+                }} />}
                 {view === "library" && <TagLibrary key={profile.revision} library={profile.tags} facts={profile.facts}
-                    preview={preview} save={run} busy={busy} cancel={() => setError(undefined)}/>}
+                    preview={preview} save={run} busy={busy} cancel={() => setError(undefined)} />}
                 {view === "preview" && <Preview profile={profile} filter={filter} show={id => {
                     const entry = profile.experiences.find(e => e.id === id)!;
                     show(entry.kind, id);
-                }}/>}
+                }} />}
                 {browsing && <div className={item ? "cp-grid" : "cp-grid cp-create"}>
                     {item && <div className="cp-list" ref={list}>
                         <div className="cp-row">
                             <h2>{entries.length} {entries.length === 1 ? "entry" : "entries"}</h2>
                             <button type="button" className="cp-link" disabled={busy || editing}
-                                onClick={() => navigate("addExperience")}><Plus size={15}/>Add {kind === "work" ? "job" : entryLabels[kind].toLowerCase()}</button>
+                                onClick={() => navigate("addExperience")}><Plus size={15} />Add {kind === "work" ? "job" : entryLabels[kind].toLowerCase()}</button>
                         </div>
                         {entries.map(entry => <button type="button" key={entry.id} className="cp-choice"
                             aria-current={entry.id === item?.id && view !== "addExperience" ? "true" : undefined}
@@ -252,19 +254,19 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
                     <section ref={detail} className="cp-panel cp-detail" aria-label="Entry details">
                         {view === "addExperience" || view === "editExperience"
                             ? <ExperienceEditor entries={profile.experiences} initialKind={kind} hasBullets={view === "editExperience" && facts.length > 0}
-                                {...controls} item={view === "editExperience" ? item : undefined}/> :
+                                {...controls} item={view === "editExperience" ? item : undefined} /> :
                             item && (view === "addFact" || typeof view === "object"
-                                ? <FactEditor {...controls} library={profile.tags} owner={item} item={typeof view === "object" ? view : undefined}/> :
+                                ? <FactEditor {...controls} library={profile.tags} owner={item} item={typeof view === "object" ? view : undefined} /> :
                                 <>
                                     <div className="cp-row cp-title">
-                                        <Role item={item}/>
+                                        <Role item={item} />
                                         <SudoButton type="button" variant="ghost" size="small" isDisabled={busy}
-                                            onClick={() => navigate("editExperience")}><Pencil size={14}/>Edit {kind === "work" ? "job" : entryLabels[kind].toLowerCase()}</SudoButton>
+                                            onClick={() => navigate("editExperience")}><Pencil size={14} />Edit {kind === "work" ? "job" : entryLabels[kind].toLowerCase()}</SudoButton>
                                     </div>
                                     {related && <button type="button" className="cp-link cp-related" onClick={() => show("work", related.id)}>
-                                        Related work · {related.title} · {related.organization}<ArrowRight size={14}/></button>}
+                                        Related work · {related.title} · {related.organization}<ArrowRight size={14} /></button>}
                                     {hasHighlights(item) && <Highlights key={item.id} {...controls} library={profile.tags} facts={facts}
-                                        edit={fact => navigate(fact ?? "addFact")}/>}
+                                        edit={fact => navigate(fact ?? "addFact")} />}
                                 </>)}
                     </section>
                 </div>}

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Root
  * @description Updates
@@ -22,14 +22,14 @@ export function Updates({ browser, state, busy }: { browser: BrowserAPI; state: 
     const working = ["checking", "downloading", "installing"].includes(phase);
     return <section aria-labelledby="about-heading">
         <header>
-            <RefreshCw size={21}/>
+            <RefreshCw size={21} />
             <div><h2 id="about-heading">About &amp; updates</h2><p>Get Hired · Version {state.version} · Build {state.build}</p></div>
             <span role="status">{status[phase]}{phase === "downloading" && " " + state.progress + "%"}</span>
         </header>
         {phase === "disabled" ? <p className="gh-model-note">Automatic updates are available in release builds.</p> : <>
             <label className="gh-concurrency">Automatically check for updates on startup
                 <input type="checkbox" disabled={working} checked={automatic}
-                    onChange={e => browser.update({ action: "automatic", enabled: e.target.checked })}/>
+                    onChange={e => browser.update({ action: "automatic", enabled: e.target.checked })} />
             </label>
             <label className="gh-concurrency">Update channel
                 <select disabled={working} value={channel} onChange={e => {

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Application
  * @namespace Preferences
  * @description Learning
@@ -47,8 +47,10 @@ export function rulePrompt(field: Field, job: Application, details: Details) {
             company = group;
         }
         const aliases = row?.aliases ?? (company === employer ? "" : employer);
-        const label = { current: "Currently employed", previous: "Previously employed",
-            contractorIncluded: "Ever employed or contracted", agency: "Current agency" }[column];
+        const label = {
+            current: "Currently employed", previous: "Previously employed",
+            contractorIncluded: "Ever employed or contracted", agency: "Current agency"
+        }[column];
         const scope = [label, company, aliases].filter(Boolean).join(" · ");
         return { kind: "employment", scope, column, row, company, aliases } as const;
     }

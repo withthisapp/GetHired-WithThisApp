@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Profile
  * @namespace Root
  * @description Answers
@@ -12,8 +12,10 @@ export const answerText = z.string().trim().min(1).max(5000);
 export const lifetimes = ["30", "90", "365", "always"] as const;
 export type Lifetime = typeof lifetimes[number];
 export const answerChange = z.discriminatedUnion("action", [
-    z.strictObject({ action: z.literal("renew"), lifetime: z.enum(lifetimes),
-        items: z.array(z.strictObject({ id: z.uuid(), updated: z.int() })).min(1).max(500) }),
+    z.strictObject({
+        action: z.literal("renew"), lifetime: z.enum(lifetimes),
+        items: z.array(z.strictObject({ id: z.uuid(), updated: z.int() })).min(1).max(500)
+    }),
     z.strictObject({ action: z.literal("edit"), id: z.uuid(), answer: answerText, lifetime: z.enum(lifetimes).optional() }),
     z.strictObject({ action: z.literal("resolve"), id: z.uuid(), updated: z.int(), accept: z.boolean() }),
     z.strictObject({ action: z.literal("remove"), id: z.uuid() }),

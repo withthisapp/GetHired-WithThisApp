@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Scripts
  * @namespace Scripts_Maintenance
  * @description Organize
@@ -57,7 +57,7 @@ function header(path: string) {
         .map(part => title(part).replaceAll(" ", "")).join("_") || "Root";
     const description = title(basename(path, extname(path)));
     update(path, prefix + [
-        "/**", " * @author GetHired Contributers", " * @package " + group,
+        "/**", " * @author GetHired Contributors", " * @package " + group,
         " * @namespace " + namespace, " * @description " + description, ...extras,
         " */", "", body.slice(old.length).trimStart(),
     ].join("\n"));

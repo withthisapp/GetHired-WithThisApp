@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Import
@@ -67,10 +67,10 @@ export default function ResumeImport({ career, close, finish, initialFolder }: {
 
     if (folder && review !== undefined) return <div ref={top}>
         <FolderDiscovery career={career} previous={review} close={() => review ? setFolder(false) : close()}
-            done={next => { setReview(next); setFolder(false); }}/>
+            done={next => { setReview(next); setFolder(false); }} />
     </div>;
     return <div ref={top}>{review ? <ProfileReview review={review} career={career} close={close}
-        addFolder={() => setFolder(true)} finish={finish} reload={reload}/> :
+        addFolder={() => setFolder(true)} finish={finish} reload={reload} /> :
         <article className="cp cp-import">
             <div className="cp-row cp-heading">
                 <div><h1 tabIndex={-1}>Import resume</h1><p>Preview the text, then review suggested changes.</p></div>
@@ -78,52 +78,52 @@ export default function ResumeImport({ career, close, finish, initialFolder }: {
             </div>
             {review === undefined ? error ? <div role="alert" className="cp-alert">{error}
                 <button type="button" onClick={reload}>Retry</button></div> : <p role="status">Checking for a saved review…</p> :
-            <section className="cp-panel cp-editor">
-                <label className="cp-file">
-                    <FileUp size={26} aria-hidden="true"/>Choose a resume
-                    <small>PDF, DOCX, Markdown, TXT, JSON or YAML · Up to 10 MB and 20 PDF pages</small>
-                    <input type="file" accept=".pdf,.docx,.md,.markdown,.txt,.json,.yaml,.yml" disabled={!!busy}
-                        onChange={e => {
-                            const file = e.currentTarget.files?.[0];
-                            e.currentTarget.value = "";
-                            if (file) void choose(file);
-                        }}/>
-                </label>
-                {doc && <>
-                    <div><h2>{doc.file}</h2>
-                        <p>Check the text and remove anything private. Edits affect only this import.</p></div>
-                    {doc.pages.map((text, i) => <label key={i}>
-                        {doc.pages.length > 1 ? "Page " + (i + 1) : "Resume text"}
-                        <textarea aria-label={doc.pages.length > 1 ? "Page " + (i + 1) : "Resume text"} rows={10} value={text} disabled={!!busy} spellCheck={false} onChange={e => {
-                            const pages = [...doc.pages];
-                            pages[i] = e.currentTarget.value;
-                            setDoc({ ...doc, pages });
-                            setConsent(false);
-                        }}/>
-                    </label>)}
-                    <small className={valid ? undefined : "cp-error"}>{size.toLocaleString()} / {limit.toLocaleString()} characters</small>
-                    <div className="cp-method">
-                        <h2><HardDrive size={18}/>On this device</h2>
-                        <p>Recognizes JSON Resume fields in JSON or YAML, labeled contacts, “Role | Organization | YYYY-MM – YYYY-MM”, bullet lists and “Skills” lines.
-                            No API key needed.</p>
-                        <SudoButton type="button" variant="outline" isDisabled={!valid || !!busy} onClick={() => prepare(false)}>
-                            Review locally</SudoButton>
-                    </div>
-                    <div className="cp-method">
-                        <h2><Sparkles size={18}/>AI extraction</h2>
-                        <p>GPT-6.2 Sol can interpret varied layouts. One request uses your OpenAI key and may incur charges.
-                            Only the preview text and page numbers are sent. The file, filename and saved profile stay here.</p>
-                        <label className="cp-check"><input type="checkbox" checked={consent} disabled={!!busy}
-                            onChange={e => setConsent(e.target.checked)}/>
-                            I agree to send all preview text, including any contact details, to OpenAI.</label>
-                        <SudoButton type="button" isDisabled={!valid || !consent || !!busy} onClick={() => prepare(true)}>
-                            Send to OpenAI for review</SudoButton>
-                    </div>
-                </>}
-                {error && <div className="cp-alert" role="alert">{error}</div>}
-                {busy && <div className="cp-row"><p role="status">{busy}</p>
-                    {busy.includes("OpenAI") && <SudoButton type="button" variant="outline"
-                        onClick={career.cancelImport}>Cancel request</SudoButton>}</div>}
-            </section>}
+                <section className="cp-panel cp-editor">
+                    <label className="cp-file">
+                        <FileUp size={26} aria-hidden="true" />Choose a resume
+                        <small>PDF, DOCX, Markdown, TXT, JSON or YAML · Up to 10 MB and 20 PDF pages</small>
+                        <input type="file" accept=".pdf,.docx,.md,.markdown,.txt,.json,.yaml,.yml" disabled={!!busy}
+                            onChange={e => {
+                                const file = e.currentTarget.files?.[0];
+                                e.currentTarget.value = "";
+                                if (file) void choose(file);
+                            }} />
+                    </label>
+                    {doc && <>
+                        <div><h2>{doc.file}</h2>
+                            <p>Check the text and remove anything private. Edits affect only this import.</p></div>
+                        {doc.pages.map((text, i) => <label key={i}>
+                            {doc.pages.length > 1 ? "Page " + (i + 1) : "Resume text"}
+                            <textarea aria-label={doc.pages.length > 1 ? "Page " + (i + 1) : "Resume text"} rows={10} value={text} disabled={!!busy} spellCheck={false} onChange={e => {
+                                const pages = [...doc.pages];
+                                pages[i] = e.currentTarget.value;
+                                setDoc({ ...doc, pages });
+                                setConsent(false);
+                            }} />
+                        </label>)}
+                        <small className={valid ? undefined : "cp-error"}>{size.toLocaleString()} / {limit.toLocaleString()} characters</small>
+                        <div className="cp-method">
+                            <h2><HardDrive size={18} />On this device</h2>
+                            <p>Recognizes JSON Resume fields in JSON or YAML, labeled contacts, “Role | Organization | YYYY-MM – YYYY-MM”, bullet lists and “Skills” lines.
+                                No API key needed.</p>
+                            <SudoButton type="button" variant="outline" isDisabled={!valid || !!busy} onClick={() => prepare(false)}>
+                                Review locally</SudoButton>
+                        </div>
+                        <div className="cp-method">
+                            <h2><Sparkles size={18} />AI extraction</h2>
+                            <p>GPT-6.2 Sol can interpret varied layouts. One request uses your OpenAI key and may incur charges.
+                                Only the preview text and page numbers are sent. The file, filename and saved profile stay here.</p>
+                            <label className="cp-check"><input type="checkbox" checked={consent} disabled={!!busy}
+                                onChange={e => setConsent(e.target.checked)} />
+                                I agree to send all preview text, including any contact details, to OpenAI.</label>
+                            <SudoButton type="button" isDisabled={!valid || !consent || !!busy} onClick={() => prepare(true)}>
+                                Send to OpenAI for review</SudoButton>
+                        </div>
+                    </>}
+                    {error && <div className="cp-alert" role="alert">{error}</div>}
+                    {busy && <div className="cp-row"><p role="status">{busy}</p>
+                        {busy.includes("OpenAI") && <SudoButton type="button" variant="outline"
+                            onClick={career.cancelImport}>Cancel request</SudoButton>}</div>}
+                </section>}
         </article>}</div>;
 }

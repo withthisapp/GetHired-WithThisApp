@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Browser Permissions
  * @namespace Root
  * @description Index

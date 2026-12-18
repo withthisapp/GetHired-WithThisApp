@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Resume
@@ -28,9 +28,11 @@ export async function renderResume(parent: BrowserWindow, data: ResumeDocument, 
     const rows = lines(data);
     if (!rows.length || !data.entries.length && !data.skills.size) return { error: "Select experience, education or skills first." };
     if (rows.length > 300) return { error: "Reduce the selection before previewing." };
-    const win = new BrowserWindow({ show: false, width: 840, height: 1090, webPreferences: {
-        sandbox: true, nodeIntegration: false, contextIsolation: true, backgroundThrottling: false,
-    } });
+    const win = new BrowserWindow({
+        show: false, width: 840, height: 1090, webPreferences: {
+            sandbox: true, nodeIntegration: false, contextIsolation: true, backgroundThrottling: false,
+        }
+    });
     try {
         const blank = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{margin:0}</style><style></style><body>`;
         await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(blank));
@@ -49,12 +51,16 @@ export async function renderResume(parent: BrowserWindow, data: ResumeDocument, 
         if (format === "docx") bytes = word(pages, sheet);
         else {
             await measure(sheet.css, pages.map(page => "<article>" + page.map(row => markup(row, true)).join("") + "</article>").join(""));
-            bytes = await win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true, pageSize: data.design.paper,
-                margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+            bytes = await win.webContents.printToPDF({
+                preferCSSPageSize: true, printBackground: true, pageSize: data.design.paper,
+                margins: { top: 0, bottom: 0, left: 0, right: 0 }
+            });
         }
         if (format === "preview") return { bytes: new Uint8Array(bytes) };
-        const result = await dialog.showSaveDialog(parent, { defaultPath: name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 100) + "." + format,
-            filters: [{ name: format.toUpperCase(), extensions: [format] }] });
+        const result = await dialog.showSaveDialog(parent, {
+            defaultPath: name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 100) + "." + format,
+            filters: [{ name: format.toUpperCase(), extensions: [format] }]
+        });
         if (result.canceled || !result.filePath) return { cancelled: true };
         if (!result.filePath.toLowerCase().endsWith("." + format)) return { error: "Check the file extension." };
         await writeFile(result.filePath, bytes);

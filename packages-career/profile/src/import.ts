@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Profile
  * @namespace Root
  * @description Import
@@ -7,8 +7,10 @@
 
 import { z } from "zod";
 import { matchesTag, nameKey } from "@get-hired/career-tags";
-import { contacts, hasHighlights, originId, searchTerms, detailsSchema, experienceFields, profileSchema, resolveTag, tagName,
-    type CareerProfile, type Contact, type Details } from "./index.ts";
+import {
+    contacts, hasHighlights, originId, searchTerms, detailsSchema, experienceFields, profileSchema, resolveTag, tagName,
+    type CareerProfile, type Contact, type Details
+} from "./index.ts";
 
 export const maxPages = 20;
 export const folderLimit = 8;
@@ -89,7 +91,7 @@ export type ImportResult = { ok: true; review: Review | null } | { ok: false; me
 export type ReviewResult = { ok: true; profile: CareerProfile; details: Details } | { ok: false; reason: "conflict" | "unavailable" };
 export type FolderGrant = { token: string; name: string };
 export type DiscoveryEvent = { kind: "activity"; message: string } |
-    { kind: "extract"; ticket: string; files: { file: string; bytes: Uint8Array }[] };
+{ kind: "extract"; ticket: string; files: { file: string; bytes: Uint8Array }[] };
 export type DiscoveryAnswer = { ticket: string; documents: ResumeDocument[] };
 
 export interface ResumeImportAPI {

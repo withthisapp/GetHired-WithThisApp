@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Settings
  * @namespace Root
  * @description Store
@@ -65,7 +65,7 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
             await writeFile(temporary, bytes, { mode: 0o600, flag: "wx" });
             await rename(temporary, path);
         } catch (error) {
-            await unlink(temporary).catch(() => {});
+            await unlink(temporary).catch(() => { });
             throw error;
         }
         return { state: "configured" };
@@ -75,13 +75,15 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
     let pending = Promise.resolve();
     function dispatch(input: unknown) {
         const result = pending.then(() => handle(input)).catch((): SettingsResult => ({ state: "error", reason: "storage" }));
-        pending = result.then(() => {});
+        pending = result.then(() => { });
         return result;
     }
     // This capability remains in the desktop main process, outside the settings bridge.
-    return Object.assign(dispatch, { async getKey() {
-        await pending;
-        const stored = await load();
-        return stored.state === "configured" ? stored.apiKey : undefined;
-    } });
+    return Object.assign(dispatch, {
+        async getKey() {
+            await pending;
+            const stored = await load();
+            return stored.state === "configured" ? stored.apiKey : undefined;
+        }
+    });
 }

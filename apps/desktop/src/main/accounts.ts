@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Accounts
@@ -80,7 +80,8 @@ export function openAccounts(file: string, encryption: Encryption) {
             .run(id, scope, email, password ? "password" : "email", +automatic, prior?.used ?? 0, sealed);
         return { accounts: list(), message: "Account saved on this device." };
     }
-    return { list, get, save, unlock,
+    return {
+        list, get, save, unlock,
         used(id: string) { db.prepare("UPDATE accounts SET used=? WHERE id=?").run(Date.now(), id); },
         remove(id: string) { db.prepare("DELETE FROM accounts WHERE id=?").run(id); },
         close() { db.close(); },

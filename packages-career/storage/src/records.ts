@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Storage
  * @namespace Root
  * @description Records
@@ -12,10 +12,18 @@ import { isDeepStrictEqual } from "node:util";
 
 const sections = {
     work: { table: "work_experiences", columns: { title: "position", organization: "company", location: "location", summary: "summary" } },
-    project: { table: "projects", columns: { title: "name", organization: "organization", role: "role", url: "url",
-        summary: "description", keywords: "keywords", workId: "work_id" } },
-    education: { table: "education", columns: { title: "degree", organization: "institution",
-        location: "location", area: "area", score: "score", courses: "courses" } },
+    project: {
+        table: "projects", columns: {
+            title: "name", organization: "organization", role: "role", url: "url",
+            summary: "description", keywords: "keywords", workId: "work_id"
+        }
+    },
+    education: {
+        table: "education", columns: {
+            title: "degree", organization: "institution",
+            location: "location", area: "area", score: "score", courses: "courses"
+        }
+    },
     certification: { table: "certifications", columns: { title: "name", organization: "issuer", url: "url" } },
 } as const;
 
@@ -46,8 +54,10 @@ export function readProfile(db: DatabaseSync): CareerProfile {
                     if (value !== null || field === "organization") fields[field] =
                         value && (field === "keywords" || field === "courses") ? JSON.parse(String(value)) : value;
                 }
-                return { id: row.id, kind, start: row.start, end: row.end, ...fields,
-                    ...(row.source_id ? { sourceId: row.source_id } : {}), order: Number(row.sort_order) };
+                return {
+                    id: row.id, kind, start: row.start, end: row.end, ...fields,
+                    ...(row.source_id ? { sourceId: row.source_id } : {}), order: Number(row.sort_order)
+                };
             });
     }).sort((a, b) => b.order - a.order).map(({ order, ...e }) => e);
     const aliases = groupBy(db.prepare("SELECT tag_id, alias FROM tag_aliases ORDER BY rowid").all(), a => a.tag_id);

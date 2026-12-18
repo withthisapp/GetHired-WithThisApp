@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Settings
  * @namespace Root
  * @description Usage
@@ -65,7 +65,7 @@ export function Usage({ settings }: { settings: SettingsAPI }) {
 
     return <section className="gh-usage" aria-labelledby="usage-heading">
         <header>
-            <ChartNoAxesColumn size={21} aria-hidden="true"/>
+            <ChartNoAxesColumn size={21} aria-hidden="true" />
             <div><h2 id="usage-heading">AI usage</h2><p>All keys on this device</p></div>
             <select aria-label="Usage period" value={days} onChange={e => setDays(Number(e.target.value))}>
                 <option value={1}>Today</option><option value={7}>Last 7 days</option>
@@ -74,6 +74,6 @@ export function Usage({ settings }: { settings: SettingsAPI }) {
         </header>
         {rows === undefined ? <p role="status">Loading usage…</p> :
             rows === null ? <p role="alert">Could not read usage. <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button></p> :
-            rows.length ? <Breakdown rows={rows}/> : <p role="status">No AI requests recorded for this period.</p>}
+                rows.length ? <Breakdown rows={rows} /> : <p role="status">No AI requests recorded for this period.</p>}
     </section>;
 }

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Application
  * @namespace Root
  * @description Preferences
@@ -53,8 +53,7 @@ function disclosure(field: Field, details: Details) {
     if (value) return { value, reason: "Voluntary disclosure you enabled" };
 }
 
-export function preference(field: Field, details: Details, job: Application | undefined):
-    { value: string; country?: string; reason: string; issue?: string; skip?: boolean; criterion?: string } | undefined {
+export function preference(field: Field, details: Details, job: Application | undefined): { value: string; country?: string; reason: string; issue?: string; skip?: boolean; criterion?: string } | undefined {
     if (!supported(field)) return;
     const personal = disclosure(field, details);
     if (personal) return personal;
@@ -73,8 +72,10 @@ export function preference(field: Field, details: Details, job: Application | un
         const later = /future|later|eventually/i.test(text);
         const value = kind === "authorized" ? row.authorized : now && later ? sponsorship(row).value :
             now ? row.sponsorshipNow : later ? row.sponsorshipLater : "";
-        return { value: value ?? "", country, reason, criterion: kind === "authorized" ? "current legal authorization to work in " + country :
-            "employer visa sponsorship in " + country + (now && later ? " now OR in future" : now ? " now only" : " in future only") };
+        return {
+            value: value ?? "", country, reason, criterion: kind === "authorized" ? "current legal authorization to work in " + country :
+                "employer visa sponsorship in " + country + (now && later ? " now OR in future" : now ? " now only" : " in future only")
+        };
     }
     if (kind === "employment") {
         if (!employer) return;

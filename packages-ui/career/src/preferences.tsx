@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Preferences
@@ -34,10 +34,10 @@ export function ResumePreferences({ value, save }: { value: Preferences; save: (
                 <option>Letter</option><option>A4</option>
             </select></label>
             <label className="cp-check"><input type="checkbox" checked={draft.optimize}
-                onChange={e => edit({ optimize: e.target.checked })}/>Optimize layout automatically</label>
+                onChange={e => edit({ optimize: e.target.checked })} />Optimize layout automatically</label>
             <small>Auto chooses one or two pages locally. This limit applies to new resumes and new job analyses.</small>
             <label className="cp-check"><input type="checkbox" checked={draft.prepare}
-                onChange={e => edit({ prepare: e.target.checked })}/>Prepare applications automatically</label>
+                onChange={e => edit({ prepare: e.target.checked })} />Prepare applications automatically</label>
             <small>On supported job sites, send detected postings and confirmed experience to OpenAI while browsing.
                 Up to four paid requests per new job. This setting only prepares materials.
                 Store job materials locally. Turn off to use manual review.</small>
@@ -52,12 +52,12 @@ export function ResumePreferences({ value, save }: { value: Preferences; save: (
                 ["learn", "Remember ordinary answers and missing personal details automatically on this device"],
                 ["reuse", "Reuse ordinary answers for exact and AI-verified equivalent questions"],
             ] as const).map(([key, label]) => <label key={key} className="cp-check">
-                <input type="checkbox" checked={!!draft[key]} onChange={e => edit({ [key]: e.target.checked })}/>{label}
+                <input type="checkbox" checked={!!draft[key]} onChange={e => edit({ [key]: e.target.checked })} />{label}
             </label>)}
             <small>When Review &amp; fill is open, supported website edits can also be remembered. Manage saved answers in Application preferences. Reuse also controls automatic answers configured in My details.</small>
             <label>Context for Sol answers<textarea rows={3} maxLength={2000} value={draft.answerContext ?? ""}
                 placeholder="Use concise English and emphasize backend work."
-                onChange={e => edit({ answerContext: e.target.value })}/></label>
+                onChange={e => edit({ answerContext: e.target.value })} /></label>
             <small>Sent with each draft request. Include tone and priorities only. Keep private details out.</small>
             <SudoButton type="button" size="small" isDisabled={busy} onClick={async () => {
                 lock(true);

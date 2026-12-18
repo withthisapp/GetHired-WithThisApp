@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Pool
@@ -69,8 +69,10 @@ export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused
         const controller = options.controller ?? new AbortController();
         const { signal } = controller;
         if (closed || signal.aborted) return Promise.reject(new AssistantError("Task cancelled."));
-        const info: TaskInfo = { id: crypto.randomUUID(), label: options.label, jobId: options.jobId,
-            revision: options.revision, status: "queued", requests: 0 };
+        const info: TaskInfo = {
+            id: crypto.randomUUID(), label: options.label, jobId: options.jobId,
+            revision: options.revision, status: "queued", requests: 0
+        };
         return new Promise<T>((resolve, reject) => {
             function finish(status: TaskInfo["status"], message?: string) {
                 pending.delete(info.id);

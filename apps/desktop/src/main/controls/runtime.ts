@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Controls
  * @description Runtime
@@ -100,7 +100,7 @@ export function createRuntime(operation: Operation, context: ReturnType<typeof c
             const title = Array.from(parent.children).filter(e => e.matches("legend,h2,h3,h4,[role=heading]") &&
                 !!(e.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)).at(-1)?.textContent;
             const kind = classify([parent.getAttribute("data-automation-id"), parent.getAttribute("aria-label"),
-                parent.id, parent.className, title].join(" "));
+            parent.id, parent.className, title].join(" "));
             if (kind) return kind;
             if (parent.matches("form,main")) break;
             parent = parent.parentElement;
@@ -129,8 +129,10 @@ export function createRuntime(operation: Operation, context: ReturnType<typeof c
             .map(id => document.getElementById(id)?.innerText).join(" ").trim() ||
             wrap?.querySelector<HTMLElement>(".field-description,.application-description,.ashby-application-form-question-description")?.innerText;
         const legend = node.closest("fieldset")?.querySelector<HTMLElement>("legend")?.innerText;
-        return { required, help: description?.replace(/\s+/g, " ").slice(0, 400) || undefined,
-            group: legend && clean(legend) !== clean(label) ? clean(legend).slice(0, 100) : undefined };
+        return {
+            required, help: description?.replace(/\s+/g, " ").slice(0, 400) || undefined,
+            group: legend && clean(legend) !== clean(label) ? clean(legend).slice(0, 100) : undefined
+        };
     }
     const fields: Field[] = [];
     function labelOf(node: Control) {
@@ -166,8 +168,10 @@ export function createRuntime(operation: Operation, context: ReturnType<typeof c
         } else rejected.delete(element);
         return ok;
     }
-    return { area, platform, applying, operation, posting, world, ids, rejected, identify, visible, available, verify, wait,
+    return {
+        area, platform, applying, operation, posting, world, ids, rejected, identify, visible, available, verify, wait,
         fields, count, totals: () => ({ completed, requiredComplete }), labelOf, metadata, wrapperSelector, titleSelector, clean,
         headings, errorTitle, siteError, heading, step, identityStep, classify, sectionOf, source, learning, prior, learned,
-        inputValue, notify };
+        inputValue, notify
+    };
 }

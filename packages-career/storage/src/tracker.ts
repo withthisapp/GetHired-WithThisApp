@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Storage
  * @namespace Root
  * @description Tracker
@@ -7,8 +7,10 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { privacy, type RecordedAnswer, type RecordDetail, type Report, type Tracked,
-    type TrackerCommand, type TrackerResult, type TrackSource } from "@get-hired/career-application";
+import {
+    privacy, type RecordedAnswer, type RecordDetail, type Report, type Tracked,
+    type TrackerCommand, type TrackerResult, type TrackSource
+} from "@get-hired/career-application";
 import type { Transaction } from "./index.ts";
 
 const columns = `r.id, r.status, r.created, r.updated, r.applied, r.interviewed, r.offered, r.followUp,
@@ -32,10 +34,10 @@ function identity(link: string) {
     const q = u.searchParams;
     const id = /(^|\.)linkedin\.com$/.test(host) ? q.get("currentJobId") ?? path.match(/\/jobs\/view\/(?:.*-)?(\d+)$/)?.[1] :
         /(^|\.)indeed\.com$/.test(host) ? q.get("jk") ?? q.get("vjk") :
-        /(^|\.)greenhouse\.io$/.test(host) ? q.get("gh_jid") ?? path.match(/\/jobs\/(\d+)/)?.[1] :
-        /(^|\.)(lever\.co|ashbyhq\.com)$/.test(host) ? path.match(/^\/[^/]+\/([^/]+)/)?.[1] :
-        /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/.test(host) ? path.match(/_([^/]+)(?:\/apply(?:\/[^/]+)?)?$/)?.[1] :
-        q.get("jobId") ?? q.get("requisitionId") ?? q.get("gh_jid");
+            /(^|\.)greenhouse\.io$/.test(host) ? q.get("gh_jid") ?? path.match(/\/jobs\/(\d+)/)?.[1] :
+                /(^|\.)(lever\.co|ashbyhq\.com)$/.test(host) ? path.match(/^\/[^/]+\/([^/]+)/)?.[1] :
+                    /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/.test(host) ? path.match(/_([^/]+)(?:\/apply(?:\/[^/]+)?)?$/)?.[1] :
+                        q.get("jobId") ?? q.get("requisitionId") ?? q.get("gh_jid");
     return { url: u.href, external: id ? host.replace(/^www\./, "") + "/" + id : "" };
 }
 
@@ -63,9 +65,11 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
         const row = db.prepare("SELECT source,report,answers,pdf IS NOT NULL AS hasPDF FROM application_snapshots WHERE record=?").get(id);
         if (!row) throw new Error("Snapshot not found");
         const events = db.prepare("SELECT time,message FROM application_events WHERE record=? ORDER BY id DESC").all(id);
-        return { ...read(id), events: events as unknown as RecordDetail["events"], hasPDF: !!row.hasPDF,
+        return {
+            ...read(id), events: events as unknown as RecordDetail["events"], hasPDF: !!row.hasPDF,
             description: JSON.parse(String(row.source)).description, report: row.report ? JSON.parse(String(row.report)) : undefined,
-            answers: JSON.parse(String(row.answers)) };
+            answers: JSON.parse(String(row.answers))
+        };
     }
     function lookup(source: TrackSource) {
         const { url, external } = identity(source.url);
@@ -113,7 +117,7 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
         }
         const begin = command.action === "begin";
         const posting = found && !found.similar ? found.posting : randomUUID();
-        if (begin && match && !found?.similar && !command.again && (match.applied || !["Saved","Applying"].includes(match.status))) {
+        if (begin && match && !found?.similar && !command.again && (match.applied || !["Saved", "Applying"].includes(match.status))) {
             return { match, error: "This job is already tracked. Choose Apply again for a new attempt." };
         }
         const reuse = !!match && !found?.similar && begin && !command.again && !match.applied;
@@ -167,13 +171,19 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
         });
     }
     function run(command: TrackerCommand, report?: Report): TrackerResult {
-        if (command.action === "list") return { records: db.prepare("SELECT " + columns + joined +
-            "ORDER BY r.updated DESC, r.rowid DESC").all() as unknown as Tracked[] };
-        if (command.action === "due") return { due: Number(db.prepare(
-            "SELECT count(*) AS n FROM application_records WHERE followUp<>'' AND followUp<=?").get(command.day)?.n) };
+        if (command.action === "list") return {
+            records: db.prepare("SELECT " + columns + joined +
+                "ORDER BY r.updated DESC, r.rowid DESC").all() as unknown as Tracked[]
+        };
+        if (command.action === "due") return {
+            due: Number(db.prepare(
+                "SELECT count(*) AS n FROM application_records WHERE followUp<>'' AND followUp<=?").get(command.day)?.n)
+        };
         if (command.action === "detail") return { item: detail(command.id) };
-        if (command.action === "pdf") return { bytes: db.prepare("SELECT pdf FROM application_snapshots WHERE record=?")
-            .get(command.id)?.pdf as Uint8Array | undefined };
+        if (command.action === "pdf") return {
+            bytes: db.prepare("SELECT pdf FROM application_snapshots WHERE record=?")
+                .get(command.id)?.pdf as Uint8Array | undefined
+        };
         if (command.action === "check") return open(command);
         return transaction("BEGIN IMMEDIATE", () => {
             if ("source" in command) return open(command, report);

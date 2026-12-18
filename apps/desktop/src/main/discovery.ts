@@ -1,12 +1,14 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Discovery
  */
 
-import { documentFile, excludedFolder, extractedDocumentSchema, folderLimit, type DiscoveryEvent, type ResumeDocument,
-    type SourceDraft } from "@get-hired/career-profile/import";
+import {
+    documentFile, excludedFolder, extractedDocumentSchema, folderLimit, type DiscoveryEvent, type ResumeDocument,
+    type SourceDraft
+} from "@get-hired/career-profile/import";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, opendir, realpath } from "node:fs/promises";

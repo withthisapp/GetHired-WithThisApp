@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Root
  * @description Assistant
@@ -95,8 +95,8 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
         setNote("");
     }
     return <section className="ga" aria-label="Application assistant">
-        <div className="ga-row ga-header"><h2><Sparkles size={17}/>{tab === "Form" ? "Application" : tab}</h2>
-            <button type="button" aria-label="Close assistant" onClick={close}><X size={18}/></button></div>
+        <div className="ga-row ga-header"><h2><Sparkles size={17} />{tab === "Form" ? "Application" : tab}</h2>
+            <button type="button" aria-label="Close assistant" onClick={close}><X size={18} /></button></div>
         {kind !== "submitted" && (job || posting || !!application.jobs.length) && <div className="ga-job">
             {posting && !job && !expired && <><strong>{posting.title}</strong>
                 <small>{[posting.employer, posting.host].filter(Boolean).join(" · ")}</small></>}
@@ -131,7 +131,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                 {tracking.match.resume && <small>{tracking.match.resume}</small>}
                 <div className="ga-row">
                     <button type="button" className="ga-link" onClick={() => application.viewRecord(tracking.match!.id)}>View application</button>
-                    {!tracking.similar && ["Saved","Applying"].includes(tracking.match.status) && <button type="button" className="ga-link"
+                    {!tracking.similar && ["Saved", "Applying"].includes(tracking.match.status) && <button type="button" className="ga-link"
                         disabled={busy} onClick={() => { application.stopAutofill(); tracking.markApplied(); }}>Mark applied</button>}
                 </div>
                 {tracking.match.status === "Applying" && !tracking.similar && <small>Only mark applied after submitting on the site.</small>}
@@ -158,10 +158,10 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                     setAutofilling(active);
                     if (active) { setError(""); setNote(""); }
                 }}
-                details={details} saveDetails={contactInfo.save} refreshDetails={contactInfo.load} answers={answers} busy={busy} loading={loading} run={run} openDetails={() => changeTab("My details")}/>}
+                details={details} saveDetails={contactInfo.save} refreshDetails={contactInfo.load} answers={answers} busy={busy} loading={loading} run={run} openDetails={() => changeTab("My details")} />}
             <div hidden={tab !== "Job & resume"}>
                 <Suspense fallback={<p role="status">Opening job materials…</p>}>
-                    {job && showMaterials && <Resume key={job.id} job={job} career={career} details={details} tailor={tailor}/>}
+                    {job && showMaterials && <Resume key={job.id} job={job} career={career} details={details} tailor={tailor} />}
                 </Suspense>
                 {expired && !application.preparing && <p>Materials unavailable. Review the saved description and analyze again.</p>}
                 <details open={!job}>
@@ -170,7 +170,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                     <button type="button" className="ga-link" disabled={busy || loading} onClick={() => run({ action: "job" })}>Use page text</button>
                     <label htmlFor="ga-job">Job description</label>
                     <textarea id="ga-job" rows={7} maxLength={16000} value={text} disabled={busy} placeholder="Paste a job description"
-                        onChange={e => update({ text: e.target.value })}/>
+                        onChange={e => update({ text: e.target.value })} />
                     <p>Analyze sends this text and confirmed experience to OpenAI in up to 4 requests. Matching saved jobs are reused.</p>
                     <SudoButton type="button" isDisabled={busy || application.preparing || loading || !text.trim()}
                         onClick={() => run(expired && text === expired.description ?
@@ -181,7 +181,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                     <button type="button" className="ga-link" disabled={busy} onClick={() => run({ action: "forget", jobId: job?.id ?? expired!.id })}>Confirm deletion</button>
                 </div> : <button type="button" className="ga-link" disabled={busy} onClick={() => setDeleting(true)}>Delete job materials</button>)}
             </div>
-            {tab === "My details" && <ApplicationPreferences answers={answers}/>}
+            {tab === "My details" && <ApplicationPreferences answers={answers} />}
             {tab === "My details" && warning && <p role="alert">{warning}</p>}
             {tab === "My details" && details === undefined && <p role="status">Loading contact details…</p>}
             {tab === "My details" && details === null && <>
@@ -202,7 +202,7 @@ export default function AssistantPanel({ assistant, loading, close, contactInfo,
                 finally { setBusy(false); }
             }}>
                 <p>Stored locally without extra encryption. Shared with Career profile. Only selected contacts appear on resumes. Clear a field and save to remove it.</p>
-                <ContactFields key={JSON.stringify(details)} details={details} disabled={busy}/>
+                <ContactFields key={JSON.stringify(details)} details={details} disabled={busy} />
                 <SudoButton type="submit" isDisabled={busy}>Save details</SudoButton>
             </form>}
         </div>

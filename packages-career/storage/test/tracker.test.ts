@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Storage
  * @namespace Test
  * @description Tracker Test
@@ -14,8 +14,10 @@ import { rates } from "@get-hired/career-application";
 import { newVersion } from "@get-hired/career-profile/resume";
 import { openCareerStore } from "../src/index.ts";
 
-const source = { url: "https://jobs.lever.co/example/123?utm_source=search#apply", title: "Engineer",
-    employer: "Example", location: "Chicago", description: "Build a search product", jobId: "a".repeat(64) };
+const source = {
+    url: "https://jobs.lever.co/example/123?utm_source=search#apply", title: "Engineer",
+    employer: "Example", location: "Chicago", description: "Build a search product", jobId: "a".repeat(64)
+};
 const start = { action: "begin" as const, pageId: 1, source, again: false, step: "Experience" };
 
 test("browsing creates nothing, stable identities resume a draft and repeat applications require a new attempt", t => {
@@ -68,14 +70,18 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
     store.tracker.answer(id, { question, draft: "First" });
     store.tracker.answer(id, { question, answer: "Final" });
     store.tracker.answer(id, { question: "Desired salary", answer: "Private" });
-    store.tracker.attach(id, new Uint8Array([1,2,3]), "Classic", "first");
+    store.tracker.attach(id, new Uint8Array([1, 2, 3]), "Classic", "first");
     store.tracker.run({ action: "confirm", id, pageId: 1 });
     store.tracker.answer(id, { question, answer: "Later" });
     assert.throws(() => store.tracker.attach(id, new Uint8Array([4]), "Modern"));
     store.tracker.saveReport(id, { ...report, resume: "Later" });
-    assert.ok(store.update({ revision: 0, change: { action: "addExperience", fields: {
-        kind: "work", title: "Other", organization: "Employer", start: "", end: "",
-    } } }).ok);
+    assert.ok(store.update({
+        revision: 0, change: {
+            action: "addExperience", fields: {
+                kind: "work", title: "Other", organization: "Employer", start: "", end: "",
+            }
+        }
+    }).ok);
     assert.equal(store.application(source.jobId), undefined);
     store.removeApplication(source.jobId);
     store.close();
@@ -85,7 +91,7 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
     const item = run({ action: "detail", id }).item!;
     assert.equal(item.report?.resume, "Original");
     assert.deepEqual(item.answers, [{ question, draft: "First", answer: "Final" }]);
-    assert.deepEqual(run({ action: "pdf", id }).bytes, new Uint8Array([1,2,3]));
+    assert.deepEqual(run({ action: "pdf", id }).bytes, new Uint8Array([1, 2, 3]));
     run({ action: "edit", id, status: "Interview", followUp: "2026-10-01", notes: "Recruiter call" });
     run({ action: "edit", id, status: "Rejected" });
     assert.equal(run({ action: "due", day: "2026-10-02" }).due, 1);

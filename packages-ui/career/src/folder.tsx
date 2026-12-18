@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Folder
@@ -158,7 +158,7 @@ export function FolderDiscovery({ career, previous, close, done }: {
             setIncludeBuild(event.target.checked);
             select([]);
             setScan(undefined);
-        }}/>
+        }} />
         Include build folders (dist, build, out and target)
     </label>;
 
@@ -172,14 +172,14 @@ export function FolderDiscovery({ career, previous, close, done }: {
             {previous && <p>New suggestions will join your saved review of {sources.length} documents.</p>}
             {!!limit && !offline && <>
                 <div>
-                    <h2 className="cp-explore-title"><Sparkles size={17} aria-hidden="true"/>Explore with OpenAI</h2>
+                    <h2 className="cp-explore-title"><Sparkles size={17} aria-hidden="true" />Explore with OpenAI</h2>
                     <p>{running ? grant?.name : "The agent searches subfolders and reads relevant PDF, DOCX, Markdown, TXT, JSON and YAML files automatically."}</p>
                 </div>
                 {!running ? <>
                     <div className="cp-row cp-tools">
                         {grant && <strong>{grant.name}</strong>}
                         <SudoButton type="button" variant="outline" isDisabled={!!status} onClick={choose}>
-                            <FolderSearch size={16}/>{grant ? "Change folder" : "Choose a folder"}</SudoButton>
+                            <FolderSearch size={16} />{grant ? "Change folder" : "Choose a folder"}</SudoButton>
                     </div>
                     {grant && <>
                         {buildOption}
@@ -211,13 +211,13 @@ export function FolderDiscovery({ career, previous, close, done }: {
             {limit === 0 ? <p role="status">This review is full. Finish it before adding more files.</p> : offline && <>
                 <h2>Explore on this device</h2>
                 <label className="cp-file">
-                    <FolderSearch size={26} aria-hidden="true"/>Choose a folder
+                    <FolderSearch size={26} aria-hidden="true" />Choose a folder
                     <small>Local scan · PDF, DOCX, Markdown, TXT, JSON and YAML · Includes subfolders</small>
                     <input type="file" ref={input => { if (input) input.webkitdirectory = true; }} multiple disabled={!!status} onChange={event => {
                         const files = Array.from(event.currentTarget.files ?? []);
                         event.currentTarget.value = "";
                         void explore(files);
-                    }}/>
+                    }} />
                 </label>
                 <p>Automatically checks up to 32 files (40 MB) and prepares a review from up to {limit} new documents.
                     Nothing is sent to OpenAI.</p>
@@ -227,7 +227,7 @@ export function FolderDiscovery({ career, previous, close, done }: {
                     setScan(undefined);
                     setIncludeBuild(false);
                     setOffline(false);
-                }}><Sparkles size={15}/>Explore with OpenAI instead</button>
+                }}><Sparkles size={15} />Explore with OpenAI instead</button>
             </>}
             {status && offline && <div className="cp-row">
                 <p role="status">{status}</p>
@@ -253,7 +253,7 @@ export function FolderDiscovery({ career, previous, close, done }: {
                         {scan.candidates.map(({ doc, score, reviewed }, i) => <div key={doc.file}>
                             <label className="cp-check">
                                 <input type="checkbox" checked={selected.includes(i)}
-                                    onChange={e => select(e.target.checked ? [...selected, i] : selected.filter(n => n !== i))}/>
+                                    onChange={e => select(e.target.checked ? [...selected, i] : selected.filter(n => n !== i))} />
                                 {doc.file}
                                 <small>{reviewed ? "Previously imported" : score ? "Suggested" : "Other"}</small>
                             </label>
@@ -267,7 +267,7 @@ export function FolderDiscovery({ career, previous, close, done }: {
                                         candidates[i] = { ...candidates[i], doc: { ...doc, pages }, reviewed: false };
                                         setScan({ ...scan, candidates });
                                         select(selected);
-                                    }}/>
+                                    }} />
                                 </label>)}
                             </details>
                         </div>)}

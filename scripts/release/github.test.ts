@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Scripts
  * @namespace Scripts_Release
  * @description Github Test
@@ -26,8 +26,10 @@ test("a failed release resumes verified uploads and a published retry performs n
     const bytes = readFileSync(path);
     const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
     const assets = ["one.zip", "two.zip"].map(name => ({ name, path, digest, size: bytes.length }));
-    const options = { ...version, source: "org/client", destination: "org/client", sha: "a".repeat(40),
-        sourceToken: "test", releaseToken: "test", notes: "Release" };
+    const options = {
+        ...version, source: "org/client", destination: "org/client", sha: "a".repeat(40),
+        sourceToken: "test", releaseToken: "test", notes: "Release"
+    };
     let ref: string | undefined;
     let draft: { draft: boolean; assets: object[] } | undefined;
     let uploads = 0;

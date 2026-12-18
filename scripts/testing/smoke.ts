@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Scripts
  * @namespace Scripts_Testing
  * @description Smoke

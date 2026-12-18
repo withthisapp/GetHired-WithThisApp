@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Application
  * @namespace Test
  * @description Preferences Test
@@ -13,9 +13,13 @@ import { contextKind, learnRule, privacy, profileSuggestion, rulePrompt, type Ap
 const job = { id: "job", employer: "Example Media", description: "", location: "Mumbai", report: { title: "Engineer" } } as Application;
 function question(label: string, current = job): Field {
     const field = { id: "field", label, kind: "text", autocomplete: "", options: [] };
-    return { ...field, decision: { confidence: 1, context: {
-        job: current.id, kind: contextKind(field)!, approved: true, country: "India",
-    } } };
+    return {
+        ...field, decision: {
+            confidence: 1, context: {
+                job: current.id, kind: contextKind(field)!, approved: true, country: "India",
+            }
+        }
+    };
 }
 
 test("pay rules require matching terms, a valid expiry and an empty destination at commit", () => {

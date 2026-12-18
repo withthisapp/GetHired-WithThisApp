@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Profile
  * @namespace Root
  * @description Layout
@@ -44,8 +44,10 @@ export function lines({ name, headline, contact, entries, skills, design }: Resu
                 join([e.title, e.area, e.score && "GPA " + e.score]);
             const notes = [e.summary, e.courses?.join(", ")].filter((s): s is string => !!s);
             const hasNotes = !!(notes.length || e.bullets.length);
-            rows.push({ style: "title", text: project ? e.title : e.organization!, right: project ? join([e.url, dates]) : dates,
-                keep: !!details || hasNotes });
+            rows.push({
+                style: "title", text: project ? e.title : e.organization!, right: project ? join([e.url, dates]) : dates,
+                keep: !!details || hasNotes
+            });
             if (details) rows.push({ style: "sub", text: details, right: e.location, keep: hasNotes });
             for (const text of notes) rows.push({ style: "bullet", text });
             e.bullets.forEach((text, i) => rows.push({ style: "bullet", text, id: e.bulletIds[i] }));
@@ -114,8 +116,10 @@ export function sheet(design: Design, tighten: "headings" | "spacing" | "none" =
             .bullet { padding-left:11pt; }
         ` : ""}
     `;
-    return { design, width, height, inset, room, gap: rowGap, headerGap, leading, tighten, css,
-        nameSize, headingSize, accent, modern, compact };
+    return {
+        design, width, height, inset, room, gap: rowGap, headerGap, leading, tighten, css,
+        nameSize, headingSize, accent, modern, compact
+    };
 }
 export type Sheet = ReturnType<typeof sheet>;
 

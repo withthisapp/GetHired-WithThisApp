@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Application
  * @description Use Autofill
@@ -102,7 +102,7 @@ export function useAutofill({ application, draft, update, assistant, answers, de
                     const route = item.source && item.source !== "saved_answer" && item.sourceConfidence !== undefined ?
                         item.source.replaceAll("_", " ") + " " + Math.round(item.sourceConfidence * 100) + "%" : undefined;
                     return [[field.label, source, confidence, route,
-                        item.relation, item.reuse && mapping === "ask" && "Reuse declined", item.scope, lifetime, item.cached && "Cached"].filter(Boolean).join(" · ")];
+                    item.relation, item.reuse && mapping === "ask" && "Reuse declined", item.scope, lifetime, item.cached && "Cached"].filter(Boolean).join(" · ")];
                 });
                 setLog(previous => [...previous, ...lines].slice(-100));
             }

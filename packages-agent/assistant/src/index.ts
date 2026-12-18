@@ -1,13 +1,15 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Assistant
  * @namespace Root
  * @description Index
  */
 
 import type { RuleInput, TrackerCommand, TrackerResult } from "@get-hired/career-application";
-import type { AddRow, Field, HistoryEntry, HistoryKind, JobSummary, Mapping, Materials, Posting,
-    Remember, Report, Source } from "@get-hired/career-application";
+import type {
+    AddRow, Field, HistoryEntry, HistoryKind, JobSummary, Mapping, Materials, Posting,
+    Remember, Report, Source
+} from "@get-hired/career-application";
 
 export type FlowAction = "open_application" | "continue_as_guest" | "fill_fields" | "next_step" |
     "wait_for_login" | "wait_for_user" | "ready_to_submit";
@@ -33,10 +35,12 @@ export type Result =
     | { kind: "context"; entry?: boolean; posting?: Posting; jobs: JobSummary[]; automatic: boolean; revision: number }
     | { kind: "expired"; posting: Posting }
     | { kind: "forgotten" }
-    | { kind: "fields"; token?: string; fields: Field[]; add: AddRow[]; step?: string; heading?: string; platform?: string; frame?: string;
+    | {
+        kind: "fields"; token?: string; fields: Field[]; add: AddRow[]; step?: string; heading?: string; platform?: string; frame?: string;
         completed?: number; requiredComplete?: number; resumeRequired?: boolean; resumeAttached?: boolean;
         resume?: string; next?: string; history?: HistoryEntry[]; learned?: number; conflicts?: number; learnedDetails?: boolean; changedDetails?: boolean;
-        settings?: { learn?: boolean; autoStart?: boolean; autoNext?: boolean; upload?: boolean; reuse?: boolean } }
+        settings?: { learn?: boolean; autoStart?: boolean; autoNext?: boolean; upload?: boolean; reuse?: boolean }
+    }
     | { kind: "progress"; count: number }
     | { kind: "job"; text: string }
     | { kind: "matches"; matches: Record<string, Mapping>; decisions?: Record<string, NonNullable<Field["decision"]>> }

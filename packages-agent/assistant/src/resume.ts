@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Assistant
  * @namespace Root
  * @description Resume
@@ -29,9 +29,9 @@ function matchingSkills(profile: CareerProfile, text: string) {
     const lower = text.toLowerCase();
     return new Set(profile.tags.filter(t => t.type !== "unclassified" &&
         [t.name, ...t.aliases, t.name.split(/\s+[（(]/)[0]].some(n => {
-        const literal = n.toLowerCase().replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-        return new RegExp("(?<![\\p{L}\\p{N}+#])" + literal + "(?![\\p{L}\\p{N}+#])", "u").test(lower);
-    })).map(t => t.id));
+            const literal = n.toLowerCase().replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+            return new RegExp("(?<![\\p{L}\\p{N}+#])" + literal + "(?![\\p{L}\\p{N}+#])", "u").test(lower);
+        })).map(t => t.id));
 }
 
 function candidates(profile: CareerProfile, text: string) {
@@ -182,8 +182,10 @@ export async function suggestFit(client: ModelClient, profile: CareerProfile, in
         "Offer up to 10 edits. Keep ownership, metrics and scope accurate. Use only the indexed point for each rewrite. " +
         "Preserve its language. Give a short reason per edit. For omission return empty text. " +
         "Recommend a template and return all five section keys once in recommended order. Finish with suggest_layout.",
-        JSON.stringify({ job: input.job, targetPages: pages, pagePercentages: input.usage, template: design.template,
-            paper: design.paper, order: design.order, points }), [],
+        JSON.stringify({
+            job: input.job, targetPages: pages, pagePercentages: input.usage, template: design.template,
+            paper: design.paper, order: design.order, points
+        }), [],
         { schema: suggestions, description: "Propose changes. No edits are applied automatically." });
     const seen = new Set<number>();
     const edits = result.edits.slice(0, 10).map(({ index, text, action, reason }) => {

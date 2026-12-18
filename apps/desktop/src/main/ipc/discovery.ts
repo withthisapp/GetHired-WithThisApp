@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Ipc
  * @description Discovery
@@ -41,8 +41,10 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
             signal.throwIfAborted();
             return { ok: true, review: getCareer().stageImport(draft) };
         } catch (error) {
-            return { ok: false, message: signal.aborted ? "Import cancelled." : error instanceof AssistantError ?
-                error.message : "Could not prepare a review. Check the resume text and try again." };
+            return {
+                ok: false, message: signal.aborted ? "Import cancelled." : error instanceof AssistantError ?
+                    error.message : "Could not prepare a review. Check the resume text and try again."
+            };
         } finally {
             importing = undefined;
         }
@@ -93,8 +95,10 @@ export function registerDiscovery(ipc: ShellIPC, win: BrowserWindow, getUsage: (
             for (const draft of drafts) draft.fingerprint = hashes.get(draft.file);
             return { ok: true, review: getCareer().mergeImport(previous, drafts, omitted) };
         } catch (error) {
-            return { ok: false, message: signal.aborted ? "Discovery cancelled. Your previous review is unchanged." :
-                error instanceof AssistantError ? error.message : "Discovery stopped. Your previous review is unchanged." };
+            return {
+                ok: false, message: signal.aborted ? "Discovery cancelled. Your previous review is unchanged." :
+                    error instanceof AssistantError ? error.message : "Discovery stopped. Your previous review is unchanged."
+            };
         } finally {
             discovery = undefined;
             importing = undefined;

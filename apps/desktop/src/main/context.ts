@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Context
@@ -29,7 +29,7 @@ export function classifyPage() {
     const host = location.hostname;
     const platform = /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/.test(host) ? "Workday" :
         /(^|\.)greenhouse\.io$/.test(host) ? "Greenhouse" : /(^|\.)lever\.co$/.test(host) ? "Lever" :
-        /(^|\.)ashbyhq\.com$/.test(host) ? "Ashby" : undefined;
+            /(^|\.)ashbyhq\.com$/.test(host) ? "Ashby" : undefined;
     function info(kind: PageKind, area = root) { return { kind, key, area, platform }; }
     if (/\/(?:verify|verification|reset-password|forgot-password)(?:\/|$)/i.test(location.pathname) || otp || /verify (your )?(identity|email|account)|two.factor|multi.factor|verification code|enter (the )?code|验证码|reset (your )?password|forgot (your )?password/i.test(title)) {
         return info("verify");
@@ -62,8 +62,8 @@ export function classifyPage() {
     }
     const selector = platform === "Workday" ? '[data-automation-id="jobApplicationPage"],[data-automation-id="applicationPage"],[data-automation-id="applyFlowPage"]' :
         platform === "Greenhouse" ? '#application_form,#application-form,form[action*="/applications"]' :
-        platform === "Lever" ? '#application-form,form[data-qa="application-form"],form[action$="/apply"]' :
-        platform === "Ashby" ? '.ashby-application-form-container,form[data-testid="application-form"],.ashby-application-form' : "";
+            platform === "Lever" ? '#application-form,form[data-qa="application-form"],form[action$="/apply"]' :
+                platform === "Ashby" ? '.ashby-application-form-container,form[data-testid="application-form"],.ashby-application-form' : "";
     const application = selector && all(root, selector).find(node => node.querySelector("input,textarea,select,[role=combobox]"));
     if (application && !passwords.length) return info("application", application);
     for (const group of [...all(root, 'form,[role=form]'), root]) {
@@ -75,11 +75,11 @@ export function classifyPage() {
             !/submit application|apply for this (job|position)/i.test(name + " " + action)) continue;
         if (platform && group.matches("form") && inputs.length && !passwords.length &&
             (platform === "Workday" && /\/apply\b/i.test(location.pathname) && group.querySelector("[data-automation-id]") ||
-            platform === "Ashby" && /\/application\/?$/i.test(location.pathname) ||
-            platform === "Lever" && /\/apply\/?$/i.test(location.pathname) && group.querySelector(".application-question") ||
-            platform === "Greenhouse" && group.querySelector("#first_name,#last_name,#resume"))) return info("application", group);
+                platform === "Ashby" && /\/application\/?$/i.test(location.pathname) ||
+                platform === "Lever" && /\/apply\/?$/i.test(location.pathname) && group.querySelector(".application-question") ||
+                platform === "Greenhouse" && group.querySelector("#first_name,#last_name,#resume"))) return info("application", group);
         const fields = inputs.map(e => [e.name, e.id, e.getAttribute("aria-label"), e.getAttribute("data-automation-id"),
-            e.labels?.[0]?.textContent?.slice(0, 100)].join(" ")).join(" ");
+        e.labels?.[0]?.textContent?.slice(0, 100)].join(" ")).join(" ");
         const resume = /résumé|resume|\bcv\b|cover letter/i.test(fields + " " + name);
         const history = /work.?experience|employment history|work authorization|education history|why (this|are you interested)|工作经历/i.test(fields + " " + name);
         if (/submit (my |your )?application|apply for (this )?(job|position|role)|job.?application|application.?form|easy apply|提交申请/i.test(name + " " + action) ||

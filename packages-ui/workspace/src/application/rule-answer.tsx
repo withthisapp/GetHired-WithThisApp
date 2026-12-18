@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Application
  * @description Rule Answer
@@ -40,16 +40,16 @@ export function RuleAnswer({ field, job, details, prompt, draft, update, busy, r
         {prompt.kind === "arrangement" ? <>
             <label>Maximum {prompt.unit}
                 <input id={id} type="number" min={0} max={prompt.column === "days" ? 7 : 100} step={1}
-                    disabled={busy} value={options?.limit ?? ""} onChange={e => set({ limit: e.target.value })}/>
+                    disabled={busy} value={options?.limit ?? ""} onChange={e => set({ limit: e.target.value })} />
             </label>
             <small role="status">{valid ? "Will answer " + value : "Enter your limit to preview the answer."}</small>
         </> : prompt.kind === "pay" ? <>
             <input id={id} type="number" disabled={busy} min={0} step="0.01" placeholder="Full amount"
-                value={draft.edits[id] ?? ""} onChange={e => edit(e.target.value)}/>
+                value={draft.edits[id] ?? ""} onChange={e => edit(e.target.value)} />
             <label>Valid through<input type="date" disabled={busy} value={until} min={dateAfter(0)}
-                onChange={e => set({ until: e.target.value })}/></label>
+                onChange={e => set({ until: e.target.value })} /></label>
         </> : prompt.column === "agency" ?
-            <input id={id} disabled={busy} value={draft.edits[id] ?? ""} onChange={e => edit(e.target.value)}/> :
+            <input id={id} disabled={busy} value={draft.edits[id] ?? ""} onChange={e => edit(e.target.value)} /> :
             <select id={id} disabled={busy} value={value} onChange={e => edit(e.target.value)}>
                 <option value="">Choose an answer</option>
                 {["Yes", "No"].map(choice => suggestedValue(field, choice)).filter(Boolean).map(choice =>

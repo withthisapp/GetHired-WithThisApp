@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Root
  * @description Index
@@ -57,7 +57,7 @@ export function Workspace({ browser, career, settings, assistant }: {
         const now = new Date();
         const day = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         setToday(day);
-        void assistant.track({ action: "due", day }).then(result => countDue(result.due ?? 0)).catch(() => {});
+        void assistant.track({ action: "due", day }).then(result => countDue(result.due ?? 0)).catch(() => { });
     }
     useEffect(() => {
         refreshDue();
@@ -77,10 +77,10 @@ export function Workspace({ browser, career, settings, assistant }: {
     const { login, label } = application;
     useEffect(() => {
         if (login) {
-            void loadAccounts().catch(() => {});
+            void loadAccounts().catch(() => { });
         } else if (posting || kind === "application" || kind === "step") {
-            void loadAssistant().catch(() => {});
-            if (posting) void import("./application/materials.tsx").catch(() => {});
+            void loadAssistant().catch(() => { });
+            if (posting) void import("./application/materials.tsx").catch(() => { });
         }
     }, [kind, login, posting]);
 
@@ -141,34 +141,34 @@ export function Workspace({ browser, career, settings, assistant }: {
         }
     }
     return <div className={collapsed ? "gh-shell gh-compact" : "gh-shell"}>
-        <Sidebar due={due} updateAvailable={update?.phase === "available" || update?.phase === "ready"} tasks={tasks} browser={browser} state={state}/>
+        <Sidebar due={due} updateAvailable={update?.phase === "available" || update?.phase === "ready"} tasks={tasks} browser={browser} state={state} />
         <main className={browsing && assisting ? "gh-with-assistant" : undefined}>
             <header className="gh-bar">
-                <SidebarToggle collapsed={collapsed} toggle={() => browser.toggleSidebar()} modifier={browser.modifier}/>
+                <SidebarToggle collapsed={collapsed} toggle={() => browser.toggleSidebar()} modifier={browser.modifier} />
                 {browsing ?
-                    page && <BrowserToolbar key={page.pageId} browser={browser} page={page} address={address}/> :
+                    page && <BrowserToolbar key={page.pageId} browser={browser} page={page} address={address} /> :
                     <>
-                        <span className="gh-crumb">Workspace <ChevronRight size={14}/> <strong>{screen}</strong></span>
+                        <span className="gh-crumb">Workspace <ChevronRight size={14} /> <strong>{screen}</strong></span>
                         <span className="gh-storage">{screen === "Environment"
-                            ? <><Sparkles size={15}/>Profile Agent · OpenAI</>
-                            : <><HardDrive size={15}/>Stored on this device</>}</span>
+                            ? <><Sparkles size={15} />Profile Agent · OpenAI</>
+                            : <><HardDrive size={15} />Stored on this device</>}</span>
                     </>}
                 {browsing && page && <button type="button" className="gh-assist-toggle" ref={toggle} aria-expanded={assisting} aria-pressed={assisting}
-                    onClick={() => setAssisting(!assisting)}><Sparkles size={15}/>{label}</button>}
+                    onClick={() => setAssisting(!assisting)}><Sparkles size={15} />{label}</button>}
             </header>
             <div className="gh-viewport" ref={viewport}>
                 {(screen === "Environment" || chat.active) && <div hidden={screen !== "Environment"}>
                     <Environment browser={browser} address={launcher} send={chat.send} busy={!!chat.busy}>
                         {chat.active && <Suspense fallback={<p role="status">Opening Profile Agent…</p>}>
-                            <ProfileChat chat={chat}/>
+                            <ProfileChat chat={chat} />
                         </Suspense>}
                     </Environment>
                 </div>}
                 <Suspense fallback={<p role="status" className="gh-loading">Opening {screen}…</p>}>
                     {screen === "Applications" && <Tracker browser={browser} assistant={assistant} initial={record}
-                        today={today} refreshDue={refreshDue}/>}
-                    {screen === "Settings" && <Settings browser={browser} settings={settings} tasks={tasks} update={update}/>}
-                    {screen === "Background tasks" && <Tasks browser={browser} tasks={tasks}/>}
+                        today={today} refreshDue={refreshDue} />}
+                    {screen === "Settings" && <Settings browser={browser} settings={settings} tasks={tasks} update={update} />}
+                    {screen === "Background tasks" && <Tasks browser={browser} tasks={tasks} />}
                 </Suspense>
                 <Suspense fallback={<p role="status" className="gh-loading">Opening {screen}…</p>}>
                     {visitedProfile && <div hidden={screen !== "Career profile" && screen !== "Resumes"}>
@@ -177,20 +177,20 @@ export function Workspace({ browser, career, settings, assistant }: {
                                 setTailored(undefined);
                                 setEditorOpen(false);
                                 browser.show("Career profile");
-                            }}/>
+                            }} />
                     </div>}
                 </Suspense>
             </div>
             <Suspense fallback={<p className="gh-loading" role="status">Opening assistant…</p>}>
                 {browsing && page && assisting && (login && view ?
                     <LoginPanel key={[view.document, view.kind, view.method, view.scope].join(":")} browser={browser} page={view} pageId={page.pageId}
-                        title={application.materials?.report.title} email={contactInfo.details?.email} close={() => setAssisting(false)}/> :
+                        title={application.materials?.report.title} email={contactInfo.details?.email} close={() => setAssisting(false)} /> :
                     !view ? <p className="gh-loading" role="status">{page.error || application.error || "Checking page…"}</p> :
-                    <AssistantPanel key={documentKey} documentKey={documentKey} cache={drafts.current} tabId={page.activeId}
-                        application={application} answers={answers} career={career} assistant={assistant} contactInfo={contactInfo} tailor={report => {
-                            setTailored(report.selection);
-                            browser.show("Resumes");
-                        }} loading={page.loading} close={() => setAssisting(false)}/>)}
+                        <AssistantPanel key={documentKey} documentKey={documentKey} cache={drafts.current} tabId={page.activeId}
+                            application={application} answers={answers} career={career} assistant={assistant} contactInfo={contactInfo} tailor={report => {
+                                setTailored(report.selection);
+                                browser.show("Resumes");
+                            }} loading={page.loading} close={() => setAssisting(false)} />)}
             </Suspense>
         </main>
     </div>;

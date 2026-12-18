@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Assistant
  * @namespace Test
  * @description Service Test
@@ -19,15 +19,17 @@ import { AssistantError, flowInput, planApplication, matchFields, matchOption, r
 // Pi consumes a Responses event stream, including the terminal usage record.
 function toolResponse(name: string, args: unknown) {
     const item = { type: "function_call", id: "fc_example", call_id: "call_example", name, arguments: JSON.stringify(args) };
-    const response = { status: "completed", output: [item], usage: {
-        input_tokens: 200, output_tokens: 50, total_tokens: 250, output_tokens_details: { reasoning_tokens: 30 },
-    } };
+    const response = {
+        status: "completed", output: [item], usage: {
+            input_tokens: 200, output_tokens: 50, total_tokens: 250, output_tokens_details: { reasoning_tokens: 30 },
+        }
+    };
     const events = [{ type: "response.output_item.done", output_index: 0, item }, { type: "response.completed", response }];
     return new Response(events.map(event => "data: " + JSON.stringify(event) + "\n\n").join(""),
         { headers: { "Content-Type": "text/event-stream" } });
 }
 
-const client = { key: "fixture", signal: new AbortController().signal, record: () => {} };
+const client = { key: "fixture", signal: new AbortController().signal, record: () => { } };
 const field: Field = { id: "test", label: "Preferred contact number", kind: "text", autocomplete: "", options: [] };
 const role = { title: "Engineer", organization: "Example", start: "", end: "" };
 const fact = {
@@ -64,9 +66,11 @@ test("history dates use the requested month format and never invent an end date"
 test("Luna can pause a guest step but cannot select a different action, disclose protected controls or enable upload", async t => {
     assert.equal(localMapping({ ...field, label: "Full name✱" }), "fullName");
     assert.equal(localMapping({ ...field, label: "Email✱" }), "email");
-    const input = flowInput("fill_fields", { guest: true, job: true, fields: [
-        { ...field, label: "Why this job?", hint: "Private hint" }, { ...field, label: "Expected salary" },
-    ] });
+    const input = flowInput("fill_fields", {
+        guest: true, job: true, fields: [
+            { ...field, label: "Why this job?", hint: "Private hint" }, { ...field, label: "Expected salary" },
+        ]
+    });
     let choice = "fill_fields";
     let confidence = 0.95;
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
@@ -74,9 +78,11 @@ test("Luna can pause a guest step but cannot select a different action, disclose
         const body = JSON.parse(String(init.body));
         assert.equal(body.model, "gpt-6-luna");
         assert.deepEqual(body.questions.map((q: { name: string }) => q.name), ["action", "stage"]);
-        return Response.json({ answers: [{ name: "action", type: "choice", choice, confidence },
+        return Response.json({
+            answers: [{ name: "action", type: "choice", choice, confidence },
             { name: "stage", type: "predicate", probability: 0.99 },
-            { name: "attach", type: "predicate", probability: 0.98 }] });
+            { name: "attach", type: "predicate", probability: 0.98 }]
+        });
     });
     assert.deepEqual(await planApplication(client, input), {
         kind: "plan", action: "fill_fields", prepare: true, answer: true, attach: false,
@@ -99,10 +105,14 @@ test("field decisions scope memory, suppress conditional follow-ups and remap ca
     const fetch = t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
         const data = JSON.parse(String(init.body));
         assert.equal(data.model, "gpt-6-luna");
-        const codes: Record<string, string> = { f0: "organization", f1: "preference", scope1: "company", ttl1: "30",
-            f2: "question", scope2: "dependent" };
-        return Response.json({ answers: data.questions.map(({ name }: { name: string }) =>
-            ({ name, type: "choice", choice: codes[name] ?? "always", confidence: 0.98 })) });
+        const codes: Record<string, string> = {
+            f0: "organization", f1: "preference", scope1: "company", ttl1: "30",
+            f2: "question", scope2: "dependent"
+        };
+        return Response.json({
+            answers: data.questions.map(({ name }: { name: string }) =>
+                ({ name, type: "choice", choice: codes[name] ?? "always", confidence: 0.98 }))
+        });
     });
     const result = await matchFields(client, [row, question, follow], [], cache);
     const scoped = { ...question, decision: result.decisions?.test };
@@ -127,11 +137,13 @@ test("field decisions scope memory, suppress conditional follow-ups and remap ca
 test("entry requires independent agreement on page stage and button intent", async t => {
     const input = flowInput("open_application", { link: "Application", job: true });
     let stage = 0.99, intent = 0.2;
-    t.mock.method(globalThis, "fetch", async () => Response.json({ answers: [
-        { name: "action", type: "choice", choice: "open_application", confidence: 0.99 },
-        { name: "stage", type: "predicate", probability: stage },
-        { name: "intent", type: "predicate", probability: intent },
-    ] }));
+    t.mock.method(globalThis, "fetch", async () => Response.json({
+        answers: [
+            { name: "action", type: "choice", choice: "open_application", confidence: 0.99 },
+            { name: "stage", type: "predicate", probability: stage },
+            { name: "intent", type: "predicate", probability: intent },
+        ]
+    }));
     assert.equal((await planApplication(client, input)).action, "wait_for_user");
     stage = 0.1;
     intent = 0.99;
@@ -239,8 +251,12 @@ test("a reviewed conversion is exact, local and never replaces the original unit
         const [first] = JSON.parse(String(init.body)).questions;
         if (first.type === "predicate" && relation === "convertible")
             return Response.json({ answers: [{ name: first.name, type: "predicate", probability: 0.98 }] });
-        return Response.json({ answers: [{ name: first.name, type: "choice", confidence: 0.98,
-            choice: first.name === "f0" ? "temporaryPreference" : relation }] });
+        return Response.json({
+            answers: [{
+                name: first.name, type: "choice", confidence: 0.98,
+                choice: first.name === "f0" ? "temporaryPreference" : relation
+            }]
+        });
     });
     const match = async () => (await matchFields(client, [target], [days])).matches.test;
     assert.equal(await match(), "temporaryPreference");
@@ -287,8 +303,10 @@ test("Luna chooses a supported source independently, without disclosing profile 
     let source = "deterministic_calculation", category = "yearsExperience";
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
         assert.doesNotMatch(String(init.body), /Example Labs|2020-01|private note/);
-        return Response.json({ answers: [{ name: "f0", type: "choice", choice: category, confidence: 0.98 },
-            { name: "source0", type: "choice", choice: source, confidence: 0.97 }] });
+        return Response.json({
+            answers: [{ name: "f0", type: "choice", choice: category, confidence: 0.98 },
+            { name: "source0", type: "choice", choice: source, confidence: 0.97 }]
+        });
     });
     const history = [{ ...applicationHistory(profile)[0], organization: "Example Labs", start: "2020-01", end: "2024-01" }];
     async function resolve(label: string) {
@@ -370,8 +388,10 @@ test("expired dates and disputed answers prompt again without falling through to
 });
 
 test("application defaults separate phone, residence, work intent and country-specific reminders", () => {
-    const details = { city: "Chicago", region: "Illinois", country: "United States", phoneCountry: "Canada +1",
-        workLocation: "Seattle", eligibility: [{ country: "US", authorized: "Yes" as const, sponsorship: "No" as const }] };
+    const details = {
+        city: "Chicago", region: "Illinois", country: "United States", phoneCountry: "Canada +1",
+        workLocation: "Seattle", eligibility: [{ country: "US", authorized: "Yes" as const, sponsorship: "No" as const }]
+    };
     const read = (label: string, extra: Partial<Field> = {}) =>
         suggestField({ ...field, label, ...extra }, undefined, undefined, {}, [], undefined, details);
     assert.equal(read("Country", { phoneCountry: true }).value, "Canada +1");
@@ -398,8 +418,12 @@ test("country answers never cross jobs, expiry, polarity or sponsorship periods 
     const row = { country: "USA", authorized: "Yes", sponsorship: "", sponsorshipNow: "No", sponsorshipLater: "Yes", auto: true } as const;
     const read = (label: string, changes = {}, country = "United States", id = job.id) => {
         const kind = contextKind({ ...field, label });
-        return profileSuggestion({ ...field, label, decision: { confidence: 1,
-            context: kind && { job: id, country, approved: true, kind } } }, { eligibility: [{ ...row, ...changes }] }, job)?.value;
+        return profileSuggestion({
+            ...field, label, decision: {
+                confidence: 1,
+                context: kind && { job: id, country, approved: true, kind }
+            }
+        }, { eligibility: [{ ...row, ...changes }] }, job)?.value;
     };
     const combined = "Will you now or in the future require visa sponsorship?";
     assert.equal(read(combined), "Yes");
@@ -410,7 +434,7 @@ test("country answers never cross jobs, expiry, polarity or sponsorship periods 
     assert.equal(read("Are you authorized to work without sponsorship?"), undefined);
     assert.equal(read(combined, {}, "United States", "old-job"), undefined);
     for (const change of [{ sponsorship: "No" }, { until: "2020-01-01" }, { auto: false }, { employer: "Different" },
-        { sponsorshipLater: "" }]) assert.equal(read(combined, change), "");
+    { sponsorshipLater: "" }]) assert.equal(read(combined, change), "");
     assert.equal(read("Do you currently need visa sponsorship?", { sponsorshipNow: "", sponsorship: "Yes" }), "");
 });
 
@@ -424,8 +448,10 @@ test("a named jurisdiction is local to one question and a retry compares only th
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
         const body = JSON.parse(String(init.body));
         requests++;
-        if (requests === 1) return Response.json({ answers: [{ type: "choice", name: "country", choice: "unclear", confidence: 1 },
-            ...fields.map((_, i) => ({ name: "q" + i, type: "predicate", probability: i === 3 ? 0.39 : 0.99 }))] });
+        if (requests === 1) return Response.json({
+            answers: [{ type: "choice", name: "country", choice: "unclear", confidence: 1 },
+            ...fields.map((_, i) => ({ name: "q" + i, type: "predicate", probability: i === 3 ? 0.39 : 0.99 }))]
+        });
         assert.deepEqual(body.questions.map((q: { name: string }) => q.name), ["p0"]);
         assert.doesNotMatch(body.input, /PrivateAlias|Yes|No/);
         assert.match(body.input, /contractor/);
@@ -433,8 +459,12 @@ test("a named jurisdiction is local to one question and a retry compares only th
     });
     const result = await runAssistant(client, { action: "match", jobId: job.id, ids: fields.map(f => f.id) }, {
         job, readJob: async () => null, inspectFields: async () => ({ fields, add: [] }),
-        preferences: () => ({ employment: [{ company: "Example", aliases: "PrivateAlias", current: "No", previous: "No",
-            agency: "", contractorIncluded: "Yes" }] }),
+        preferences: () => ({
+            employment: [{
+                company: "Example", aliases: "PrivateAlias", current: "No", previous: "No",
+                agency: "", contractorIncluded: "Yes"
+            }]
+        }),
     }, () => profile);
     assert.ok(result.kind === "matches");
     assert.equal(requests, 2);
@@ -443,14 +473,22 @@ test("a named jurisdiction is local to one question and a retry compares only th
 });
 
 test("preference reuse isolates salary terms, employer groups, location requirements and opt-in disclosures", () => {
-    const job = { id: "job", employer: "Example Media", location: "Mumbai", report: { title: "Senior Engineer" },
-        description: "Travel up to 20%" } as Application;
+    const job = {
+        id: "job", employer: "Example Media", location: "Mumbai", report: { title: "Senior Engineer" },
+        description: "Travel up to 20%"
+    } as Application;
     const read = (label: string) => {
         const kind = contextKind({ ...field, label });
-        return profileSuggestion({ ...field, label, decision: { confidence: 1,
-            context: kind && { job: job.id, country: "India", approved: true, kind } } }, {
-            compensation: [{ country: "IN", kind: "expected CTC", role: "Senior Engineer", period: "annual", amount: "1000000",
-                currency: "INR", until: "2099-01-01" }],
+        return profileSuggestion({
+            ...field, label, decision: {
+                confidence: 1,
+                context: kind && { job: job.id, country: "India", approved: true, kind }
+            }
+        }, {
+            compensation: [{
+                country: "IN", kind: "expected CTC", role: "Senior Engineer", period: "annual", amount: "1000000",
+                currency: "INR", until: "2099-01-01"
+            }],
             employment: [{ company: "Example", aliases: "Example Media", current: "No", agency: "Old", previous: "No", contractorIncluded: "Yes" }],
             arrangements: [{ location: "Mumbai", days: 3, travel: 25 }], disclosures: { pronouns: "she/her" },
         }, job)?.value;
@@ -463,10 +501,18 @@ test("preference reuse isolates salary terms, employer groups, location requirem
     assert.equal(read("Have you ever worked for Example as an employee or contractor?"), "Yes");
     assert.equal(read("Have you previously worked at Example?"), "No");
     assert.equal(read("Current Example agency (if applicable)"), "");
-    const agency = { ...field, label: "Current Example agency (if applicable)", decision: { confidence: 1,
-        context: { job: job.id, approved: true, kind: "employment" as const } } };
-    const details = { employment: [{ company: "Example", aliases: "Example Media", current: "No" as const,
-        agency: "", previous: "" as const, contractorIncluded: "" as const }] };
+    const agency = {
+        ...field, label: "Current Example agency (if applicable)", decision: {
+            confidence: 1,
+            context: { job: job.id, approved: true, kind: "employment" as const }
+        }
+    };
+    const details = {
+        employment: [{
+            company: "Example", aliases: "Example Media", current: "No" as const,
+            agency: "", previous: "" as const, contractorIncluded: "" as const
+        }]
+    };
     agency.decision.context.approved = false;
     assert.equal(profileSuggestion(agency, details, job)?.skip, true);
     assert.equal(profileSuggestion({ ...agency, label: "Have you previously worked at Example?" }, details, job), undefined);
@@ -509,14 +555,18 @@ test("sensitive fields require individual confirmation and declarations stay man
 });
 
 test("public choice matching keeps only unique high-confidence categories", async t => {
-    const menu = { ...field, label: "How did you hear about us?", kind: "select",
-        options: ["LinkedIn Jobs", "Career site"].map(text => ({ text, value: text })) };
+    const menu = {
+        ...field, label: "How did you hear about us?", kind: "select",
+        options: ["LinkedIn Jobs", "Career site"].map(text => ({ text, value: text }))
+    };
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
         assert.doesNotMatch(String(init.body), /private note|candidate preference/);
-        return Response.json({ answers: [
-            { name: "c0", type: "choice", confidence: 0.98, choice: "o0" },
-            { name: "c3", type: "choice", confidence: 0.73, choice: "o1" },
-        ] });
+        return Response.json({
+            answers: [
+                { name: "c0", type: "choice", confidence: 0.98, choice: "o0" },
+                { name: "c3", type: "choice", confidence: 0.73, choice: "o1" },
+            ]
+        });
     });
     const result = await runAssistant(client, { action: "option", id: menu.id }, {
         inspectFields: async () => ({ fields: [menu], add: [] }), readJob: async () => null,
@@ -525,8 +575,10 @@ test("public choice matching keeps only unique high-confidence categories", asyn
 });
 
 test("a dropdown can only suggest displayed options backed by accepted tags", async t => {
-    const menu = { ...field, kind: "select", label: "Which database have you used?",
-        options: [{ text: "Unknown product", value: "1" }, { text: "Redis DB", value: "2" }] };
+    const menu = {
+        ...field, kind: "select", label: "Which database have you used?",
+        options: [{ text: "Unknown product", value: "1" }, { text: "Redis DB", value: "2" }]
+    };
     t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
         if (String(url).endsWith("/responses")) {
             assert.doesNotMatch(String(init.body), /Unknown product|private note|Unverified claim/);
@@ -549,9 +601,13 @@ test("Sol gets only ranked confirmed evidence and drafts cannot cite unknown sou
         assert.doesNotMatch(String(init.body), /private note|Unverified claim/);
         if (url.endsWith("/decisions")) {
             assert.equal(body.model, "gpt-6-luna");
-            return Response.json({ usage: { input_tokens: 100, output_tokens: 0,
-                input_tokens_details: { cached_tokens: 20, cache_write_tokens: 40 } },
-                answers: [{ type: "predicate", name: "b0", probability: 0.97 }] });
+            return Response.json({
+                usage: {
+                    input_tokens: 100, output_tokens: 0,
+                    input_tokens_details: { cached_tokens: 20, cache_write_tokens: 40 }
+                },
+                answers: [{ type: "predicate", name: "b0", probability: 0.97 }]
+            });
         }
         assert.equal(url, "https://api.openai.com/v1/responses");
         assert.equal(body.model, "gpt-6.2-sol");
@@ -616,8 +672,10 @@ test("resume tool accepts only cited preview text and cannot dispatch a differen
     const pages = [role.title + " at " + role.organization, fact.statement];
     const data = {
         contacts: [{ field: "email", value: "invented@example.com", page: 1 }], skills: [],
-        experiences: [{ page: 1, quote: pages[0], fields: { kind: "work", ...role },
-            bullets: [{ page: 1, statement: pages[1], tags: [] }, { page: 2, statement: pages[1], tags: [] }] }],
+        experiences: [{
+            page: 1, quote: pages[0], fields: { kind: "work", ...role },
+            bullets: [{ page: 1, statement: pages[1], tags: [] }, { page: 2, statement: pages[1], tags: [] }]
+        }],
     };
     let name = "propose_profile_change";
     const events: UsageEvent[] = [];
@@ -629,9 +687,11 @@ test("resume tool accepts only cited preview text and cannot dispatch a differen
         assert.equal(body.tools[0].strict, true);
         assert.deepEqual(JSON.parse(body.input), pages.map((text, i) => ({ page: i + 1, text })));
         assert.ok(!String(init.body).includes(file));
-        return Response.json({ status: "completed", output: [
-            { type: "function_call", name, arguments: JSON.stringify(data) },
-        ] });
+        return Response.json({
+            status: "completed", output: [
+                { type: "function_call", name, arguments: JSON.stringify(data) },
+            ]
+        });
     });
     const run = () => extractResume({ ...client, record: e => events.push(e) }, { file, pages });
     const draft = await run();
@@ -650,16 +710,22 @@ test("profile chat searches by employer and bullet and only proposes changes to 
     const factId = crypto.randomUUID();
     const tagId = crypto.randomUUID();
     const timestamp = new Date().toISOString();
-    const current: CareerProfile = { revision: 1, experiences: [
-        { ...profile.experiences[0], id: experienceId, location: "Hidden" },
-        { ...profile.experiences[0], id: crypto.randomUUID(), organization: "Other" },
-    ],
-        facts: [{ ...fact, id: factId, experienceId, tags: [{ ...fact.tags[0], tagId }],
-            confirmedAt: timestamp, createdAt: timestamp, updatedAt: timestamp },
-            { ...profile.facts[1], id: crypto.randomUUID(), experienceId, tags: [], createdAt: timestamp, updatedAt: timestamp },
-            { ...profile.facts[1], id: crypto.randomUUID(), experienceId, statement: "Redis rejected text",
-                tags: [], status: "rejected", createdAt: timestamp, updatedAt: timestamp }],
-        tags: [{ ...profile.tags[0], id: tagId }] };
+    const current: CareerProfile = {
+        revision: 1, experiences: [
+            { ...profile.experiences[0], id: experienceId, location: "Hidden" },
+            { ...profile.experiences[0], id: crypto.randomUUID(), organization: "Other" },
+        ],
+        facts: [{
+            ...fact, id: factId, experienceId, tags: [{ ...fact.tags[0], tagId }],
+            confirmedAt: timestamp, createdAt: timestamp, updatedAt: timestamp
+        },
+        { ...profile.facts[1], id: crypto.randomUUID(), experienceId, tags: [], createdAt: timestamp, updatedAt: timestamp },
+        {
+            ...profile.facts[1], id: crypto.randomUUID(), experienceId, statement: "Redis rejected text",
+            tags: [], status: "rejected", createdAt: timestamp, updatedAt: timestamp
+        }],
+        tags: [{ ...profile.tags[0], id: tagId }]
+    };
     const input = { revision: 1, message: "Shorten my cache bullet", history: [] };
     const requests: string[] = [];
     let target = { entry: 1, bullet: 1, statement: "Cached with Redis." };
@@ -700,8 +766,10 @@ test("profile chat does not expose unrelated records or accept guessed edits aft
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
         requests.push(String(init.body));
         return requests.length === 1 ? toolResponse("search_profile", { terms: ["Kubernetes"], entry: 0, offset: 0 }) :
-            toolResponse("reply_to_profile_chat", { reply: "Try this.", entries: [],
-                bullets: [{ entry: 1, bullet: 1, statement: "Invalid edit" }] });
+            toolResponse("reply_to_profile_chat", {
+                reply: "Try this.", entries: [],
+                bullets: [{ entry: 1, bullet: 1, statement: "Invalid edit" }]
+            });
     });
     const input = { revision: 1, message: "Shorten my bullet", history: [] };
     await assert.rejects(chatWithProfile(client, profile, input), /Could not verify/);
@@ -719,12 +787,14 @@ test("whole-profile review reads beyond the first page and rejects repeated edit
     };
     const requests: string[] = [];
     const bullets = [{ entry: 1, bullet: 1, statement: "Shorter first point" },
-        { entry: 1, bullet: 24, statement: "Shorter final point" }];
+    { entry: 1, bullet: 24, statement: "Shorter final point" }];
     t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
         requests.push(String(init.body));
         if (requests.length < 3) return toolResponse("review_profile", {});
-        return toolResponse("reply_to_profile_chat", { reply: "Check the revisions.", bullets,
-            entries: [{ ...role, entry: 1, kind: "work", summary: "Improved summary" }] });
+        return toolResponse("reply_to_profile_chat", {
+            reply: "Check the revisions.", bullets,
+            entries: [{ ...role, entry: 1, kind: "work", summary: "Improved summary" }]
+        });
     });
     const run = () => chatWithProfile(client, current, { revision: 1, message: "Optimize my whole profile", history: [] });
     const result = await run();

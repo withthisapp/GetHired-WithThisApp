@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Application
  * @description Navigation
@@ -21,7 +21,7 @@ export function sourceChannel(url: string, referrer = "") {
     const origins = [referrer, ...["utm_source", "source", "ref", "lever-source", "gh_src"].map(k => params.get(k) ?? "")];
     return origins.map(s => /^(?:[\w-]+\.)*linkedin(?:\.com)?$/i.test(s) ? "LinkedIn" :
         /^(?:[\w-]+\.)*indeed(?:\.com)?$/i.test(s) ? "Indeed" :
-        /^(?:[\w-]+\.)*github(?:\.com)?$/i.test(s) ? "GitHub" : undefined).find(Boolean);
+            /^(?:[\w-]+\.)*github(?:\.com)?$/i.test(s) ? "GitHub" : undefined).find(Boolean);
 }
 
 type Navigation = Extract<Request, { action: "open" | "plan" | "next" }>;
@@ -39,8 +39,10 @@ export function createNavigation(pool: Pool, preparation: Preparation, key: () =
         async function decide(input: ReturnType<typeof flowInput>, scope: string): Promise<FlowPlan> {
             const apiKey = await key();
             check();
-            if (!apiKey) return { kind: "plan", action: input.candidate, prepare: false, answer: false, attach: input.upload,
-                local: true };
+            if (!apiKey) return {
+                kind: "plan", action: input.candidate, prepare: false, answer: false, attach: input.upload,
+                local: true
+            };
             const document = preparation.snapshot(page)?.document;
             if (!document) throw new AssistantError(stale);
             const prior = plans.get(page);
@@ -78,7 +80,7 @@ export function createNavigation(pool: Pool, preparation: Preparation, key: () =
             else sources.delete(page);
             guestLinks.delete(page);
             if (link.platform === "Workday" && !link.manual) guestLinks.set(page, { jobId: request.jobId, url: link.url });
-            void page.loadURL(fresh.url).catch(() => {});
+            void page.loadURL(fresh.url).catch(() => { });
             return { kind: "progress", count: 1 };
         }
 

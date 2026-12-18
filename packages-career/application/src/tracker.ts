@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Application
  * @namespace Root
  * @description Tracker
@@ -27,9 +27,11 @@ export const trackerCommand = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("pdf"), id }),
     z.strictObject({ action: z.literal("attach"), id }),
     z.strictObject({ action: z.literal("remove"), id }),
-    z.strictObject({ action: z.literal("edit"), id, status: z.enum(stages).optional(),
+    z.strictObject({
+        action: z.literal("edit"), id, status: z.enum(stages).optional(),
         notes: z.string().max(10000).optional(), followUp: z.union([z.iso.date(), z.literal("")]).optional(),
-        resume: z.string().max(150).optional() }),
+        resume: z.string().max(150).optional()
+    }),
 ]);
 export type TrackerCommand = z.infer<typeof trackerCommand>;
 export interface Tracked {

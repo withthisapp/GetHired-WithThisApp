@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Test
  * @description Pool Test
@@ -11,7 +11,7 @@ import { openUsageStore } from "@get-hired/agent-settings/usage";
 import { createPool } from "../src/main/pool.ts";
 
 test("a full background queue leaves room for foreground work and promotes the selected tab", async t => {
-    const pool = createPool(() => {});
+    const pool = createPool(() => { });
     t.after(pool.close);
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
@@ -50,7 +50,7 @@ test("cancelled queued work never starts, and restart marks unfinished work for 
 
 test("a rate limit blocks other queued requests until Retry-After expires", async t => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
-    const pool = createPool(() => {}, 1);
+    const pool = createPool(() => { }, 1);
     t.after(pool.close);
     let calls = 0;
     await pool.run({ label: "Analysis", priority: 1 }, async ticket => ticket.rateLimited("4"));

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Scripts
  * @namespace Scripts_Testing
  * @description Profile
@@ -132,11 +132,15 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
                     const body = JSON.parse(String(init?.body));
                     if (body.input !== JSON.stringify([{ page: 1, text }]) ||
                         /private\.md|private@example|Private note/.test(String(init?.body))) throw new Error("Unexpected input");
-                    const args = { contacts: [], skills: [], experiences: [{
-                        fields, page: 1, quote, bullets: [{ statement: imported, page: 1, tags: [] }],
-                    }] };
-                    return Response.json({ status: "completed", usage: { input_tokens: 20, output_tokens: 10 },
-                        output: [{ type: "function_call", name: "propose_profile_change", arguments: JSON.stringify(args) }] });
+                    const args = {
+                        contacts: [], skills: [], experiences: [{
+                            fields, page: 1, quote, bullets: [{ statement: imported, page: 1, tags: [] }],
+                        }]
+                    };
+                    return Response.json({
+                        status: "completed", usage: { input_tokens: 20, output_tokens: 10 },
+                        output: [{ type: "function_call", name: "propose_profile_change", arguments: JSON.stringify(args) }]
+                    });
                 };
             }, { text, fields, quote, imported });
             await consent.check();
@@ -228,12 +232,16 @@ export async function checkChat({ app, shell, open, storage }: Session) {
                 }
                 const project = { entry: 0, kind: "project", title: "Offline search", organization: null, start: "", end: "", summary: "" };
                 const args = calls === 1 ? { reply: "Review this project.", bullets: [], entries: [project] } :
-                    calls === 2 ? {} : { reply: "Review these changes.", entries: [
-                        { ...project, entry: 1, title: "Local search" },
-                        { ...project, entry: 2, kind: "work", title: "Engineer", organization: "Example", summary: "Cache design" },
-                    ], bullets: [{ entry: 1, bullet: 0, statement: "Built offline search." }] };
-                const item = { type: "function_call", id: "fc_chat" + calls, call_id: "call_chat" + calls,
-                    name: calls === 2 ? "review_profile" : "reply_to_profile_chat", arguments: JSON.stringify(args) };
+                    calls === 2 ? {} : {
+                        reply: "Review these changes.", entries: [
+                            { ...project, entry: 1, title: "Local search" },
+                            { ...project, entry: 2, kind: "work", title: "Engineer", organization: "Example", summary: "Cache design" },
+                        ], bullets: [{ entry: 1, bullet: 0, statement: "Built offline search." }]
+                    };
+                const item = {
+                    type: "function_call", id: "fc_chat" + calls, call_id: "call_chat" + calls,
+                    name: calls === 2 ? "review_profile" : "reply_to_profile_chat", arguments: JSON.stringify(args)
+                };
                 const response = { status: "completed", output: [item], usage: { input_tokens: 200, output_tokens: 50, total_tokens: 250 } };
                 const events = [{ type: "response.output_item.done", output_index: 0, item }, { type: "response.completed", response }];
                 return new Response(events.map(event => "data: " + JSON.stringify(event) + "\n\n").join(""),

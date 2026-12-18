@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Updates
@@ -77,8 +77,10 @@ export function createUpdates(directory: string, { version, build }: Pick<Update
                     state.channel === "beta" && /^\d+\.\d+\.\d+-beta\.\d+$/.test(version);
                 state.checked = Date.now();
                 try { save(); } catch { state.error = "Could not save the check time."; }
-                if (result.isUpdateAvailable && allowed) publish({ phase: "available", target: version,
-                    notes: typeof releaseNotes === "string" ? releaseNotes.replace(/<[^>]+>/g, " ").trim().slice(0, 3000) : undefined });
+                if (result.isUpdateAvailable && allowed) publish({
+                    phase: "available", target: version,
+                    notes: typeof releaseNotes === "string" ? releaseNotes.replace(/<[^>]+>/g, " ").trim().slice(0, 3000) : undefined
+                });
                 else publish({ phase: "current" });
             } catch { publish({ phase: "error", error: "Could not check for updates. Try again later." }); }
         } else if (command.action === "download" && state.phase === "available") {

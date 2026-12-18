@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Root
  * @description Tracking
@@ -57,8 +57,10 @@ export function useTracking(assistant: AssistantAPI, page: PageState | undefined
         const prior = pending.current.get(page.journey);
         const continuing = prior && prior.jobId === source.jobId && prior.origin === origin && prior.frame === frame ? prior.id :
             !active?.similar && match?.status === "Saved" ? match.id : undefined;
-        const result = await request(assistant.track({ action: "begin", source, pageId: page.pageId, step, frame,
-            continuing, again: duplicate }));
+        const result = await request(assistant.track({
+            action: "begin", source, pageId: page.pageId, step, frame,
+            continuing, again: duplicate
+        }));
         if (result.error || !result.match) throw new Error("Unable to track application");
         pending.current.set(page.journey, { id: result.match.id, jobId: source.jobId, origin, frame });
     }

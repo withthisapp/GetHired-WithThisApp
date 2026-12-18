@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Application
  * @namespace Root
  * @description Index
@@ -49,16 +49,20 @@ export function applicationHistory(profile: CareerProfile, job?: Application) {
     const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\d+#.]{3,}/gu) ?? []);
     const terms = words(job?.description ?? "");
     const ranked = profile.facts.filter(confirmed)
-        .map(f => ({ f, score: (selected.has(f.id) ? 1000 : cited.has(f.id) ? 500 : 0) +
-            (ranking.get(f.id) ?? 0) * 10 +
-            [...words(f.statement)].filter(term => terms.has(term)).length }))
+        .map(f => ({
+            f, score: (selected.has(f.id) ? 1000 : cited.has(f.id) ? 500 : 0) +
+                (ranking.get(f.id) ?? 0) * 10 +
+                [...words(f.statement)].filter(term => terms.has(term)).length
+        }))
         .sort((a, b) => b.score - a.score);
     return profile.experiences.flatMap(e => {
         if (e.kind === "certification") return [];
         const statements = ranked.filter(({ f }) => f.experienceId === e.id).map(({ f }) => f.statement);
-        return [{ kind: e.kind, title: e.title, organization: e.organization, location: e.location,
+        return [{
+            kind: e.kind, title: e.title, organization: e.organization, location: e.location,
             start: e.start, end: e.end, role: e.role, url: e.url, area: e.area, score: e.score,
-            description: statements.length ? statements.join("\n") : e.summary ?? "" }];
+            description: statements.length ? statements.join("\n") : e.summary ?? ""
+        }];
     });
 }
 export type HistoryEntry = ReturnType<typeof applicationHistory>[number];

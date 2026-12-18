@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Root
  * @description Applications
@@ -61,8 +61,10 @@ export function useApplications(assistant: AssistantAPI, page: PageState | undef
         const { id, employer, host, report } = materials;
         selected.current = id;
         linked.current.set(tab, id);
-        set(prev => ({ ...prev, key, materials, expired: undefined, error: "",
-            jobs: [{ id, employer, host, title: report.title }, ...prev.jobs.filter(job => job.id !== id)] }));
+        set(prev => ({
+            ...prev, key, materials, expired: undefined, error: "",
+            jobs: [{ id, employer, host, title: report.title }, ...prev.jobs.filter(job => job.id !== id)]
+        }));
     }
     useEffect(() => {
         current.current = key;
@@ -146,8 +148,10 @@ export function useApplications(assistant: AssistantAPI, page: PageState | undef
         setAutofill(undefined);
         if (tab !== undefined) linked.current.delete(tab);
         selected.current = "";
-        set(prev => ({ ...prev, expired: undefined, materials: undefined, error: "",
-            jobs: forget ? prev.jobs.filter(j => j.id !== (prev.materials?.id ?? prev.expired?.id)) : prev.jobs }));
+        set(prev => ({
+            ...prev, expired: undefined, materials: undefined, error: "",
+            jobs: forget ? prev.jobs.filter(j => j.id !== (prev.materials?.id ?? prev.expired?.id)) : prev.jobs
+        }));
     }
     const id = context.materials?.id ?? context.expired?.id ?? context.posting?.id;
     const item = id ? tasks.items.find(t => t.jobId === id) : undefined;
@@ -169,9 +173,10 @@ export function useApplications(assistant: AssistantAPI, page: PageState | undef
     const login = kind === "sign-in" || kind === "register" || kind === "verify";
     const label = kind === "sign-in" ? "Sign in" : kind === "register" ? "Create account" : kind === "verify" ? "Verification needed" :
         kind === "submitted" ? "Applied" : kind === "application" || kind === "step" ? "Review & fill" :
-        preparing ? "Preparing…" : context.materials && context.posting ? "Resume ready" :
-        error ? "Review job" : context.posting ? "Prepare resume" : "Assistant";
-    return { ...context, tracking, viewRecord(id: string) { tracking.select(id); browser.show("Applications"); }, login, label, preparing, error, accept, detach, form,
+            preparing ? "Preparing…" : context.materials && context.posting ? "Resume ready" :
+                error ? "Review job" : context.posting ? "Prepare resume" : "Assistant";
+    return {
+        ...context, tracking, viewRecord(id: string) { tracking.select(id); browser.show("Applications"); }, login, label, preparing, error, accept, detach, form,
         fromPosting,
         async openApplication() {
             if (!context.posting || !context.entry || !page || tab === undefined || !origin || tracking.duplicate) return;
@@ -197,5 +202,6 @@ export function useApplications(assistant: AssistantAPI, page: PageState | undef
             if (form && tab !== undefined) paused.current.add(tab);
             setAutofill(undefined);
         },
-        cancel: () => { if (item) browser.task({ action: "cancel", id: item.id }); } };
+        cancel: () => { if (item) browser.task({ action: "cancel", id: item.id }); }
+    };
 }

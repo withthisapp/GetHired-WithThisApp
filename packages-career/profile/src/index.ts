@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Profile
  * @namespace Root
  * @description Index
@@ -156,11 +156,11 @@ export type CareerFact = z.infer<typeof fact>;
 export type CareerChange = z.infer<typeof changeSchema>;
 export type CareerUpdate = z.infer<typeof updateSchema>;
 export type CareerResult = { ok: true; profile: CareerProfile } |
-    { ok: false; reason: "conflict" | "duplicateTag" | "invalid" | "unavailable" };
+{ ok: false; reason: "conflict" | "duplicateTag" | "invalid" | "unavailable" };
 
 export type ProfileQuestion = {
     kind: "first" | "dates" | "timeline" | "contribution" | "review" | "disputed" | "metrics" | "duplicate" |
-        "ownership" | "outcome" | "conflict";
+    "ownership" | "outcome" | "conflict";
     target: string;
     other?: string;
 };
@@ -181,9 +181,11 @@ export function chatEntry({ kind, title, organization, start, end, summary }: Om
 }
 
 export function conversationBullet(profile: CareerProfile, experienceId: string, statement: string, fact?: CareerFact): CareerChange {
-    if (!fact) return { action: "addFact", experienceId, fields: {
-        statement, tags: [], source: { type: "conversation", reference: "Profile Agent" },
-    } };
+    if (!fact) return {
+        action: "addFact", experienceId, fields: {
+            statement, tags: [], source: { type: "conversation", reference: "Profile Agent" },
+        }
+    };
     const tags = profile.tags.flatMap(({ id, name, type }) => type !== "unclassified" &&
         fact.tags.some(link => link.tagId === id && link.status === "accepted") ? [{ name, type }] : []);
     return { action: "editFact", id: fact.id, fields: { statement, source: fact.source, tags } };
@@ -214,7 +216,7 @@ export interface CareerAPI extends ResumeImportAPI, ResumeAPI {
     update(request: CareerUpdate): Promise<CareerResult>;
 }
 
-export class DuplicateTag extends Error {}
+export class DuplicateTag extends Error { }
 
 // Only an explicit review can confirm a statement. A correction never inherits approval.
 export function applyChange(current: CareerProfile, change: CareerChange): CareerProfile {

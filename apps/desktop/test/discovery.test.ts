@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Test
  * @description Discovery Test
@@ -21,7 +21,7 @@ test("listing and recursive searches respect each session's build folder consent
         writeFileSync(join(root, dir, "resume.yaml"), "work: []");
     }
     const session = (includeBuild?: boolean) =>
-        createDiscovery(root, 8, [], new AbortController().signal, () => {}, includeBuild);
+        createDiscovery(root, 8, [], new AbortController().signal, () => { }, includeBuild);
     const normal = session();
     const expanded = session(true);
     assert.deepEqual((await normal.list(0, 0)).items.map(i => i.path), ["resume.json"]);

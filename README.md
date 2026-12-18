@@ -933,15 +933,15 @@ The interface follows the system color scheme. Collapse the sidebar for an
 icon-only view. Use Command on macOS or Ctrl
 on other platforms with these keys, even when the page has focus.
 
-| Key | Action |
-| --- | --- |
-| `T` | Show Environment to open a new tab. |
-| `W` | Close the current popup or tab while browsing. |
-| `1` through `8` | Select a tab by position. |
-| `9` | Select the last tab. |
-| `L` | Select the address or the shared Environment input. Escape discards address bar edits. |
-| `R` | Reload the active page. |
-| `\` | Collapse or expand the sidebar. |
+| Key             | Action                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `T`             | Show Environment to open a new tab.                                                    |
+| `W`             | Close the current popup or tab while browsing.                                         |
+| `1` through `8` | Select a tab by position.                                                              |
+| `9`             | Select the last tab.                                                                   |
+| `L`             | Select the address or the shared Environment input. Escape discards address bar edits. |
+| `R`             | Reload the active page.                                                                |
+| `\`             | Collapse or expand the sidebar.                                                        |
 
 With a tab button focused, use Up or Down to move focus, Enter to select,
 Alt/Option + Up or Down to reorder, and Delete to close the tab.
@@ -985,27 +985,27 @@ again. Sign-in follows a separate site-specific opt-in.
 
 ### Workspace packages
 
-| Private workspace | Responsibility |
-| --- | --- |
-| [@get-hired/agent-assistant](packages-agent/assistant/src) | Application, Resume, Profile and Discovery agents, their tools and evidence checks. |
-| [@get-hired/agent-runtime](packages-agent/runtime/src) | Task identity, model requests, request limits, cancellation, tool validation and usage reporting. |
-| [@get-hired/agent-settings](packages-agent/settings/src) | BYOK validation, encrypted key storage and local AI usage accounting. |
-| [@get-hired/browser-core](packages-browser/core/src) | Default site shortcuts, workspace state, commands and the desktop bridge contract. |
-| [@get-hired/browser-environment](packages-browser/environment/src) | Desktop User-Agent setup before creating sessions or windows. |
-| [@get-hired/browser-session](packages-browser/session/src) | The persistent `persist:applications` site partition. |
-| [@get-hired/browser-navigation](packages-browser/navigation/src) | Tabs, sign-in popups, history, SQLite workspace preferences and HTTPS validation. |
-| [@get-hired/browser-permissions](packages-browser/permissions/src) | Sandbox settings, permission decisions and download policy. |
-| [@get-hired/career-application](packages-career/application/src) | Job materials, history ordering, field matching, answer reuse and write permissions. |
-| [@get-hired/career-profile](packages-career/profile/src) | Career records, validation, review rules and confirmed resume evidence. |
-| [@get-hired/career-tags](packages-career/tags/src) | Tag types, name normalization and alias matching. |
-| [@get-hired/career-storage](packages-career/storage/src) | Local SQLite storage and revision checks in the main process. |
-| [@get-hired/release](packages-tools/release/src) | Product versions, quarterly release history and recovery of interrupted version changes. |
-| [@get-hired/ui-career](packages-ui/career/src) | Career profile editor, folder discovery, document parsing, import review and resume preview. |
-| [@get-hired/ui-brand](packages-ui/brand/src) | Original domain wordmark for the sidebar and desktop icon. |
-| [@get-hired/ui-theme](packages-ui/theme/src) | SudoUI theme, Get Hired colors, sizing and focus styles. |
-| [@get-hired/ui-browser](packages-ui/browser/src) | Environment, site navigation, sidebar, address bar and page controls. |
-| [@get-hired/ui-settings](packages-ui/settings/src) | OpenAI key management, model information and usage statistics. |
-| [@get-hired/ui-workspace](packages-ui/workspace/src) | Browser layout, assistant panel and local workspace screens. |
+| Private workspace                                                  | Responsibility                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| [@get-hired/agent-assistant](packages-agent/assistant/src)         | Application, Resume, Profile and Discovery agents, their tools and evidence checks.               |
+| [@get-hired/agent-runtime](packages-agent/runtime/src)             | Task identity, model requests, request limits, cancellation, tool validation and usage reporting. |
+| [@get-hired/agent-settings](packages-agent/settings/src)           | BYOK validation, encrypted key storage and local AI usage accounting.                             |
+| [@get-hired/browser-core](packages-browser/core/src)               | Default site shortcuts, workspace state, commands and the desktop bridge contract.                |
+| [@get-hired/browser-environment](packages-browser/environment/src) | Desktop User-Agent setup before creating sessions or windows.                                     |
+| [@get-hired/browser-session](packages-browser/session/src)         | The persistent `persist:applications` site partition.                                             |
+| [@get-hired/browser-navigation](packages-browser/navigation/src)   | Tabs, sign-in popups, history, SQLite workspace preferences and HTTPS validation.                 |
+| [@get-hired/browser-permissions](packages-browser/permissions/src) | Sandbox settings, permission decisions and download policy.                                       |
+| [@get-hired/career-application](packages-career/application/src)   | Job materials, history ordering, field matching, answer reuse and write permissions.              |
+| [@get-hired/career-profile](packages-career/profile/src)           | Career records, validation, review rules and confirmed resume evidence.                           |
+| [@get-hired/career-tags](packages-career/tags/src)                 | Tag types, name normalization and alias matching.                                                 |
+| [@get-hired/career-storage](packages-career/storage/src)           | Local SQLite storage and revision checks in the main process.                                     |
+| [@get-hired/release](packages-tools/release/src)                   | Product versions, quarterly release history and recovery of interrupted version changes.          |
+| [@get-hired/ui-career](packages-ui/career/src)                     | Career profile editor, folder discovery, document parsing, import review and resume preview.      |
+| [@get-hired/ui-brand](packages-ui/brand/src)                       | Original domain wordmark for the sidebar and desktop icon.                                        |
+| [@get-hired/ui-theme](packages-ui/theme/src)                       | SudoUI theme, Get Hired colors, sizing and focus styles.                                          |
+| [@get-hired/ui-browser](packages-ui/browser/src)                   | Environment, site navigation, sidebar, address bar and page controls.                             |
+| [@get-hired/ui-settings](packages-ui/settings/src)                 | OpenAI key management, model information and usage statistics.                                    |
+| [@get-hired/ui-workspace](packages-ui/workspace/src)               | Browser layout, assistant panel and local workspace screens.                                      |
 
 The shared Agent Runtime limits each task to its own tools.
 The Profile Agent inspects a snapshot for questions and can suggest
@@ -1029,18 +1029,18 @@ return a structured result. The last turn is reserved for that result.
 When no further evidence is available, Sol gets one turn. Local rules still
 handle standard fields, profile checks, citations and resume formatting.
 
-| Action | Maximum OpenAI requests per action |
-| --- | --- |
-| Decide an autofill step | 1 Luna decision request |
-| Match up to 8 fields | 1 Luna classification, 1 optional Luna comparison and up to 2 Sol turns |
-| Check job conditions for up to 8 supported questions | 1 Luna decision request, 1 optional city lookup and 1 optional Luna rule comparison |
-| Suggest an option | 1 Luna classification and up to 2 Sol turns |
-| Prepare automatically, analyze a job or draft an answer | 1 Luna ranking and 3 Sol turns |
-| Suggest shorter resume content | 1 Sol turn |
-| Profile chat message | 3 Sol turns |
-| Check selected profile bullets | 3 Sol turns |
-| Explore folder | 12 Sol turns |
-| Import one resume | 1 direct extraction request |
+| Action                                                  | Maximum OpenAI requests per action                                                  |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Decide an autofill step                                 | 1 Luna decision request                                                             |
+| Match up to 8 fields                                    | 1 Luna classification, 1 optional Luna comparison and up to 2 Sol turns             |
+| Check job conditions for up to 8 supported questions    | 1 Luna decision request, 1 optional city lookup and 1 optional Luna rule comparison |
+| Suggest an option                                       | 1 Luna classification and up to 2 Sol turns                                         |
+| Prepare automatically, analyze a job or draft an answer | 1 Luna ranking and 3 Sol turns                                                      |
+| Suggest shorter resume content                          | 1 Sol turn                                                                          |
+| Profile chat message                                    | 3 Sol turns                                                                         |
+| Check selected profile bullets                          | 3 Sol turns                                                                         |
+| Explore folder                                          | 12 Sol turns                                                                        |
+| Import one resume                                       | 1 direct extraction request                                                         |
 
 Each model request has a one-minute timeout. Tasks other than folder discovery
 have a two-minute deadline. Ranking or classification and subsequent turns
@@ -1085,7 +1085,7 @@ The browser, career and UI packages ship with the desktop version.
 
 `make organize` sorts dependency keys and workspace entries, refreshes the
 [cloc inventory](config/cloc-includes.txt) and generates source headers with
-the author `GetHired Contributers`. Use `ARGS=--dry-run` for a preview.
+the author `GetHired Contributors`. Use `ARGS=--dry-run` for a preview.
 Individual targets include `sort-dependencies`, `sort-workspace`, `sort-all`
 (or `sort`), `refresh-cloc` and `comment`. `make cloc` also requires the cloc CLI.
 
@@ -1142,11 +1142,11 @@ Run `node scripts/testing/artifacts.ts` to repeat verification. Both commands
 build the production renderer and main processes first. Local macOS builds
 use ad hoc signing. The app ID is `app.withthis.gethired`.
 
-| Platform | CI output |
-| --- | --- |
-| macOS | Apple Silicon and Intel DMGs and ZIPs with one macOS update manifest |
-| Windows | x64 NSIS installer and Windows update manifest |
-| Linux | x64 AppImage and Linux update manifest |
+| Platform | CI output                                                            |
+| -------- | -------------------------------------------------------------------- |
+| macOS    | Apple Silicon and Intel DMGs and ZIPs with one macOS update manifest |
+| Windows  | x64 NSIS installer and Windows update manifest                       |
+| Linux    | x64 AppImage and Linux update manifest                               |
 
 Set `GET_HIRED_MAC_ARCHS=both` on macOS for the same two-architecture
 build and verification as CI. Keep the ZIPs, update manifests and block
@@ -1172,11 +1172,11 @@ Configure the GitHub environments below. Restrict signing and release jobs
 to protected `main` and require review before granting access to secrets.
 The `preview` and `signing-ubuntu-24.04` environments require no credentials.
 
-| Environment | Actions secrets |
-| --- | --- |
-| `signing-macos-15` | `MAC_CERTIFICATE` (base64 Developer ID Application P12), `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` |
-| `signing-windows-2025` | `WINDOWS_CERTIFICATE` (base64 Authenticode PFX), `WINDOWS_CERTIFICATE_PASSWORD` |
-| `release` | `RELEASE_TOKEN` with contents write access for a separate public releases repository only |
+| Environment            | Actions secrets                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signing-macos-15`     | `MAC_CERTIFICATE` (base64 Developer ID Application P12), `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` |
+| `signing-windows-2025` | `WINDOWS_CERTIFICATE` (base64 Authenticode PFX), `WINDOWS_CERTIFICATE_PASSWORD`                                                                 |
+| `release`              | `RELEASE_TOKEN` with contents write access for a separate public releases repository only                                                       |
 
 The source repository is the default destination when public. For a private
 source repository, set the repository variable `RELEASE_REPOSITORY` to the
@@ -1201,12 +1201,12 @@ build in its notes.
 Use `https://github.com/<owner>/<repo>/releases/latest/download/<filename>`
 with the public release repository and one of these names.
 
-| Platform | Filename |
-| --- | --- |
-| macOS Apple Silicon | `Get-Hired-macos-arm64.dmg` |
-| macOS Intel | `Get-Hired-macos-x64.dmg` |
-| Windows x64 | `Get-Hired-windows-x64.exe` |
-| Linux x64 | `Get-Hired-linux-x64.AppImage` |
+| Platform            | Filename                       |
+| ------------------- | ------------------------------ |
+| macOS Apple Silicon | `Get-Hired-macos-arm64.dmg`    |
+| macOS Intel         | `Get-Hired-macos-x64.dmg`      |
+| Windows x64         | `Get-Hired-windows-x64.exe`    |
+| Linux x64           | `Get-Hired-linux-x64.AppImage` |
 
 These copies contain the same bytes as the versioned installers. The updater
 continues to use versioned files, block maps and channel manifests. Beta

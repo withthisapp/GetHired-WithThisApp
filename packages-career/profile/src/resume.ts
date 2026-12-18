@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Profile
  * @namespace Root
  * @description Resume
@@ -10,8 +10,10 @@ import { confirmed } from "./evidence.ts";
 import { contacts, hasHighlights, type CareerProfile, type Contact, type Details, type Experience } from "./index.ts";
 
 export const resumeSections = ["work", "project", "education", "certification"] as const;
-export const sectionNames = { work: "Experience", project: "Projects", education: "Education",
-    skills: "Technical Skills", certification: "Certifications" };
+export const sectionNames = {
+    work: "Experience", project: "Projects", education: "Education",
+    skills: "Technical Skills", certification: "Certifications"
+};
 export type Section = keyof typeof sectionNames;
 const order = Object.keys(sectionNames) as Section[];
 export const designSchema = z.strictObject({
@@ -26,8 +28,10 @@ export const designSchema = z.strictObject({
     auto: z.boolean(),
 });
 export type Design = z.infer<typeof designSchema>;
-export const classic: Design = { template: "Classic", paper: "Letter", font: "Times New Roman", size: 11,
-    margin: 0.5, density: "Standard", dates: "Short", order, auto: true };
+export const classic: Design = {
+    template: "Classic", paper: "Letter", font: "Times New Roman", size: 11,
+    margin: 0.5, density: "Standard", dates: "Short", order, auto: true
+};
 
 export function withTemplate(design: Design, template: Design["template"]): Design {
     const { font, size, density, margin } = classic;
@@ -52,8 +56,10 @@ export const versionSchema = z.strictObject({
     id: z.uuid(), version: z.int().nonnegative(), revision: z.int().nonnegative(),
     name: z.string().trim().min(1).max(120), pages: lengthSchema,
     design: designSchema.optional(),
-    rewrites: z.array(z.strictObject({ id: z.uuid(), confirmedAt: z.iso.datetime(),
-        text: z.string().trim().min(1).max(1500) })).max(500).refine(a => new Set(a.map(x => x.id)).size === a.length).optional(),
+    rewrites: z.array(z.strictObject({
+        id: z.uuid(), confirmedAt: z.iso.datetime(),
+        text: z.string().trim().min(1).max(1500)
+    })).max(500).refine(a => new Set(a.map(x => x.id)).size === a.length).optional(),
     showCourses: z.boolean().optional(), showSummaries: z.boolean().optional(),
     entries: ids, highlights: ids, skills: ids,
     header: z.array(z.enum(Object.keys(contacts) as Contact[])).max(14).refine(a => new Set(a).size === a.length),
@@ -107,8 +113,10 @@ export function refreshVersion(v: ResumeVersion, profile: CareerProfile): Resume
     const facts = new Set(profile.facts.filter(f => confirmed(f) && entries.includes(f.experienceId)).map(f => f.id));
     const rewrites = v.rewrites?.filter(edit => v.highlights.includes(edit.id) && facts.has(edit.id) &&
         profile.facts.some(f => f.id === edit.id && f.confirmedAt === edit.confirmedAt));
-    return { ...v, ...(rewrites && { rewrites }), revision: profile.revision, entries, highlights: v.highlights.filter(id => facts.has(id)),
-        skills: v.skills.filter(id => profile.tags.some(t => t.id === id && t.type !== "unclassified")) };
+    return {
+        ...v, ...(rewrites && { rewrites }), revision: profile.revision, entries, highlights: v.highlights.filter(id => facts.has(id)),
+        skills: v.skills.filter(id => profile.tags.some(t => t.id === id && t.type !== "unclassified"))
+    };
 }
 
 export function checkedVersion(input: unknown, profile: CareerProfile) {
@@ -142,14 +150,18 @@ export function compose(version: ResumeVersion, profile: CareerProfile, details:
     const facts = v.highlights.map(id => profile.facts.find(f => f.id === id)!);
     const entries = selected.map(({ sourceId, workId, ...e }) => {
         const points = hasHighlights(e) ? facts.filter(f => f.experienceId === e.id) : [];
-        return { ...e, courses: v.showCourses ? e.courses : undefined, summary: v.showSummaries ? e.summary : undefined,
-            bullets: points.map(f => v.rewrites?.find(edit => edit.id === f.id)?.text ?? f.statement), bulletIds: points.map(f => f.id) };
+        return {
+            ...e, courses: v.showCourses ? e.courses : undefined, summary: v.showSummaries ? e.summary : undefined,
+            bullets: points.map(f => v.rewrites?.find(edit => edit.id === f.id)?.text ?? f.statement), bulletIds: points.map(f => f.id)
+        };
     });
     const skills = new Map<string, string[]>();
     for (const id of v.skills) {
         const tag = profile.tags.find(t => t.id === id)!;
-        const category = tag.category || ({ technology: "Technologies", skill: "Skills",
-            competency: "Competencies", unclassified: "Other" })[tag.type];
+        const category = tag.category || ({
+            technology: "Technologies", skill: "Skills",
+            competency: "Competencies", unclassified: "Other"
+        })[tag.type];
         skills.set(category, [...(skills.get(category) ?? []), tag.name]);
     }
     return { name, headline: header("headline") || "", contact, entries, skills, pages: v.pages, design: v.design ?? classic };

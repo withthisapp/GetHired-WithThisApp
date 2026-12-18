@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Test
  * @description Observer Test
@@ -28,7 +28,7 @@ test("foreground and background share a read and only eligible stable postings s
         },
     } as unknown as WebContents;
     const watcher = observePages(() => active ? contents : undefined, () => eligible ? [{ tab: 1, contents }] : [],
-        () => { published++; }, post => { jobs.push(post.description); return true; }, () => {});
+        () => { published++; }, post => { jobs.push(post.description); return true; }, () => { });
     t.after(watcher.close);
     const tick = async (ms: number) => { t.mock.timers.tick(ms); await Promise.resolve(); };
     await tick(700);

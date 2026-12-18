@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description State
@@ -110,12 +110,14 @@ export function useProfileChat(career: CareerAPI, composer: RefObject<HTMLInputE
                 const { title, before, after } = preview(current, change);
                 return { change, text: [title, before, after].filter(Boolean).join(" → "), status: "Pending" };
             });
-            const prior: ChatTurn[] = history.map(turn => ({ ...turn, items: turn.items.map(item => {
-                if (item.status !== "Pending") return item;
-                if (current.revision !== profile?.revision) return { ...item, status: "Outdated" };
-                if (items.some(next => sameTarget(next.change, item.change))) return { ...item, status: "Replaced" };
-                return item;
-            }) }));
+            const prior: ChatTurn[] = history.map(turn => ({
+                ...turn, items: turn.items.map(item => {
+                    if (item.status !== "Pending") return item;
+                    if (current.revision !== profile?.revision) return { ...item, status: "Outdated" };
+                    if (items.some(next => sameTarget(next.change, item.change))) return { ...item, status: "Replaced" };
+                    return item;
+                })
+            }));
             setHistory([...prior, { message, reply: result.reply, items, reviewed: result.reviewed }]);
             setProfile(current);
             return true;
@@ -129,8 +131,9 @@ export function useProfileChat(career: CareerAPI, composer: RefObject<HTMLInputE
     }
 
     function decide(status: "Saved" | "Skipped" | "Outdated") {
-        setHistory(history.map(turn => ({ ...turn, items: turn.items.map(item =>
-            item === active || (status === "Outdated" && item.status === "Pending") ? { ...item, status } : item),
+        setHistory(history.map(turn => ({
+            ...turn, items: turn.items.map(item =>
+                item === active || (status === "Outdated" && item.status === "Pending") ? { ...item, status } : item),
         })));
         composer.current?.focus();
     }

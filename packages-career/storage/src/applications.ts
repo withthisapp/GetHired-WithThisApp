@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Storage
  * @namespace Root
  * @description Applications
@@ -15,8 +15,10 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
     function applications(): JobSummary[] {
         const rows = db.prepare(`SELECT jobs.id, title, employer, host, applications.id IS NULL AS stale
             FROM jobs LEFT JOIN applications USING(id) ORDER BY updated DESC`).all();
-        return rows.map(r => ({ id: String(r.id), title: String(r.title), employer: String(r.employer),
-            host: String(r.host), stale: !!r.stale }));
+        return rows.map(r => ({
+            id: String(r.id), title: String(r.title), employer: String(r.employer),
+            host: String(r.host), stale: !!r.stale
+        }));
     }
 
     function rememberPosting(job: Posting) {
@@ -26,15 +28,19 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
 
     function posting(id: string) {
         const row = db.prepare("SELECT * FROM jobs WHERE id=?").get(id);
-        return row && { id, title: String(row.title), employer: String(row.employer), host: String(row.host),
-            description: String(row.description), url: String(row.url), location: String(row.location) };
+        return row && {
+            id, title: String(row.title), employer: String(row.employer), host: String(row.host),
+            description: String(row.description), url: String(row.url), location: String(row.location)
+        };
     }
 
     function application(id: string) {
         const row = db.prepare("SELECT data FROM applications WHERE id=? AND revision=?").get(id, readRevision(db));
         const job = row && posting(id);
-        return job && applicationSchema.parse({ id, host: job.host, employer: job.employer,
-            description: job.description, url: job.url, location: job.location, ...JSON.parse(String(row.data)) });
+        return job && applicationSchema.parse({
+            id, host: job.host, employer: job.employer,
+            description: job.description, url: job.url, location: job.location, ...JSON.parse(String(row.data))
+        });
     }
 
     function saveApplication(input: Application) {

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Application
  * @description Materials
@@ -23,14 +23,14 @@ export default function Resume({ job, career, details, tailor }: { job: Material
     return <>
         <div className="ga-card ga-materials">
             <small>Resume · {design?.template} · {design?.paper}</small>
-            <strong><ResumeStats career={career} version={selection} details={details}/></strong>
+            <strong><ResumeStats career={career} version={selection} details={details} /></strong>
             <small>{selection.highlights.length} {selection.highlights.length === 1 ? "highlight" : "highlights"} · {job.skills.length} {job.skills.length === 1 ? "skill" : "skills"}</small>
             {!selection.highlights.length && <p>No matching highlights. Review your profile before using this draft.</p>}
             <div className="ga-row">
                 <button type="button" className="ga-link" onClick={() => show(!preview)}>{preview ? "Hide preview" : "Preview"}</button>
                 <button type="button" className="ga-link" onClick={() => tailor(report)}>Edit tailored resume</button>
             </div>
-            {preview && <div className="ga-preview"><Proof career={career} version={selection}/></div>}
+            {preview && <div className="ga-preview"><Proof career={career} version={selection} /></div>}
             <SudoButton type="button" size="small" onClick={async () => {
                 const result = await career.renderResume(selection, "pdf").catch(() => ({ error: "Could not save PDF." }));
                 setCopied("saved" in result ? "PDF saved." : "error" in result ? result.error : "");
@@ -39,7 +39,7 @@ export default function Resume({ job, career, details, tailor }: { job: Material
                 <button type="button" className="ga-link" onClick={async () => {
                     try { await navigator.clipboard.writeText(resume); setCopied("Copied"); }
                     catch { setCopied("Select the text to copy it manually."); }
-                }}><Copy size={14}/>Copy draft</button>
+                }}><Copy size={14} />Copy draft</button>
             </details>}
             {copied && <small role="status">{copied}</small>}
         </div>
@@ -58,7 +58,7 @@ export default function Resume({ job, career, details, tailor }: { job: Material
         {report.requirements.map((r, i) => <div key={i} className="ga-card">
             <small>{r.required ? "Required" : "Preferred"} · {r.sources.length ? "Evidence found" : "Needs evidence"}</small>
             <strong>{r.text}</strong>
-            {r.sources.length ? <Sources items={r.sources}/> : <p>{r.question || "Add a confirmed bullet if you have this experience."}</p>}
+            {r.sources.length ? <Sources items={r.sources} /> : <p>{r.question || "Add a confirmed bullet if you have this experience."}</p>}
         </div>)}
     </>;
 }

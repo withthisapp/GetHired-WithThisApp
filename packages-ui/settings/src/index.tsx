@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Settings
  * @namespace Root
  * @description Index
@@ -57,9 +57,9 @@ export function SettingsPage({ settings, limit, changeLimit, children }: { child
         {children}
         <section aria-labelledby="ai-heading" aria-busy={busy}>
             <header>
-                <KeyRound size={21}/>
+                <KeyRound size={21} />
                 <div><h2 id="ai-heading">OpenAI</h2><p>Personal API key</p></div>
-                {data && <span data-state={data.state}>{configured && <Check size={14}/>}{labels[data.state]}</span>}
+                {data && <span data-state={data.state}>{configured && <Check size={14} />}{labels[data.state]}</span>}
             </header>
             <p className="gh-model-note"><strong>{resumeModel.name}</strong> with {resumeModel.reasoning.effort} reasoning effort reviews form suggestions, checks selected bullets, analyzes jobs and drafts answers. GPT-6 Luna classifies fields and ranks relevant bullets. Requests use your OpenAI account.</p>
             {editable && !removing && <form autoComplete="off" onSubmit={event => {
@@ -73,11 +73,11 @@ export function SettingsPage({ settings, limit, changeLimit, children }: { child
                     <label htmlFor="ai-key">API key</label>
                     <input id="ai-key" type="password" ref={key} autoComplete="off" spellCheck={false} required
                         disabled={busy} maxLength={1024} placeholder={configured ? "Paste a new key to replace the saved one" : "Paste your OpenAI API key"}
-                        onInput={() => { setNotice(""); setError(""); }}/>
+                        onInput={() => { setNotice(""); setError(""); }} />
                 </div>
                 <div className="gh-settings-actions">
                     {configured && <SudoButton type="button" variant="ghost" className="gh-remove-key" isDisabled={busy}
-                        onClick={() => { setNotice(""); setError(""); setRemoving(true); }}><Trash2 size={15}/>Remove key</SudoButton>}
+                        onClick={() => { setNotice(""); setError(""); setRemoving(true); }}><Trash2 size={15} />Remove key</SudoButton>}
                     <SudoButton type="submit" isDisabled={busy}>{busy ? "Saving…" : configured ? "Replace key" : "Save key"}</SudoButton>
                 </div>
             </form>}
@@ -105,7 +105,7 @@ export function SettingsPage({ settings, limit, changeLimit, children }: { child
             {error && <p role="alert" className="gh-settings-error">{error}</p>}
             {notice && <p role="status" className="gh-settings-notice">{notice}</p>}
         </section>
-        <div className="gh-settings-privacy"><LockKeyhole size={16}/>
+        <div className="gh-settings-privacy"><LockKeyhole size={16} />
             <p>Your key is encrypted on this device. Saving it makes no API request and does not verify the key.</p>
         </div>
         <section>
@@ -117,6 +117,6 @@ export function SettingsPage({ settings, limit, changeLimit, children }: { child
             </label>
             <p>{limit > 1 ? "One slot stays available for foreground requests." : "Tasks run one at a time."} Higher limits can increase API usage.</p>
         </section>
-        <Usage settings={settings}/>
+        <Usage settings={settings} />
     </article>;
 }

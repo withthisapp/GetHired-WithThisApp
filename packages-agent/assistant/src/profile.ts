@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Assistant
  * @namespace Root
  * @description Profile
@@ -170,8 +170,10 @@ export async function chatWithProfile(client: ModelClient, profile: CareerProfil
         "Search work, projects and bullet text by case-insensitive substrings. Use short terms or translations. " +
         "Set entry to 0 for all records, or a returned entry number to search only its bullets. " +
         "Empty terms list entries, or all bullets of the specified entry. Start offset at 0, then use next if needed.",
-        z.strictObject({ terms: z.array(z.string().trim().min(1).max(150)).max(8),
-            entry: z.int().nonnegative(), offset: z.int().nonnegative() }),
+        z.strictObject({
+            terms: z.array(z.string().trim().min(1).max(150)).max(8),
+            entry: z.int().nonnegative(), offset: z.int().nonnegative()
+        }),
         ({ terms, entry, offset }) => {
             if (entry && !seenRoles.has(entry)) throw new Error("Unknown entry");
             const keys = [...new Set(terms.map(normalize))];
@@ -256,7 +258,9 @@ export async function chatWithProfile(client: ModelClient, profile: CareerProfil
         if (item.statement.trim() === current?.statement) continue;
         propose(conversationBullet(profile, entry.id, item.statement, current));
     }
-    const reviewed = reviewing ? { entries: seenRoles.size, totalEntries: roles.length,
-        bullets: seenFacts.size, totalBullets: facts.length } : undefined;
+    const reviewed = reviewing ? {
+        entries: seenRoles.size, totalEntries: roles.length,
+        bullets: seenFacts.size, totalBullets: facts.length
+    } : undefined;
     return { ok: true, reply, changes, reviewed };
 }

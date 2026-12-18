@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Controls
  * @description Menus
@@ -81,12 +81,12 @@ export function createMenus(runtime: ControlRuntime, normalize: (value: string) 
                 const ok = await verify(element, () => sourceId ?
                     location.href === originalURL && element.value === sourceId && key(selected(element)) === target :
                     city ? (!lever || !!bound()) &&
-                    (equivalent(selected(element)) || equivalent(element.value) && element.getAttribute("aria-expanded") !== "true") :
-                    key(selected(element)) === target ||
-                    !!country && !!dial && selected(element).trim() === dial &&
-                    !!element.closest(".select__control")?.querySelector(".select__single-value ." + country) ||
-                    key(element.value) === target ||
-                    options[0].isConnected && options[0].matches('[aria-selected=true]') && key(text) === target);
+                        (equivalent(selected(element)) || equivalent(element.value) && element.getAttribute("aria-expanded") !== "true") :
+                        key(selected(element)) === target ||
+                        !!country && !!dial && selected(element).trim() === dial &&
+                        !!element.closest(".select__control")?.querySelector(".select__single-value ." + country) ||
+                        key(element.value) === target ||
+                        options[0].isConnected && options[0].matches('[aria-selected=true]') && key(text) === target);
                 if (ok) { ids.delete(element); return true; }
                 break;
             }

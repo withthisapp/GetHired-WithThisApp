@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Renderer
  * @description Index
@@ -17,4 +17,4 @@ declare global {
     interface Window { browser: BrowserAPI; career: CareerAPI; aiSettings: SettingsAPI; assistant: AssistantAPI }
 }
 
-createRoot(document.getElementById("root")!).render(<Workspace browser={window.browser} career={window.career} settings={window.aiSettings} assistant={window.assistant}/>);
+createRoot(document.getElementById("root")!).render(<Workspace browser={window.browser} career={window.career} settings={window.aiSettings} assistant={window.assistant} />);

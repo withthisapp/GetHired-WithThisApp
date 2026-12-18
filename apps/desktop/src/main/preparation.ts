@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Preparation
@@ -50,8 +50,10 @@ export function createPreparation(pool: Pool, career: () => ReturnType<typeof op
             check();
             if (output.kind !== "report") throw new AssistantError("Could not prepare this job.");
             const report = output.report;
-            return store.saveApplication({ id, host: post.host, description: post.description,
-                employer: post.employer, url: post.url, location: post.location, report, answers: [] });
+            return store.saveApplication({
+                id, host: post.host, description: post.description,
+                employer: post.employer, url: post.url, location: post.location, report, answers: []
+            });
         });
         flights.set(identity, result);
         try { return await result; }
@@ -106,7 +108,7 @@ export function createPreparation(pool: Pool, career: () => ReturnType<typeof op
         const store = career();
         // A failed, interrupted or cancelled job needs a deliberate retry.
         if (store.posting(post.id)) return true;
-        void prepare(post, true).catch(() => {});
+        void prepare(post, true).catch(() => { });
         return true;
     }, () => { focus(active); changed(); }, ({ record, question, answer }) => {
         career().tracker.answer(record, { question, answer: redact(answer) });
@@ -143,7 +145,7 @@ export function createPreparation(pool: Pool, career: () => ReturnType<typeof op
         const task = pool.snapshot().items.find(i => i.id === id);
         if (!task?.jobId || !["failed", "interrupted", "cancelled"].includes(task.status)) return;
         const post = career().posting(task.jobId);
-        if (post) void prepare(post).catch(() => {});
+        if (post) void prepare(post).catch(() => { });
     }
     return { snapshot: watcher.snapshot, prepare, answer, focus, retry, forget, state, close: watcher.close };
 }

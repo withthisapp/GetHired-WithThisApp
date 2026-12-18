@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Scripts
  * @description Package
@@ -64,5 +64,7 @@ const config: Configuration = {
 };
 
 const both = process.platform === "darwin" && process.env.GET_HIRED_MAC_ARCHS === "both";
-await build({ config, publish: "never", dir: process.argv.includes("--dir"),
-    ...(both ? { arm64: true, x64: true } : {}) });
+await build({
+    config, publish: "never", dir: process.argv.includes("--dir"),
+    ...(both ? { arm64: true, x64: true } : {})
+});

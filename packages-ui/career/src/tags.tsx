@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Tags
@@ -66,7 +66,7 @@ export function TagLibrary({ library, facts, preview, ...controls }: Controls & 
             <label>Name
                 <input required name="name" maxLength={nameLimit} defaultValue={tag?.name}
                     onChange={e => e.target.setCustomValidity(!e.target.value.trim() || splitTags(e.target.value).length !== 1
-                        ? "Enter one tag name." : "")}/>
+                        ? "Enter one tag name." : "")} />
             </label>
             <label>Type
                 <SudoNativeSelect name="type" required defaultValue={tag?.type === "unclassified" ? "" : tag?.type ?? "skill"}>
@@ -76,9 +76,9 @@ export function TagLibrary({ library, facts, preview, ...controls }: Controls & 
             </label>
         </div>
         <label>Resume group (optional)
-            <input name="category" maxLength={150} list="cp-groups" defaultValue={tag?.category}/>
+            <input name="category" maxLength={150} list="cp-groups" defaultValue={tag?.category} />
             <datalist id="cp-groups">{Array.from(new Set(library.map(t => t.category).filter(Boolean))).map(g =>
-                <option key={g} value={g}/>)}</datalist>
+                <option key={g} value={g} />)}</datalist>
         </label>
         <label>Aliases (optional)
             <input name="aliases" placeholder="Other names, separated by commas" defaultValue={tag?.aliases.join(", ")}
@@ -86,13 +86,13 @@ export function TagLibrary({ library, facts, preview, ...controls }: Controls & 
                     const values = names(e.target.value);
                     e.target.setCustomValidity(values.length > tagLimit || values.some(v => v.length > nameLimit)
                         ? `Use up to ${tagLimit} aliases of up to ${nameLimit} characters each.` : "");
-                }}/>
+                }} />
         </label>
         <label>Description (optional)
-            <textarea name="description" rows={2} maxLength={500} defaultValue={tag?.description}/>
+            <textarea name="description" rows={2} maxLength={500} defaultValue={tag?.description} />
         </label>
         <Actions {...controls} cancel={() => { setItem(undefined); controls.cancel?.(); }} label="Save tag"
-            remove={tag && { action: "deleteTag", id: tag.id }}/>
+            remove={tag && { action: "deleteTag", id: tag.id }} />
     </form>;
 
     const matches = library.filter(t => [t.name, ...t.aliases, t.category, labels[t.type]].some(value =>
@@ -106,8 +106,8 @@ export function TagLibrary({ library, facts, preview, ...controls }: Controls & 
     return <section className="cp-panel cp-library">
         <div className="cp-row cp-search">
             <input type="search" aria-label="Search skills" placeholder="Search skills, groups or aliases" value={query}
-                onChange={e => search(e.target.value)}/>
-            <SudoButton type="button" onClick={() => setItem("new")}><Plus size={15}/>Add skill</SudoButton>
+                onChange={e => search(e.target.value)} />
+            <SudoButton type="button" onClick={() => setItem("new")}><Plus size={15} />Add skill</SudoButton>
         </div>
         {!matches.length && <p>{library.length ? "No matching skills." : "Add a skill or import a resume to get started."}</p>}
         {Array.from(groups, ([name, group]) => {
@@ -127,7 +127,7 @@ export function TagLibrary({ library, facts, preview, ...controls }: Controls & 
                         {count > 0 && <button type="button" className="cp-link" onClick={() => preview(t.id)}>
                             {count} confirmed</button>}
                         <button className="cp-link" type="button" aria-label={"Edit " + t.name + " (" + labels[t.type] + ")"}
-                            onClick={() => setItem(t)}><Pencil size={14}/>Edit</button>
+                            onClick={() => setItem(t)}><Pencil size={14} />Edit</button>
                     </div>;
                 })}
             </section>;

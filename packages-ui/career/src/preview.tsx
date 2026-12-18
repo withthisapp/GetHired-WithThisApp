@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Preview
@@ -78,10 +78,10 @@ export function Preview({ career, version, profile, details, change }: {
     return <section className="rv-preview" aria-label="Print preview">
         <div className="rv-toolbar">
             <div className="rv-zoom" hidden={view !== "live"}>
-                <button type="button" aria-label="Zoom out" onClick={() => setZoom(Math.max(.25, scale - .1))}><Minus size={15}/></button>
+                <button type="button" aria-label="Zoom out" onClick={() => setZoom(Math.max(.25, scale - .1))}><Minus size={15} /></button>
                 <span>{Math.round(scale * 100)}%</span>
-                <button type="button" aria-label="Zoom in" onClick={() => setZoom(Math.min(2, scale + .1))}><Plus size={15}/></button>
-                <button type="button" title="Fit page" aria-label="Fit page" onClick={() => setZoom(0)}><Scan size={16}/></button>
+                <button type="button" aria-label="Zoom in" onClick={() => setZoom(Math.min(2, scale + .1))}><Plus size={15} /></button>
+                <button type="button" title="Fit page" aria-label="Fit page" onClick={() => setZoom(0)}><Scan size={16} /></button>
             </div>
             <button type="button" className="cp-link" disabled={view === "live" && disabled}
                 onClick={() => setView(view === "live" ? "proof" : "live")}>{view !== "live" ? "Live preview" : "PDF proof"}</button>
@@ -89,10 +89,10 @@ export function Preview({ career, version, profile, details, change }: {
             <SudoButton type="button" size="small" isDisabled={disabled} onClick={() => download("pdf")}>Export PDF</SudoButton>
         </div>
         <div className="rv-area" ref={area}>
-            <div className="rv-paper" ref={paper} style={{ width: width * scale, visibility: view === "live" ? "visible" : "hidden" }}/>
-            {proof && <Proof career={career} version={version}/>}
+            <div className="rv-paper" ref={paper} style={{ width: width * scale, visibility: view === "live" ? "visible" : "hidden" }} />
+            {proof && <Proof career={career} version={version} />}
             {view === "suggest" && details && plan && <Suggestions career={career} version={version} profile={profile}
-                plan={plan} details={details} change={change}/>}
+                plan={plan} details={details} change={change} />}
         </div>
         <div className="rv-status" role="status">
             {stats && plan && applied && <>

@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Ipc
  * @description Career
@@ -25,8 +25,10 @@ export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record,
             return await pool.run({ label: "Profile chat", priority: 1, controller, revision: profile.revision },
                 ticket => chatWithProfile({ ...ticket, key: getKey, record, check }, profile, input.data));
         } catch (error) {
-            return { ok: false, message: controller.signal.aborted ? "Chat cancelled." :
-                error instanceof AssistantError ? error.message : "Could not get a reply. Please try again." };
+            return {
+                ok: false, message: controller.signal.aborted ? "Chat cancelled." :
+                    error instanceof AssistantError ? error.message : "Could not get a reply. Please try again."
+            };
         } finally { chatting = undefined; }
     });
     ipc.handle("career:cancel-chat", () => { chatting?.abort(); });
@@ -53,8 +55,10 @@ export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record,
                     ticket => checkProfile({ ...client, ...ticket }, profile, input.data));
             return { ok: true, questions };
         } catch (error) {
-            return { ok: false, message: controller.signal.aborted ? "Profile check cancelled." :
-                error instanceof AssistantError ? error.message : "Could not check this profile. Try again." };
+            return {
+                ok: false, message: controller.signal.aborted ? "Profile check cancelled." :
+                    error instanceof AssistantError ? error.message : "Could not check this profile. Try again."
+            };
         } finally {
             if (checking === controller) checking = undefined;
         }

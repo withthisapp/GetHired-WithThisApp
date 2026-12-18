@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Agent Assistant
  * @namespace Application
  * @description Matching
@@ -8,8 +8,10 @@
 import { z } from "zod";
 import { applicationFields } from "@get-hired/career-profile";
 import { lifetimes, questionKey, type SavedAnswer } from "@get-hired/career-profile/answers";
-import { localMapping, columns, comparisonKind, fieldPolicy, jobQuestion, privacy, type FieldDecision, type Field,
-    type Mapping } from "@get-hired/career-application";
+import {
+    localMapping, columns, comparisonKind, fieldPolicy, jobQuestion, privacy, type FieldDecision, type Field,
+    type Mapping
+} from "@get-hired/career-application";
 import type { ModelClient } from "@get-hired/agent-runtime";
 import { runLoop } from "@get-hired/agent-runtime/loop";
 import type { Result } from "../index.ts";
@@ -39,7 +41,7 @@ export async function matchFields(client: ModelClient, fields: Field[], saved: P
         }
         // No values, page IDs, or generated text. A fresh DOM ID is required even on a hit.
         const key = JSON.stringify([f.kind, f.section, f.label, f.group, f.help, f.required, f.autocomplete, f.limit,
-            f.options.map(o => o.text), available, f.section ? [] : questions]);
+        f.options.map(o => o.text), available, f.section ? [] : questions]);
         const hit = cache?.get(key);
         if (hit && hit.until > Date.now()) {
             matches[f.id] = hit.mapping;
@@ -117,8 +119,10 @@ async function classify(client: ModelClient, pending: Field[], questions: Pick<S
             const { index, result, kind } = positive[0];
             meta.relation = kind;
             meta.reuse = result!.confidence;
-            return [{ ...row, index, relation: kind, savedQuestion: alternatives[index].label,
-                confirm: result!.confidence < thresholds.equivalent }];
+            return [{
+                ...row, index, relation: kind, savedQuestion: alternatives[index].label,
+                confirm: result!.confidence < thresholds.equivalent
+            }];
         }
         const route = meta.source;
         if (route === "ask_user" || route === "saved_answer") return [];
@@ -142,14 +146,16 @@ async function classify(client: ModelClient, pending: Field[], questions: Pick<S
             "Require equivalent meaning, polarity, timeframe, scope and conditions. Reject conditional follow-ups, " +
             "different employers, sensitive questions and ambiguity. Finish with review_matches.",
             JSON.stringify(candidates), [], {
-                description: "Return only safe field codes.",
-                schema: z.strictObject({ accept: z.array(z.string()).max(100) }),
-            });
+            description: "Return only safe field codes.",
+            schema: z.strictObject({ accept: z.array(z.string()).max(100) }),
+        });
         for (const item of candidates) {
             if (!accept.includes(item.field)) continue;
             const id = pending[input.findIndex(f => f.field === item.field)].id;
-            matches[id] = { answerId: questions[item.index].id, ...(item.confirm && { confirm: true }),
-                ...(item.relation === "convertible" && { convert: true }) };
+            matches[id] = {
+                answerId: questions[item.index].id, ...(item.confirm && { confirm: true }),
+                ...(item.relation === "convertible" && { convert: true })
+            };
             decisions[id].source = "saved_answer";
             decisions[id].sourceConfidence = decisions[id].reuse;
         }

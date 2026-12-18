@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Suggestions
@@ -72,7 +72,7 @@ export function Suggestions({ career, version, profile, plan, details, change }:
     }, [draft, profile, details, version.pages]);
     function option(id: string, label: string) {
         return <label className="rv-option"><input type="checkbox" checked={choices.includes(id)}
-            onChange={e => setChoices(e.target.checked ? [...choices, id] : choices.filter(k => k !== id))}/>{label}</label>;
+            onChange={e => setChoices(e.target.checked ? [...choices, id] : choices.filter(k => k !== id))} />{label}</label>;
     }
     const template = result && result.template !== design.template;
     const order = result && result.order.join() !== design.order.join();
@@ -86,7 +86,7 @@ export function Suggestions({ career, version, profile, plan, details, change }:
                 <ol>{points.map(p => <li key={p.id}>{p.text}</li>)}</ol>
             </details>
             <div className="cp-editor"><label>Job description (optional)
-                <textarea rows={4} maxLength={12000} value={job} disabled={busy} onChange={e => setJob(e.target.value)}/>
+                <textarea rows={4} maxLength={12000} value={job} disabled={busy} onChange={e => setJob(e.target.value)} />
             </label></div>
             {error && <p role="alert">{error}</p>}
             <SudoButton type="button" isDisabled={busy} onClick={request}>{busy ? "Reviewing…" : "Send to OpenAI"}</SudoButton>
@@ -107,6 +107,6 @@ export function Suggestions({ career, version, profile, plan, details, change }:
                     <SudoButton type="button" isDisabled={!draft || after === undefined} onClick={() => draft && change(draft)}>Apply selected</SudoButton>
                 </div>}
         </>}
-        <div ref={measuring} className="rv-measure" aria-hidden="true"/>
+        <div ref={measuring} className="rv-measure" aria-hidden="true" />
     </div>;
 }

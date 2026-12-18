@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Browser
  * @namespace Root
  * @description Index
@@ -9,8 +9,10 @@ import type { BrowserAPI, PageState, TaskState, WorkspaceState } from "@get-hire
 import { addressURL } from "@get-hired/browser-navigation/url";
 import wordmark from "@get-hired/ui-brand/wordmark.svg?no-inline";
 import { SudoButton } from "@sudoui-react/button/styled";
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Clock3, BriefcaseBusiness, ListChecks, LoaderCircle, FileText, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
-    RotateCw, Settings, UserRound, X } from "lucide-react";
+import {
+    ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Clock3, BriefcaseBusiness, ListChecks, LoaderCircle, FileText, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
+    RotateCw, Settings, UserRound, X
+} from "lucide-react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import "./browser.css";
 
@@ -20,8 +22,8 @@ function TabIcon({ icon }: { icon?: string }) {
     const [failed, setFailed] = useState<string>();
     return icon && icon !== failed
         ? <img src={icon} width="18" height="18" alt="" draggable={false}
-            referrerPolicy="no-referrer" onError={() => setFailed(icon)}/>
-        : <Globe2 size={18} aria-hidden="true"/>;
+            referrerPolicy="no-referrer" onError={() => setFailed(icon)} />
+        : <Globe2 size={18} aria-hidden="true" />;
 }
 
 export function Sidebar({ browser, state, tasks, updateAvailable, due }: { due: number; updateAvailable: boolean; browser: BrowserAPI; state: WorkspaceState; tasks: TaskState }) {
@@ -44,12 +46,12 @@ export function Sidebar({ browser, state, tasks, updateAvailable, due }: { due: 
 
     return <aside className="gh-sidebar">
         <img className="gh-brand" src={wordmark} width="363" height="319"
-            alt="Get Hired with this app" title="get-hired.withthis.app"/>
+            alt="Get Hired with this app" title="get-hired.withthis.app" />
         <div className="gh-new">
             <button type="button" ref={newTab} aria-label="New tab" title={"New tab · " + browser.modifier + "T"}
                 aria-current={screen === "Environment" ? "page" : undefined}
                 onClick={() => browser.show("Environment")}>
-                <Plus size={18}/><span>New tab</span><kbd aria-hidden="true">{browser.modifier}T</kbd>
+                <Plus size={18} /><span>New tab</span><kbd aria-hidden="true">{browser.modifier}T</kbd>
             </button>
         </div>
         <nav className="gh-tabs" ref={list} aria-label="Open tabs">
@@ -91,39 +93,39 @@ export function Sidebar({ browser, state, tasks, updateAvailable, due }: { due: 
                             else focus(next);
                         }}>
                         {status && status !== "cancelled" ?
-                            <Marker size={16} data-task={status} aria-label={"Job preparation " + status}/> : <TabIcon icon={icon}/>}
+                            <Marker size={16} data-task={status} aria-label={"Job preparation " + status} /> : <TabIcon icon={icon} />}
                         <span><bdi>{label}</bdi>{title && host && title !== host && <small>{host}</small>}</span>
                     </button>
                     <button type="button" className="gh-tab-close" aria-label={"Close " + label}
-                        title="Close tab" onClick={() => close(index)}><X size={15}/></button>
+                        title="Close tab" onClick={() => close(index)}><X size={15} /></button>
                 </div>;
             })}
         </nav>
         <footer>
             <button type="button" aria-label="Applications" title={due ? due + (due === 1 ? " follow-up due" : " follow-ups due") : "Applications"}
                 aria-current={screen === "Applications" ? "page" : undefined} onClick={() => browser.show("Applications")}>
-                <BriefcaseBusiness size={17}/><span>Applications</span>{due > 0 && <b className="gh-count">{due}</b>}
+                <BriefcaseBusiness size={17} /><span>Applications</span>{due > 0 && <b className="gh-count">{due}</b>}
             </button>
             <button type="button" aria-label="Background tasks" title="Background tasks"
                 aria-current={screen === "Background tasks" ? "page" : undefined}
                 onClick={() => browser.show("Background tasks")}>
-                <ListChecks size={17}/><span>Background tasks</span>
+                <ListChecks size={17} /><span>Background tasks</span>
                 {(tasks.paused || activeCount > 0) && <b className="gh-count">{tasks.paused ? "Ⅱ" : activeCount}</b>}
             </button>
             <button type="button" aria-label="Career profile" title="Career profile"
                 aria-current={screen === "Career profile" ? "page" : undefined}
                 onClick={() => browser.show("Career profile")}>
-                <UserRound size={17}/><span>Career profile</span>
+                <UserRound size={17} /><span>Career profile</span>
             </button>
             <button type="button" aria-label="Resumes" title="Resumes"
                 aria-current={screen === "Resumes" ? "page" : undefined}
                 onClick={() => browser.show("Resumes")}>
-                <FileText size={17}/><span>Resumes</span>
+                <FileText size={17} /><span>Resumes</span>
             </button>
             <button type="button" aria-label="Settings" title={updateAvailable ? "Settings · Update available" : "Settings"}
                 aria-current={screen === "Settings" ? "page" : undefined}
                 onClick={() => browser.show("Settings")}>
-                <Settings size={17}/><span>Settings</span>
+                <Settings size={17} /><span>Settings</span>
                 {updateAvailable && <b className="gh-count">Update</b>}
             </button>
         </footer>
@@ -138,7 +140,7 @@ export function SidebarToggle({ collapsed, toggle, modifier }: {
     return <span title={label + " · " + modifier + "\\"}>
         <SudoButton type="button" size="icon-sm" variant="ghost" className="gh-tool"
             aria-label={label} aria-expanded={!collapsed} onClick={toggle}>
-            <Icon size={18}/>
+            <Icon size={18} />
         </SudoButton>
     </span>;
 }
@@ -165,17 +167,17 @@ export function BrowserToolbar({ page, browser, address }: {
         {controls.map(([label, Icon, command, disabled]) => <span key={label} title={label}>
             <SudoButton type="button" variant="ghost" size="icon-sm" className="gh-tool"
                 aria-label={label} isDisabled={disabled} onClick={() => browser.command(command)}>
-                <Icon size={17}/>
+                <Icon size={17} />
             </SudoButton>
         </span>)}
         <span title="Environment">
             <SudoButton type="button" variant="ghost" size="icon-sm" className="gh-tool"
                 aria-label="Environment" onClick={() => browser.show("Environment")}>
-                <House size={17}/>
+                <House size={17} />
             </SudoButton>
         </span>
         <div className="address">
-            <Globe2 size={15}/>
+            <Globe2 size={15} />
             <input ref={address} aria-label="Website address" aria-invalid={invalid}
                 spellCheck={false} autoComplete="off" value={draft ?? page.url}
                 onChange={event => { setDraft(event.target.value); setInvalid(false); }}
@@ -183,11 +185,11 @@ export function BrowserToolbar({ page, browser, address }: {
                 onBlur={() => { setDraft(undefined); setInvalid(false); }}
                 onKeyDown={event => {
                     if (event.key === "Escape" && !event.nativeEvent.isComposing) event.currentTarget.blur();
-                }}/>
+                }} />
             {invalid ? <small role="alert">Enter an HTTPS address</small> :
                 error ? <small role="status" title={error}>{error}</small> : <kbd>{browser.modifier}L</kbd>}
         </div>
         {page.popup && <SudoButton type="button" size="small" variant="ghost" className="gh-close"
-            onClick={() => browser.command("close")}><X size={15}/>Close popup</SudoButton>}
+            onClick={() => browser.command("close")}><X size={15} />Close popup</SudoButton>}
     </form>;
 }

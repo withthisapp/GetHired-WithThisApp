@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Application
  * @description Writing
@@ -8,8 +8,10 @@
 import type { WebContents } from "electron";
 import type { CareerProfile } from "@get-hired/career-profile";
 import { memoryVersion } from "@get-hired/career-profile/answers";
-import { localMapping, profileSuggestion, privacy, jobQuestion, fieldPolicy, savedForField,
-    type Application, type FieldDecision, type Field, type Mapping } from "@get-hired/career-application";
+import {
+    localMapping, profileSuggestion, privacy, jobQuestion, fieldPolicy, savedForField,
+    type Application, type FieldDecision, type Field, type Mapping
+} from "@get-hired/career-application";
 import { redact, type Request } from "@get-hired/agent-assistant";
 import { type DecisionCache, runAssistant } from "@get-hired/agent-assistant/service";
 import type { openCareerStore } from "@get-hired/career-storage";
@@ -43,9 +45,9 @@ export function fieldTools(request: Request, { page, store, record, check, known
         const policy = fieldPolicy(field, known.get(field.id));
         const eligible = record && !field.section && !policy.contact && !policy.manual && !privacy(field) &&
             !policy.skill && (policy.mapping === "question" || policy.mapping === "preference" || policy.mapping === "fact" ||
-            policy.mapping === "temporaryPreference" || policy.mapping === "jobPreference" || policy.mapping === "companyPreference" ||
-            field.kind === "textarea" || jobQuestion(field.label) ||
-            !!savedForField(field, store.answers(), record.jobId, policy.mapping));
+                policy.mapping === "temporaryPreference" || policy.mapping === "jobPreference" || policy.mapping === "companyPreference" ||
+                field.kind === "textarea" || jobQuestion(field.label) ||
+                !!savedForField(field, store.answers(), record.jobId, policy.mapping));
         const capture = eligible ? { record: record.id, question: redact(field.label) } : undefined;
         // Greenhouse's React menus ignore synthetic keyboard events.
         // Only open a verified live, empty menu, then re-scan before choosing.

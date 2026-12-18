@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Answers
@@ -36,7 +36,7 @@ export function ApplicationPreferences({ answers }: { answers: SavedAnswers }) {
         <p>Application memory is stored locally. Expired and conflicting answers stay here for review. Only eligible shared question labels are used for AI matching.</p>
         {!!answers.items.length && <div className="cp-row">
             <label>Search memory<input type="search" value={query} disabled={busy || !!editing}
-                onChange={e => search(e.target.value)} placeholder="Question, company or answer"/></label>
+                onChange={e => search(e.target.value)} placeholder="Question, company or answer" /></label>
             <label>Memory scope<select value={scope} disabled={busy || !!editing} onChange={e => filter(e.target.value)}>
                 <option value="all">All answers</option><option value="shared">Across jobs</option>
                 <option value="company">Company only</option><option value="job">Job only</option>
@@ -64,7 +64,7 @@ export function ApplicationPreferences({ answers }: { answers: SavedAnswers }) {
             {!a.proposed && <label className="cp-row">
                 <input type="checkbox" style={{ width: "auto" }} checked={checked.includes(a.id)}
                     disabled={busy || !!editing || !checked.includes(a.id) && checked.length >= 500}
-                    onChange={e => select(e.target.checked ? [...checked, a.id] : checked.filter(id => id !== a.id))}/>
+                    onChange={e => select(e.target.checked ? [...checked, a.id] : checked.filter(id => id !== a.id))} />
                 Select for review
             </label>}
             <strong>{a.question}</strong>
@@ -85,11 +85,11 @@ export function ApplicationPreferences({ answers }: { answers: SavedAnswers }) {
                 }}>
                     {editing.removing ? <p>Remove this saved answer? Existing website entries will stay unchanged.</p> :
                         <><label>Saved answer<textarea autoFocus required rows={3} maxLength={5000} value={editing.text}
-                            onChange={e => edit({ ...editing, text: e.target.value })}/></label>
-                        <label>Ask again<select value={editing.lifetime}
-                            onChange={e => edit({ ...editing, lifetime: e.target.value as Lifetime })}>
-                            {lifetimes.map(t => <option key={t} value={t}>{t === "always" ? "No scheduled reminder" : "After " + t + " days"}</option>)}
-                        </select></label></>}
+                            onChange={e => edit({ ...editing, text: e.target.value })} /></label>
+                            <label>Ask again<select value={editing.lifetime}
+                                onChange={e => edit({ ...editing, lifetime: e.target.value as Lifetime })}>
+                                {lifetimes.map(t => <option key={t} value={t}>{t === "always" ? "No scheduled reminder" : "After " + t + " days"}</option>)}
+                            </select></label></>}
                     <div className="cp-row">
                         <button type="button" className="cp-link" disabled={busy} onClick={() => edit(undefined)}>Cancel</button>
                         <SudoButton size="small" type="submit" isDisabled={busy || !editing.removing && !editing.text.trim()}>

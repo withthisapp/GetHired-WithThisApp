@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Highlights
@@ -49,7 +49,7 @@ export function Preview({ profile, show, filter }: { profile: CareerProfile; fil
         {!experiences.length && <p>Confirm a bullet in your profile to include it here.</p>}
         {experiences.map(item => <article key={item.id}>
             <div className="cp-row">
-                <Role item={item}/>
+                <Role item={item} />
                 <SudoButton type="button" variant="ghost" size="small" onClick={() => show(item.id)}>Review sources</SudoButton>
             </div>
             <ul>{item.facts.map(f => <li key={f.id}>{f.statement}</li>)}</ul>
@@ -66,10 +66,10 @@ function Highlight({ fact, library, edit, save, busy }: Controls & {
             <button type="button" className="cp-star" aria-pressed={!!fact.starred} aria-label="Star bullet"
                 aria-describedby={"point-" + fact.id} title="Prefer this bullet when relevant in AI drafts"
                 aria-disabled={busy} onClick={() => !busy && save({ action: "starFact", id: fact.id, starred: !fact.starred })}>
-                <Star size={17} aria-hidden="true" fill={fact.starred ? "currentColor" : "none"}/>
+                <Star size={17} aria-hidden="true" fill={fact.starred ? "currentColor" : "none"} />
             </button>
         </div>
-        <BulletTags save={save} busy={busy} library={library} fact={fact}/>
+        <BulletTags save={save} busy={busy} library={library} fact={fact} />
         {!!fact.keywords?.length && <small className="cp-keywords">{fact.keywords.join(" · ")}</small>}
         <div className="cp-row cp-fact-actions">
             <details open={fact.status === "unconfirmed" || fact.status === "disputed"}>
@@ -78,19 +78,21 @@ function Highlight({ fact, library, edit, save, busy }: Controls & {
                 <div className="cp-row cp-review">
                     <div data-status={fact.status}>
                         <SudoNativeSelect aria-label="Review status" value={fact.status} disabled={busy}
-                            onChange={e => save({ action: "reviewFact", id: fact.id,
-                                status: e.currentTarget.value as CareerFact["status"] })}>
+                            onChange={e => save({
+                                action: "reviewFact", id: fact.id,
+                                status: e.currentTarget.value as CareerFact["status"]
+                            })}>
                             {Object.entries(states).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
                         </SudoNativeSelect>
                     </div>
                     {fact.confirmedAt && <span>Confirmed {new Date(fact.confirmedAt).toLocaleDateString()}</span>}
                     {fact.status === "unconfirmed" && <SudoButton type="button" variant="outline" size="small" isDisabled={busy}
                         onClick={() => save({ action: "reviewFact", id: fact.id, status: "confirmed" })}>
-                        <Check size={15}/>Confirm bullet
+                        <Check size={15} />Confirm bullet
                     </SudoButton>}
                 </div>
             </details>
-            <button type="button" className="cp-link" disabled={busy} onClick={edit}><Pencil size={14}/>Edit bullet</button>
+            <button type="button" className="cp-link" disabled={busy} onClick={edit}><Pencil size={14} />Edit bullet</button>
         </div>
     </li>;
 }
@@ -118,7 +120,7 @@ export function Highlights({ facts, library, edit, ...controls }: Controls & {
     return <>
         <div className="cp-row cp-count">
             <div><h2>Highlights</h2><span role="status">{facts.filter(f => f.status === "confirmed").length} of {facts.length} confirmed</span></div>
-            <SudoButton type="button" isDisabled={controls.busy} onClick={() => edit()}><Plus size={16}/>Add bullet</SudoButton>
+            <SudoButton type="button" isDisabled={controls.busy} onClick={() => edit()}><Plus size={16} />Add bullet</SudoButton>
         </div>
         {!facts.length ? <p>Describe a contribution or result, then confirm it to use it in resumes.</p> : <>
             <div className="cp-filters" role="group" aria-label="Highlight review status">
@@ -127,14 +129,14 @@ export function Highlights({ facts, library, edit, ...controls }: Controls & {
             </div>
             <div className="cp-row cp-search">
                 <input type="search" aria-label="Search highlights" value={query} placeholder="Search highlights"
-                    onChange={e => search(e.target.value)}/>
+                    onChange={e => search(e.target.value)} />
                 {!!terms.length && <SudoNativeSelect value={active} aria-label="Filter by skill" onChange={e => filter(e.currentTarget.value)}>
                     <option value="">All skills & keywords</option>
                     {terms.map(t => <option key={t} value={t}>{t}</option>)}
                 </SudoNativeSelect>}
             </div>
             {!shown.length && <p role="status">No matching highlights in this group.</p>}
-            <ul className="cp-bullets">{shown.map(f => <Highlight {...controls} key={f.id} fact={f} library={library} edit={() => edit(f)}/>)}</ul>
+            <ul className="cp-bullets">{shown.map(f => <Highlight {...controls} key={f.id} fact={f} library={library} edit={() => edit(f)} />)}</ul>
         </>}
     </>;
 }

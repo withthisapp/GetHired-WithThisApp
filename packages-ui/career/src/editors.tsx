@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Editors
@@ -35,13 +35,13 @@ export function Actions({ label, cancel, save, busy, remove }: Controls & { labe
         <p role="alert">{remove.action === "deleteExperience"
             ? "Delete this experience and all its bullets? This cannot be undone."
             : remove.action === "deleteTag" ? "Remove this tag and its aliases from every bullet? This cannot be undone."
-            : "Delete this bullet? This cannot be undone."}</p>
+                : "Delete this bullet? This cannot be undone."}</p>
         <SudoButton type="button" variant="ghost" onClick={() => setDeleting(false)}>Keep</SudoButton>
         <SudoButton type="button" variant="destructive" isDisabled={busy} onClick={() => save(remove)}>Delete permanently</SudoButton>
     </div>;
     return <div className="cp-actions">
         {remove && <SudoButton type="button" variant="ghost" className="cp-remove" isDisabled={busy}
-            onClick={() => setDeleting(true)}><Trash2 size={15}/>Delete</SudoButton>}
+            onClick={() => setDeleting(true)}><Trash2 size={15} />Delete</SudoButton>}
         {cancel && <SudoButton type="button" variant="ghost" isDisabled={busy} onClick={cancel}>Cancel</SudoButton>}
         <SudoButton type="submit" isDisabled={busy}>{label}</SudoButton>
     </div>;
@@ -83,44 +83,44 @@ export function ExperienceEditor({ item, entries, initialKind, hasBullets, revie
         {linked && <small>Unlink related projects before changing this section.</small>}
         {hasBullets && <small>Only work and projects support bullets.</small>}
         <label>{project ? "Project name" : school ? "Degree" : certificate ? "Certificate name" : "Job title"}
-            <input name="title" required maxLength={150} pattern=".*\S.*" defaultValue={item?.title}/>
+            <input name="title" required maxLength={150} pattern=".*\S.*" defaultValue={item?.title} />
         </label>
         <label>{school ? "School" : certificate ? "Issuer" : project ? "Organization (optional for independent projects)" : "Organization"}
-            <input name="organization" required={!project} maxLength={150} pattern=".*\S.*" defaultValue={item?.organization ?? ""}/>
+            <input name="organization" required={!project} maxLength={150} pattern=".*\S.*" defaultValue={item?.organization ?? ""} />
         </label>
-        {(kind === "work" || school) && <label>Location<input name="location" maxLength={150} defaultValue={item?.location}/></label>}
+        {(kind === "work" || school) && <label>Location<input name="location" maxLength={150} defaultValue={item?.location} /></label>}
         {project && <>
-            <label>Project role<input name="role" maxLength={150} defaultValue={item?.role}/></label>
+            <label>Project role<input name="role" maxLength={150} defaultValue={item?.role} /></label>
             {!!work.length && <label>Related work experience
                 <SudoNativeSelect name="workId" defaultValue={item?.workId ?? ""}>
                     <option value="">None</option>
                     {work.map(e => <option key={e.id} value={e.id}>{e.organization} · {e.title}</option>)}
                 </SudoNativeSelect>
             </label>}
-            <label>Technologies<input name="keywords" defaultValue={item?.keywords?.join(", ")}/></label>
+            <label>Technologies<input name="keywords" defaultValue={item?.keywords?.join(", ")} /></label>
         </>}
         {school && <>
-            <label>Field of study<input name="area" maxLength={150} defaultValue={item?.area}/></label>
-            <label>GPA or score<input name="score" maxLength={150} defaultValue={item?.score}/></label>
-            <label>Courses (one per line)<textarea name="courses" defaultValue={item?.courses?.join("\n")}/></label>
+            <label>Field of study<input name="area" maxLength={150} defaultValue={item?.area} /></label>
+            <label>GPA or score<input name="score" maxLength={150} defaultValue={item?.score} /></label>
+            <label>Courses (one per line)<textarea name="courses" defaultValue={item?.courses?.join("\n")} /></label>
         </>}
-        {(project || certificate) && <label>URL<input name="url" type="url" pattern="https?://.+" maxLength={1000} defaultValue={item?.url}/></label>}
-        {(project || kind === "work") && <label>Summary<textarea name="summary" maxLength={2000} defaultValue={item?.summary}/></label>}
+        {(project || certificate) && <label>URL<input name="url" type="url" pattern="https?://.+" maxLength={1000} defaultValue={item?.url} /></label>}
+        {(project || kind === "work") && <label>Summary<textarea name="summary" maxLength={2000} defaultValue={item?.summary} /></label>}
         <div className="cp-fields">
             <label>{certificate ? "Issue month (optional)" : "Start month (optional)"}
-                <input type="month" name="start" min="1000-01" max="9999-12" value={start} onChange={e => setStart(e.target.value)}/>
+                <input type="month" name="start" min="1000-01" max="9999-12" value={start} onChange={e => setStart(e.target.value)} />
             </label>
             <label>End month (optional)
                 <input type="month" name="end" min={start || "1000-01"} max="9999-12" disabled={current && !certificate}
-                    defaultValue={item?.end === "present" ? "" : item?.end}/>
+                    defaultValue={item?.end === "present" ? "" : item?.end} />
             </label>
         </div>
         {!certificate && <label className="cp-check">
-            <input type="checkbox" checked={current} onChange={e => setCurrent(e.target.checked)}/>Current
+            <input type="checkbox" checked={current} onChange={e => setCurrent(e.target.checked)} />Current
         </label>}
         {hasBullets && <p>Changes to this experience require its confirmed bullets to be reviewed again.</p>}
         <Actions {...controls} label={reviewAnswer ? "Review answer" : item ? "Save changes" : "Save experience"}
-            remove={!reviewAnswer && item ? { action: "deleteExperience", id: item.id } : undefined}/>
+            remove={!reviewAnswer && item ? { action: "deleteExperience", id: item.id } : undefined} />
     </form>;
 }
 
@@ -140,8 +140,10 @@ export function FactEditor({ item, owner, library, ...controls }: Controls & { i
             return;
         }
         const data = new FormData(event.currentTarget);
-        const fields = { statement: String(data.get("statement")), tags,
-            source: { type: source, reference: String(data.get("reference")) } };
+        const fields = {
+            statement: String(data.get("statement")), tags,
+            source: { type: source, reference: String(data.get("reference")) }
+        };
         controls.save(item ? { action: "editFact", id: item.id, fields } :
             { action: "addFact", experienceId: owner.id, fields });
     }}>
@@ -153,7 +155,7 @@ export function FactEditor({ item, owner, library, ...controls }: Controls & { i
             <label htmlFor="cp-statement">Bullet point</label>
             <textarea id="cp-statement" name="statement" required rows={3} maxLength={1500} defaultValue={item?.statement}
                 placeholder="Describe one thing you did in your own words."
-                onChange={e => e.currentTarget.setCustomValidity(e.target.value.trim() ? "" : "Enter a bullet point.")}/>
+                onChange={e => e.currentTarget.setCustomValidity(e.target.value.trim() ? "" : "Enter a bullet point.")} />
         </div>
         <fieldset className="cp-tag-fields">
             <legend>Tags (optional)</legend>
@@ -170,9 +172,9 @@ export function FactEditor({ item, owner, library, ...controls }: Controls & { i
                         input.setRangeText(text.replace(/[\r\n]+/g, ", "), input.selectionStart!, input.selectionEnd!, "end");
                         setValues({ ...values, [type]: input.value });
                     }}
-                    aria-describedby={problem ? "cp-tags-error" : "cp-tags-help"} aria-invalid={!!problem}/>
+                    aria-describedby={problem ? "cp-tags-error" : "cp-tags-help"} aria-invalid={!!problem} />
                 <datalist id={"cp-options-" + type}>
-                    {library.filter(t => t.type === type).map(t => <option key={t.id} value={t.name}/>)}
+                    {library.filter(t => t.type === type).map(t => <option key={t.id} value={t.name} />)}
                 </datalist>
             </label>)}
             {problem && <small id="cp-tags-error" className="cp-error" role="alert">{problem}</small>}
@@ -188,12 +190,12 @@ export function FactEditor({ item, owner, library, ...controls }: Controls & { i
             </div>
             <label>Source reference{source === "personal" ? " (optional)" : ""}
                 <input name="reference" maxLength={500} required={source !== "personal"} pattern=".*\S.*"
-                    placeholder="Private note or page number" defaultValue={item?.source.reference}/>
+                    placeholder="Private note or page number" defaultValue={item?.source.reference} />
             </label>
         </div>
         <p>{item ? "Changing the text or source requires a new review. Editing tags keeps your review." :
             "Confirm this bullet after saving to use it in resumes and answers."}</p>
         <Actions {...controls} label={item ? "Save changes" : "Save bullet"}
-            remove={item && { action: "deleteFact", id: item.id }}/>
+            remove={item && { action: "deleteFact", id: item.id }} />
     </form>;
 }

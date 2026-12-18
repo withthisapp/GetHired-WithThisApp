@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Root
  * @description Settings
@@ -15,8 +15,8 @@ export default function Settings({ browser, settings, tasks, update }: {
     browser: BrowserAPI; settings: SettingsAPI; tasks: TaskState; update?: UpdateState;
 }) {
     return <SettingsPage settings={settings} limit={tasks.limit} changeLimit={limit => browser.task({ action: "limit", limit })}>
-        <Accounts browser={browser}/>
+        <Accounts browser={browser} />
         {update && <Updates key={update.target} browser={browser} state={update}
-            busy={tasks.items.some(t => t.status === "queued" || t.status === "running")}/>}
+            busy={tasks.items.some(t => t.status === "queued" || t.status === "running")} />}
     </SettingsPage>;
 }

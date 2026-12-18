@@ -1,12 +1,14 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Career
  * @namespace Root
  * @description Questions
  */
 
-import { conversationBullet, questionLimit, updateSchema, type CareerAPI, type CareerChange, type CareerFact,
-    type CareerProfile, type Experience, type ProfileQuestion } from "@get-hired/career-profile";
+import {
+    conversationBullet, questionLimit, updateSchema, type CareerAPI, type CareerChange, type CareerFact,
+    type CareerProfile, type Experience, type ProfileQuestion
+} from "@get-hired/career-profile";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { ArrowLeft, Check, MessagesSquare, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -41,19 +43,27 @@ function answerFor(profile: CareerProfile, change: CareerChange): Proposal {
     if (change.action === "editExperience" || change.action === "addExperience") {
         const current = change.action === "editExperience" ? profile.experiences.find(e => e.id === change.id) : undefined;
         const count = profile.facts.filter(f => f.experienceId === current?.id && f.status === "confirmed").length;
-        return { change, before: current && describe(current), after: describe(change.fields),
-            note: count ? count + (count === 1 ? " confirmed bullet" : " confirmed bullets") + " will need review again before use." : "This saves the experience to your profile." };
+        return {
+            change, before: current && describe(current), after: describe(change.fields),
+            note: count ? count + (count === 1 ? " confirmed bullet" : " confirmed bullets") + " will need review again before use." : "This saves the experience to your profile."
+        };
     }
-    if (change.action === "addFact") return { change, after: change.fields.statement,
-        note: "This adds a conversation bullet. Review it separately before using it in a resume." };
+    if (change.action === "addFact") return {
+        change, after: change.fields.statement,
+        note: "This adds a conversation bullet. Review it separately before using it in a resume."
+    };
     if (change.action === "reviewFact" || change.action === "editFact") {
         const fact = profile.facts.find(f => f.id === change.id)!;
         const before = statuses[fact.status] + " · " + fact.statement;
-        if (change.action === "reviewFact") return { change, before, after: statuses[change.status] + " · " + fact.statement,
+        if (change.action === "reviewFact") return {
+            change, before, after: statuses[change.status] + " · " + fact.statement,
             note: change.status === "confirmed" ? "This allows the bullet to be used in resumes and answers." :
-                "The bullet stays on file and will be excluded from future drafts." };
-        return { change, before, after: "Needs review · " + change.fields.statement,
-            note: "The original source note and tags stay in place. Review the revised bullet before using it." };
+                "The bullet stays on file and will be excluded from future drafts."
+        };
+        return {
+            change, before, after: "Needs review · " + change.fields.statement,
+            note: "The original source note and tags stay in place. Review the revised bullet before using it."
+        };
     }
     throw new Error("Unsupported answer");
 }
@@ -70,7 +80,7 @@ function BulletAnswer({ profile, role, fact, propose }: {
     }}>
         <label>{fact ? "Revised bullet" : "Your answer"}
             <textarea rows={4} required maxLength={1500} value={text} onChange={e => setText(e.target.value)}
-                placeholder="Describe the work in your own words."/>
+                placeholder="Describe the work in your own words." />
         </label>
         <div className="cp-actions">
             {fact && statement === fact.statement && <>
@@ -94,11 +104,11 @@ function DateAnswer({ role, propose }: { role: Experience; propose: (change: Car
         propose({ action: "editExperience", id, fields: { ...fields, start, end } });
     }}>
         <div className="cp-fields">
-            <label>Start month<input type="month" min="1000-01" max="9999-12" value={start} onChange={e => setStart(e.target.value)}/></label>
+            <label>Start month<input type="month" min="1000-01" max="9999-12" value={start} onChange={e => setStart(e.target.value)} /></label>
             <label>End month<input name="end" type="month" min={start || "1000-01"} max="9999-12"
-                disabled={current} defaultValue={role.end === "present" ? "" : role.end}/></label>
+                disabled={current} defaultValue={role.end === "present" ? "" : role.end} /></label>
         </div>
-        <label className="cp-check"><input type="checkbox" checked={current} onChange={e => setCurrent(e.target.checked)}/>Current</label>
+        <label className="cp-check"><input type="checkbox" checked={current} onChange={e => setCurrent(e.target.checked)} />Current</label>
         <div className="cp-actions"><SudoButton type="submit">Review answer</SudoButton></div>
     </form>;
 }
@@ -132,7 +142,7 @@ function Question({ question, profile, confirm, busy, skip, reviewing }: {
             <p>{proposal.note}</p>
             <div className="cp-actions">
                 <SudoButton type="button" variant="ghost" isDisabled={busy} onClick={() => setProposal(undefined)}>Back to answer</SudoButton>
-                <SudoButton type="button" isDisabled={busy} onClick={() => confirm(proposal.change)}><Check size={16}/>Confirm update</SudoButton>
+                <SudoButton type="button" isDisabled={busy} onClick={() => confirm(proposal.change)}><Check size={16} />Confirm update</SudoButton>
             </div>
         </>}
         <div hidden={!!proposal}>
@@ -142,16 +152,16 @@ function Question({ question, profile, confirm, busy, skip, reviewing }: {
                     const item = profile.facts.find(f => f.id === id);
                     const owner = profile.experiences.find(e => e.id === (item?.experienceId ?? id))!;
                     return <label key={id} className="cp-check">
-                        <input type="radio" name="record" checked={id === target} onChange={() => { setTarget(id); setWarning(""); }}/>
+                        <input type="radio" name="record" checked={id === target} onChange={() => { setTarget(id); setWarning(""); }} />
                         <span>{describe(owner)}{item && <small>{statuses[item.status]} · {item.statement}</small>}</span>
                     </label>;
                 })}
             </fieldset> : role && <p className="cp-context">{describe(role)}</p>}
             {warning && <p role="alert" className="cp-error">{warning}</p>}
-            {dates && role ? <DateAnswer key={target} role={role} propose={propose}/> :
+            {dates && role ? <DateAnswer key={target} role={role} propose={propose} /> :
                 question.kind === "first" ? <ExperienceEditor entries={profile.experiences}
-                    hasBullets={false} save={propose} busy={busy} reviewAnswer/> :
-                <BulletAnswer key={target} profile={profile} role={role!} fact={fact} propose={propose}/>}
+                    hasBullets={false} save={propose} busy={busy} reviewAnswer /> :
+                    <BulletAnswer key={target} profile={profile} role={role!} fact={fact} propose={propose} />}
             <button className="cp-link" type="button" onClick={skip}>Skip for now</button>
         </div>
     </div>;
@@ -192,7 +202,7 @@ function CheckBullets({ profile, career, done }: {
             <legend>Choose the exact text to send</legend>
             {bullets.map(f => <label key={f.id} className="cp-check">
                 <input type="checkbox" checked={ids.includes(f.id)} disabled={!ids.includes(f.id) && ids.length >= questionLimit}
-                    onChange={e => setIds(e.target.checked ? [...ids, f.id] : ids.filter(id => id !== f.id))}/>
+                    onChange={e => setIds(e.target.checked ? [...ids, f.id] : ids.filter(id => id !== f.id))} />
                 <span>{f.statement}</span>
             </label>)}
         </fieldset>
@@ -247,29 +257,29 @@ export function ProfileAgent({ career, profile, open, toggle, confirm, busy }: {
             issues.get(q.kind)!.push(q);
         }
         return <section ref={launcher} className="cp-agent">
-            <h2><MessagesSquare size={18}/>Profile Agent</h2>
+            <h2><MessagesSquare size={18} />Profile Agent</h2>
             {!ready ? <p>Checking your profile locally…</p> : local.error ? <p role="alert">{local.error}</p> :
                 !queue.length ? <p>{all.length ? "You have skipped questions." : "No gaps found by local checks."}</p> :
-                <div className="cp-issues">
-                    {Array.from(issues, ([kind, items]) => {
-                        const names = new Set(items.map(q => {
-                            const id = profile.facts.find(f => f.id === q.target)?.experienceId ?? q.target;
-                            return profile.experiences.find(e => e.id === id)?.title;
-                        }));
-                        return <button key={kind} type="button" disabled={busy} onClick={() => { setPriority(kind); toggle(true); }}>
-                            <span><strong>{issueNames[kind]}</strong>
-                                <small>{kind === "first" ? "Add your first job or project with guidance." :
-                                    [...names].slice(0, 2).join(", ") + (names.size > 2 ? " +" + (names.size - 2) + " more" : "")}</small></span>
-                            {kind !== "first" && <b>{items.length}</b>}
-                        </button>;
-                    })}
-                </div>}
+                    <div className="cp-issues">
+                        {Array.from(issues, ([kind, items]) => {
+                            const names = new Set(items.map(q => {
+                                const id = profile.facts.find(f => f.id === q.target)?.experienceId ?? q.target;
+                                return profile.experiences.find(e => e.id === id)?.title;
+                            }));
+                            return <button key={kind} type="button" disabled={busy} onClick={() => { setPriority(kind); toggle(true); }}>
+                                <span><strong>{issueNames[kind]}</strong>
+                                    <small>{kind === "first" ? "Add your first job or project with guidance." :
+                                        [...names].slice(0, 2).join(", ") + (names.size > 2 ? " +" + (names.size - 2) + " more" : "")}</small></span>
+                                {kind !== "first" && <b>{items.length}</b>}
+                            </button>;
+                        })}
+                    </div>}
             <div className="cp-row">
                 <SudoButton type="button" size="small" isDisabled={busy || !ready} onClick={() => { setPriority(undefined); toggle(true); }}>
                     {current?.kind === "first" ? "Start with guidance" : queue.length ? "Review questions (" + queue.length + ")" : "Open profile check"}</SudoButton>
                 {profile.facts.some(f => f.status === "confirmed") &&
                     <button type="button" className="cp-link" disabled={busy || !ready} onClick={() => { setPriority(undefined); setChoosing(true); toggle(true); }}>
-                        <Sparkles size={14}/>AI review</button>}
+                        <Sparkles size={14} />AI review</button>}
             </div>
         </section>;
     }
@@ -282,7 +292,7 @@ export function ProfileAgent({ career, profile, open, toggle, confirm, busy }: {
                 toggle(false);
                 requestAnimationFrame(() => launcher.current?.querySelector("button")?.focus());
             }}>
-                <ArrowLeft size={15}/>Back to profile</button>
+                <ArrowLeft size={15} />Back to profile</button>
         </div>
         {choosing ? <CheckBullets career={career} profile={profile} done={items => {
             setChoosing(false);
@@ -290,7 +300,7 @@ export function ProfileAgent({ career, profile, open, toggle, confirm, busy }: {
             setExtra(prev => [...items, ...prev.filter(q => !items.some(item => keyFor(item) === keyFor(q)))]);
             setSkipped(prev => prev.filter(key => !items.some(item => keyFor(item) === key)));
             setNote(items.length ? "New questions from your selected bullets." : "No additional questions found.");
-        }}/> : !ready ? <p role="status">Checking your profile locally…</p> :
+        }} /> : !ready ? <p role="status">Checking your profile locally…</p> :
             local.error ? <div role="alert">{local.error} <button type="button" className="cp-link"
                 onClick={() => setRetry(n => n + 1)}>Retry</button></div> : <>
                 {note && <p role="status">{note}</p>}
@@ -299,7 +309,7 @@ export function ProfileAgent({ career, profile, open, toggle, confirm, busy }: {
                     <div onInput={() => setEditing(true)}>
                         <Question key={revision + keyFor(current)} question={current} profile={profile} busy={busy}
                             confirm={confirm} skip={() => { setEditing(false); setSkipped([...skipped, keyFor(current)]); }}
-                            reviewing={() => setEditing(true)}/>
+                            reviewing={() => setEditing(true)} />
                     </div>
                 </> : <p role="status">No more questions for now.</p>}
                 {!editing && <div className="cp-row cp-more">
@@ -307,7 +317,7 @@ export function ProfileAgent({ career, profile, open, toggle, confirm, busy }: {
                         onClick={() => setSkipped([])}>Revisit skipped questions</button>}
                     {profile.facts.some(f => f.status === "confirmed") &&
                         <SudoButton type="button" variant="outline" isDisabled={busy} onClick={() => setChoosing(true)}>
-                            <Sparkles size={15}/>Check bullets with AI</SudoButton>}
+                            <Sparkles size={15} />Check bullets with AI</SudoButton>}
                 </div>}
             </>}
     </section>;

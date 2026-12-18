@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main_Application
  * @description Memory
@@ -35,8 +35,10 @@ export function learnSiteChanges(store: Store, entries: { field: Field; value: s
             const target = memoryTarget(field, answers, scope, job?.id, job, policy.mapping);
             if (!target) continue;
             const status = store.rememberAnswer(target.previous?.question ?? field.label, value, false,
-                scope === "job" ? job?.id : undefined, { learn: true, company: target.company, condition: target.condition,
-                    lifetime: memoryAdvice(field, policy.mapping).duration });
+                scope === "job" ? job?.id : undefined, {
+                    learn: true, company: target.company, condition: target.condition,
+                lifetime: memoryAdvice(field, policy.mapping).duration
+            });
             if (status === "conflict") conflicts++;
             if (status === "saved") learned++;
         }
@@ -85,7 +87,9 @@ export function planSave(store: Store, field: Field, mapping: Mapping | undefine
             if (!canReplaceContact()) throw new AssistantError(stale);
             store.saveDetails({ ...store.readDetails(), [contact]: value.trim() });
         } else if (target) store.rememberAnswer(target.previous?.question ?? field.label, value, policy.review,
-            remember === "job" ? jobId : undefined, { company: target.company, condition: target.condition,
-                lifetime: request.lifetime, expected });
+            remember === "job" ? jobId : undefined, {
+                company: target.company, condition: target.condition,
+            lifetime: request.lifetime, expected
+        });
     };
 }

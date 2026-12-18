@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package UI Workspace
  * @namespace Application
  * @description Form
@@ -43,7 +43,7 @@ export function ApplicationForm(props: FormProps) {
             {!!(complete + fields.length) && <>
                 <div className="ga-row"><strong>This step</strong><span>{complete} / {complete + fields.length} complete</span></div>
                 {session && <small>{session.filled} filled by autofill across steps · {values.length} ready now</small>}
-                <progress aria-label="Fields complete" max={complete + fields.length} value={complete}/>
+                <progress aria-label="Fields complete" max={complete + fields.length} value={complete} />
                 <small>{requiredDone} / {requiredDone + required} required complete · {required} required left · {fields.length - required} optional left</small>
                 <small>{manual} on site · {prepared.filter(p => p.policy.review).length} to confirm · {fields.filter(f => f.unverified).length} unverified</small>
             </>}
@@ -132,8 +132,8 @@ export function ApplicationForm(props: FormProps) {
                 <small>{job.employer} · {job.location} · {group.length} related {group.length === 1 ? "question" : "questions"}</small>
                 {issue && <p role="alert">{issue} · Check My details.</p>}
                 <small>Check the job country. Leave the combined answer blank if you answered both periods. Enable automatic filling to reuse across jobs.</small>
-                <input type="hidden" name="countryName" value={country}/>
-                <CountryFields row={row ?? {}}/>
+                <input type="hidden" name="countryName" value={country} />
+                <CountryFields row={row ?? {}} />
                 <SudoButton type="submit" size="small">{row ? "Update country preferences" : "Save country preferences"}</SudoButton>
             </form>;
         })}
@@ -162,44 +162,47 @@ export function ApplicationForm(props: FormProps) {
         </div>}
         {loading ? <p>Loading page…</p> : scanError ? <p>Could not scan this page.</p> :
             session && !fields.length && !busy ? <p>{scan?.resume ? "Check the resume attachment." : "No empty supported fields. Check the page before submitting."}</p> :
-            !fields.length && !adding.length && !scan?.resume ? <div className="ga-empty"><h3>No empty fields found</h3>
-                <p>Open an application form or analyze a job description in Job &amp; resume.</p></div> :
-            !shown.length && fields.length ? <button type="button" className="ga-link" onClick={() => filterBy("all")}>
-                No more questions in this view. Show all remaining fields</button> :
-            shown.map(({ field, policy, rule, prompt, group, index, entries, value, saved, plan, staleDate }, i) =>
-                <div key={field.id}>
-                    {!!entries.length && shown.findIndex(p => p.group === group) === i &&
-                        <label className="ga-source">{field.section} row {(field.row ?? 0) + 1}
-                            <select disabled={busy} value={entries[index] ? index : -1} onChange={event => {
-                                const index = Number(event.target.value);
-                                const next = { ...edits };
-                                for (const p of prepared) if (p.group === group) delete next[p.field.id];
-                                update({ rows: { ...rows, [group]: index }, edits: next });
-                            }}>
-                                <option value={-1}>Enter manually</option>
-                                {entries.map((e, n) => <option key={n} value={n}>{e.title} · {e.organization || e.start}</option>)}
-                            </select>
-                        </label>}
-                    {rule && <small>{rule.reason} · {rule.skip && settings?.reuse && edits[field.id] === undefined ? "Skipped · Not currently employed here" : rule.value && settings?.reuse ? "Ready to fill" : "Review in My details"}</small>}
-                    {contextKind(field) && <button type="button" className="ga-link" onClick={openDetails}>Manage automatic answers</button>}
-                    {prompt && job && details && !Object.hasOwn(remember, field.id) ?
-                        <RuleAnswer field={field} prompt={prompt} job={job} details={details} draft={draft} update={update}
-                            busy={busy} run={run} reuse={settings?.reuse}/> :
-                    <Suggestion key={job?.id} field={field} policy={policy} value={value} jobId={job?.id} employer={job?.employer}
-                        saved={saved} plan={plan} staleDate={staleDate} edited={edits[field.id] !== undefined}
-                        setRemember={scope => update({ remember: { ...remember, [field.id]: scope },
-                            memory: { ...draft.memory, [field.id]: {} } })}
-                        setOptions={options => update({ memory: { ...draft.memory, [field.id]: { ...draft.memory[field.id], ...options } } })}
-                        setEdit={(text, generated) => update({
-                            ...(generated && !Object.hasOwn(remember, field.id) ? { remember: { ...remember, [field.id]: undefined } } : {}),
-                            edits: { ...edits, [field.id]: text },
-                            memory: { ...draft.memory, [field.id]: { ...draft.memory[field.id], replace: undefined } } })}
-                        busy={busy} run={run} openDetails={openDetails}/>}
-                    {prompt && Object.hasOwn(remember, field.id) && <button type="button" className="ga-link" disabled={busy} onClick={() => {
-                        const next = { ...remember };
-                        delete next[field.id];
-                        update({ remember: next });
-                    }}>Create a reusable rule</button>}
-                </div>)}
+                !fields.length && !adding.length && !scan?.resume ? <div className="ga-empty"><h3>No empty fields found</h3>
+                    <p>Open an application form or analyze a job description in Job &amp; resume.</p></div> :
+                    !shown.length && fields.length ? <button type="button" className="ga-link" onClick={() => filterBy("all")}>
+                        No more questions in this view. Show all remaining fields</button> :
+                        shown.map(({ field, policy, rule, prompt, group, index, entries, value, saved, plan, staleDate }, i) =>
+                            <div key={field.id}>
+                                {!!entries.length && shown.findIndex(p => p.group === group) === i &&
+                                    <label className="ga-source">{field.section} row {(field.row ?? 0) + 1}
+                                        <select disabled={busy} value={entries[index] ? index : -1} onChange={event => {
+                                            const index = Number(event.target.value);
+                                            const next = { ...edits };
+                                            for (const p of prepared) if (p.group === group) delete next[p.field.id];
+                                            update({ rows: { ...rows, [group]: index }, edits: next });
+                                        }}>
+                                            <option value={-1}>Enter manually</option>
+                                            {entries.map((e, n) => <option key={n} value={n}>{e.title} · {e.organization || e.start}</option>)}
+                                        </select>
+                                    </label>}
+                                {rule && <small>{rule.reason} · {rule.skip && settings?.reuse && edits[field.id] === undefined ? "Skipped · Not currently employed here" : rule.value && settings?.reuse ? "Ready to fill" : "Review in My details"}</small>}
+                                {contextKind(field) && <button type="button" className="ga-link" onClick={openDetails}>Manage automatic answers</button>}
+                                {prompt && job && details && !Object.hasOwn(remember, field.id) ?
+                                    <RuleAnswer field={field} prompt={prompt} job={job} details={details} draft={draft} update={update}
+                                        busy={busy} run={run} reuse={settings?.reuse} /> :
+                                    <Suggestion key={job?.id} field={field} policy={policy} value={value} jobId={job?.id} employer={job?.employer}
+                                        saved={saved} plan={plan} staleDate={staleDate} edited={edits[field.id] !== undefined}
+                                        setRemember={scope => update({
+                                            remember: { ...remember, [field.id]: scope },
+                                            memory: { ...draft.memory, [field.id]: {} }
+                                        })}
+                                        setOptions={options => update({ memory: { ...draft.memory, [field.id]: { ...draft.memory[field.id], ...options } } })}
+                                        setEdit={(text, generated) => update({
+                                            ...(generated && !Object.hasOwn(remember, field.id) ? { remember: { ...remember, [field.id]: undefined } } : {}),
+                                            edits: { ...edits, [field.id]: text },
+                                            memory: { ...draft.memory, [field.id]: { ...draft.memory[field.id], replace: undefined } }
+                                        })}
+                                        busy={busy} run={run} openDetails={openDetails} />}
+                                {prompt && Object.hasOwn(remember, field.id) && <button type="button" className="ga-link" disabled={busy} onClick={() => {
+                                    const next = { ...remember };
+                                    delete next[field.id];
+                                    update({ remember: next });
+                                }}>Create a reusable rule</button>}
+                            </div>)}
     </>;
 }

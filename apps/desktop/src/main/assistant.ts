@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Desktop
  * @namespace Main
  * @description Assistant
@@ -81,8 +81,12 @@ export function createAssistant(active: () => WebContents | undefined, key: () =
                 check();
                 if (!job || job.report.selection.revision !== store.revision()) throw new AssistantError("Reopen the job to prepare a current application.");
                 const currentProfile = snapshot();
-                return { kind: "report", report: job.report, materials: { ...job, history: applicationHistory(currentProfile, job),
-                    skills: currentProfile.tags.filter(t => job.report.selection.skills.includes(t.id)).map(t => t.name) } };
+                return {
+                    kind: "report", report: job.report, materials: {
+                        ...job, history: applicationHistory(currentProfile, job),
+                        skills: currentProfile.tags.filter(t => job.report.selection.skills.includes(t.id)).map(t => t.name)
+                    }
+                };
             }
             if (request.action === "load") {
                 const job = store.application(request.jobId);
@@ -113,8 +117,10 @@ export function createAssistant(active: () => WebContents | undefined, key: () =
                 }
                 const history = scan.add.length || scan.fields.length ?
                     applicationHistory(snapshot()) : undefined;
-                return { kind: "fields", ...scan, ...learning, history,
-                    settings: { autoStart, autoNext, upload, reuse, learn } };
+                return {
+                    kind: "fields", ...scan, ...learning, history,
+                    settings: { autoStart, autoNext, upload, reuse, learn }
+                };
             }
             if (!["analyze", "refresh", "prepare"].includes(request.action)) {
                 if (pending) throw new AssistantError("Wait for the current request to finish.");
@@ -179,10 +185,12 @@ export function createAssistant(active: () => WebContents | undefined, key: () =
                 availableSources: () => {
                     const profile = snapshot();
                     const roles = profile.experiences.filter(e => e.kind === "work");
-                    return { details: Object.keys(store.readDetails()).length > 0,
+                    return {
+                        details: Object.keys(store.readDetails()).length > 0,
                         history: roles.some(e => e.end === "present"),
                         calculation: !!roles.length && roles.every(e => !!e.start && !!e.end),
-                        evidence: profile.facts.some(f => f.status === "confirmed") };
+                        evidence: profile.facts.some(f => f.status === "confirmed")
+                    };
                 },
                 savedQuestions: () => store.preferences().reuse ? store.answers().filter(semanticCandidate)
                     .map(({ id, question }) => ({ id, question })) : [],
@@ -209,8 +217,10 @@ export function createAssistant(active: () => WebContents | undefined, key: () =
             const result = await execute();
             return result.kind === "filled" && saveFailed ? { ...result, saveFailed } : result;
         } catch (error) {
-            return { kind: "error", message: error instanceof AssistantError ? error.message :
-                "Could not read the page or validate the response. Try again." };
+            return {
+                kind: "error", message: error instanceof AssistantError ? error.message :
+                    "Could not read the page or validate the response. Try again."
+            };
         } finally {
             if (pending === controller) pending = undefined;
         }

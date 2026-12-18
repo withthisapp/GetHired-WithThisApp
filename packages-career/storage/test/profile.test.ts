@@ -1,5 +1,5 @@
 /**
- * @author GetHired Contributers
+ * @author GetHired Contributors
  * @package Career Storage
  * @namespace Test
  * @description Profile Test
@@ -132,8 +132,12 @@ test("only the current confirmed statement enters resume evidence, without priva
     assert.deepEqual(resumeEvidence(retagged, skill("distributed  SYSTEMS")), resumeEvidence(retagged));
     assert.deepEqual(resumeEvidence(retagged, tech("Redis")).experiences, []);
     assert.deepEqual(resumeEvidence(retagged, tech("C")).experiences, []);
-    const newSource = commit({ action: "editFact", id, fields: { ...fields,
-        source: { ...fields.source, reference: "Revised notes" } } });
+    const newSource = commit({
+        action: "editFact", id, fields: {
+            ...fields,
+            source: { ...fields.source, reference: "Revised notes" }
+        }
+    });
     assert.equal(newSource.facts[0].status, "unconfirmed");
     for (const status of ["disputed", "rejected"] as const) {
         const reviewed = commit({ action: "reviewFact", id, status });
@@ -154,7 +158,7 @@ test("only the current confirmed statement enters resume evidence, without priva
 test("pagination keeps a heading with its first bullet and exposes overflow without dropping text", () => {
     const page = sheet(classic);
     const rows = [{ style: "body", text: "a" }, { style: "title", text: "b", keep: true },
-        { style: "bullet", text: "<br>" }] as const;
+    { style: "bullet", text: "<br>" }] as const;
     const plan = paginate([...rows], [page.room - 15, 10, 10], page);
     assert.deepEqual(plan.pages, [rows.slice(0, 1), rows.slice(1)]);
     const short = paginate([...rows, rows[2]], [page.room - 25, 10, 10, 10], page);
@@ -197,19 +201,25 @@ test("job history includes omitted employers and expires with its evidence", t =
     assert.equal(store.preferences().reuse, false);
     store.savePreferences({ ...store.preferences(), pages: 1 });
     for (const organization of ["A", "B"]) {
-        assert.ok(store.update({ revision: store.revision(),
-            change: { action: "addExperience", fields: { ...role, organization } } }).ok);
+        assert.ok(store.update({
+            revision: store.revision(),
+            change: { action: "addExperience", fields: { ...role, organization } }
+        }).ok);
     }
     const profile = store.read();
     const selection = newVersion(profile, store.preferences());
     selection.entries = selection.entries.slice(0, 1);
-    const job = store.saveApplication({ id: "a".repeat(64), description: role.title, employer: "", host: "example.org",
-        report: { selection, ranking: [], title: role.title, bullets: [], requirements: [], resume: "" }, answers: [] });
+    const job = store.saveApplication({
+        id: "a".repeat(64), description: role.title, employer: "", host: "example.org",
+        report: { selection, ranking: [], title: role.title, bullets: [], requirements: [], resume: "" }, answers: []
+    });
     assert.equal(store.application(job.id)?.report.selection.pages, 1);
     assert.equal(compose(selection, profile, {}).entries.length, 1);
     assert.equal(applicationHistory(profile, job).length, 2);
-    assert.ok(store.update({ revision: store.revision(),
-        change: { action: "deleteExperience", id: profile.experiences[0].id } }).ok);
+    assert.ok(store.update({
+        revision: store.revision(),
+        change: { action: "deleteExperience", id: profile.experiences[0].id }
+    }).ok);
     assert.equal(store.application(job.id), undefined);
     assert.equal(store.posting(job.id)?.description, role.title);
     assert.ok(store.applications()[0].stale);
@@ -231,8 +241,10 @@ test("saved versions reject stale writes and cannot restore revoked highlights",
     assert.equal(store.saveVersion(version), null);
     assert.deepEqual(compose(saved, profile, {}).entries[0].bullets, [edit.text]);
     assert.equal(store.read().facts[0].statement, fields.statement);
-    const result = store.update({ revision: profile.revision,
-        change: { action: "reviewFact", id: profile.facts[0].id, status: "rejected" } });
+    const result = store.update({
+        revision: profile.revision,
+        change: { action: "reviewFact", id: profile.facts[0].id, status: "rejected" }
+    });
     assert.ok(result.ok);
     const [prior] = store.versions();
     assert.throws(() => compose(prior, result.profile, {}), /Profile changed/);
@@ -283,8 +295,10 @@ test("aliases resolve within a type and rejected suggestions stay excluded", t =
     const first = commit({ action: "addFact", experienceId, fields });
     const id = first.facts[0].id;
     const tagId = first.tags[0].id;
-    const edit = { action: "editTag" as const, id: tagId,
-        fields: { ...tech("Redis"), aliases: ["Redis DB"], description: "Cache" } };
+    const edit = {
+        action: "editTag" as const, id: tagId,
+        fields: { ...tech("Redis"), aliases: ["Redis DB"], description: "Cache" }
+    };
     commit(edit);
     const second = commit({ action: "addFact", experienceId, fields: { ...fields, tags: [tech("redis db"), skill("Redis")] } });
     assert.equal(second.facts[1].tags[0].tagId, tagId);
@@ -332,7 +346,7 @@ test("legacy migration rolls back invalid data, preserves reviews and classifies
     repaired.prepare("UPDATE career SET data = ?").run(JSON.stringify({
         experiences: [{ ...role, id: experienceId }],
         facts: [{ ...original, category: "outcome" }, { ...original, id: crypto.randomUUID(), keywords: ["Redis"] },
-            { ...original, id: crypto.randomUUID(), keywords: ["redis"] }],
+        { ...original, id: crypto.randomUUID(), keywords: ["redis"] }],
     }));
     repaired.close();
     const store = openCareerStore(path);
@@ -341,8 +355,12 @@ test("legacy migration rolls back invalid data, preserves reviews and classifies
     assert.deepEqual(imported.facts[0], { ...original, tags: [] });
     assert.equal(imported.tags.length, 1);
     assert.equal(imported.tags[0].type, "unclassified");
-    const updated = store.update({ revision: 5, change: { action: "editTag", id: imported.tags[0].id,
-        fields: { ...tech("Redis"), aliases: ["Redis DB"], description: "" } } });
+    const updated = store.update({
+        revision: 5, change: {
+            action: "editTag", id: imported.tags[0].id,
+            fields: { ...tech("Redis"), aliases: ["Redis DB"], description: "" }
+        }
+    });
     assert.ok(updated.ok);
     store.close();
     const reopened = openCareerStore(path);
@@ -390,9 +408,11 @@ test("review survives restart, protects concurrent edits, and only confirms sele
     const directory = mkdtempSync(join(tmpdir(), "resume-review-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
     const file = join(directory, "career.sqlite");
-    const draft = localDraft({ file: "Resume.pdf", pages: [
-        "City: Seattle\nEngineer | Example | 2021-08 – 2023-10\n- Built a queue.\n- Private detail.\nSkills: Redis",
-    ] });
+    const draft = localDraft({
+        file: "Resume.pdf", pages: [
+            "City: Seattle\nEngineer | Example | 2021-08 – 2023-10\n- Built a queue.\n- Private detail.\nSkills: Redis",
+        ]
+    });
     const original = openCareerStore(file);
     original.saveDetails({ city: "Denver" });
     original.stageImport(draft);
@@ -427,12 +447,16 @@ test("review survives restart, protects concurrent edits, and only confirms sele
 });
 
 test("structured previews combine all highlights and share the folder text budget", () => {
-    const job = { name: role.organization, position: role.title, startDate: role.start + "-01", endDate: role.end,
-        highlights: [fields.statement], optionalHighlights: [{ text: "Alternate wording" }] };
+    const job = {
+        name: role.organization, position: role.title, startDate: role.start + "-01", endDate: role.end,
+        highlights: [fields.statement], optionalHighlights: [{ text: "Alternate wording" }]
+    };
     const json = { file: "resume.json", pages: [JSON.stringify({ work: [job], metadata: "x".repeat(60000) })] };
-    const yaml = { file: "archive/cv.YML", pages: [
-        "basics:\n  location:\n    postalCode: 01234\nskills:\n  - keywords: [Redis]",
-    ] };
+    const yaml = {
+        file: "archive/cv.YML", pages: [
+            "basics:\n  location:\n    postalCode: 01234\nskills:\n  - keywords: [Redis]",
+        ]
+    };
     const batch = { previous: null, documents: [json, yaml] };
     assert.ok(folderSchema.safeParse(batch).success);
     assert.equal(folderSchema.safeParse({ ...batch, documents: [json, json] }).success, false);
@@ -451,11 +475,13 @@ test("independent projects survive review and stay distinct from an employer's s
     t.after(store.close);
     const name = "Cache";
     const tag = "Cache (Redis, SQL)";
-    const draft = localDraft({ file: "resume.json", pages: [JSON.stringify({
-        projects: [{ name, highlights: [fields.statement] }, { name, entity: role.organization }],
-        work: [{ position: role.title }],
-        skills: [{ keywords: [tag] }],
-    })] });
+    const draft = localDraft({
+        file: "resume.json", pages: [JSON.stringify({
+            projects: [{ name, highlights: [fields.statement] }, { name, entity: role.organization }],
+            work: [{ position: role.title }],
+            skills: [{ keywords: [tag] }],
+        })]
+    });
     assert.equal(draft.skipped, 1);
     const pending = store.stageImport(draft)!;
     assert.deepEqual(reviewRows(pending).map(r => r.duplicate), [false, false, false]);
@@ -464,9 +490,11 @@ test("independent projects survive review and stay distinct from an employer's s
     assert.deepEqual(saved.experiences.map(e => e.organization), [null, role.organization]);
     assert.equal(saved.tags[0].name, tag);
     assert.equal(resumeEvidence(saved).experiences[0].facts[0].statement, fields.statement);
-    const text = localDraft({ file: "project.md", pages: [
-        "Project: " + name + "\n- " + fields.statement + "\nSkills: " + tag + ", SQL，工具（甲，乙）",
-    ] });
+    const text = localDraft({
+        file: "project.md", pages: [
+            "Project: " + name + "\n- " + fields.statement + "\nSkills: " + tag + ", SQL，工具（甲，乙）",
+        ]
+    });
     assert.deepEqual(text.skills.map(s => s.tag.name), [tag, "SQL", "工具（甲，乙）"]);
     assert.deepEqual(reviewRows(store.stageImport(text)!).map(r => r.duplicate), [true, true, false, false]);
 });
