@@ -9,7 +9,7 @@ import type { BrowserAPI, PageState, TaskState, WorkspaceState } from "@get-hire
 import { addressURL } from "@get-hired/browser-navigation/url";
 import wordmark from "@get-hired/ui-brand/wordmark.svg?no-inline";
 import { SudoButton } from "@sudoui-react/button/styled";
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Clock3, ListChecks, LoaderCircle, FileText, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Clock3, BriefcaseBusiness, ListChecks, LoaderCircle, FileText, Globe2, House, PanelLeftClose, PanelLeftOpen, Plus,
     RotateCw, Settings, UserRound, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import "./browser.css";
@@ -24,7 +24,7 @@ function TabIcon({ icon }: { icon?: string }) {
         : <Globe2 size={18} aria-hidden="true"/>;
 }
 
-export function Sidebar({ browser, state, tasks, updateAvailable }: { updateAvailable: boolean; browser: BrowserAPI; state: WorkspaceState; tasks: TaskState }) {
+export function Sidebar({ browser, state, tasks, updateAvailable, due }: { due: number; updateAvailable: boolean; browser: BrowserAPI; state: WorkspaceState; tasks: TaskState }) {
     const activeCount = tasks.items.filter(t => t.status === "running" || t.status === "queued").length;
     const { tabs, screen, page } = state;
     const list = useRef<HTMLElement>(null);
@@ -100,6 +100,10 @@ export function Sidebar({ browser, state, tasks, updateAvailable }: { updateAvai
             })}
         </nav>
         <footer>
+            <button type="button" aria-label="Applications" title={due ? due + (due === 1 ? " follow-up due" : " follow-ups due") : "Applications"}
+                aria-current={screen === "Applications" ? "page" : undefined} onClick={() => browser.show("Applications")}>
+                <BriefcaseBusiness size={17}/><span>Applications</span>{due > 0 && <b className="gh-count">{due}</b>}
+            </button>
             <button type="button" aria-label="Background tasks" title="Background tasks"
                 aria-current={screen === "Background tasks" ? "page" : undefined}
                 onClick={() => browser.show("Background tasks")}>

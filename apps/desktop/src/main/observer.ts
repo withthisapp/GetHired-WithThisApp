@@ -13,7 +13,7 @@ import { inspectPage } from "./page.ts";
 import { postingFor, supported } from "./postings.ts";
 
 type Loaded = { tab: number; contents: WebContents };
-type Snapshot = PageContext & { signedIn: boolean; posting?: Posting };
+type Snapshot = PageContext & { entry?: boolean; frame?: string; signedIn: boolean; posting?: Posting };
 type Entry = {
     url: string; tab?: number; snapshot?: Snapshot; reading: boolean;
     attempted: Set<string>; id?: string; next: number;

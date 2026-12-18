@@ -19,6 +19,7 @@ interface Context {
     error?: string;
 }
 
+import { useTracking } from "./tracking.ts";
 export function useApplications(assistant: AssistantAPI, page: PageState | undefined, tasks: TaskState, browser: BrowserAPI, tabs?: TabInfo[]) {
     const key = page && !page.loading && page.url.startsWith("https:") ? JSON.stringify([page.pageId, page.url]) : "";
     const tab = page?.journey;
@@ -140,6 +141,7 @@ export function useApplications(assistant: AssistantAPI, page: PageState | undef
         kind === "submitted" ? "Applied" : kind === "application" || kind === "step" ? "Review & fill" :
         preparing ? "Preparing…" : context.materials && context.posting ? "Resume ready" :
         error ? "Review job" : context.posting ? "Prepare resume" : "Assistant";
-    return { ...context, login, label, preparing, error, accept, detach,
+    const tracking = useTracking(assistant, page, kind, context.expired ?? context.posting, context.materials, tabs);
+    return { ...context, tracking, login, label, preparing, error, accept, detach,
         cancel: () => { if (item) browser.task({ action: "cancel", id: item.id }); } };
 }

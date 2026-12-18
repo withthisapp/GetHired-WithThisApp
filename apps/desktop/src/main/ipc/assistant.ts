@@ -27,6 +27,7 @@ export function registerAssistant(ipc: ShellIPC, assistant: ReturnType<typeof cr
         if (command.action === "cancel") pool.cancel(command.id);
         if (command.action === "retry") preparation.retry(command.id);
     });
+    ipc.handle("assistant:track", (event, command) => assistant.track(command));
     ipc.handle("assistant:run", (event, request) => assistant.run(request));
     ipc.on("assistant:cancel", event => { assistant.cancel(); });
 

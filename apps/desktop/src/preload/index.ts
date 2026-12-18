@@ -12,6 +12,7 @@ import type { BrowserAPI, Shortcut, TaskState, WorkspaceState } from "@get-hired
 import type { CareerAPI } from "@get-hired/career-profile";
 
 const assistant: AssistantAPI = {
+    track: command => ipcRenderer.invoke("assistant:track", command),
     run: request => ipcRenderer.invoke("assistant:run", request),
     cancel: () => ipcRenderer.send("assistant:cancel"),
 };

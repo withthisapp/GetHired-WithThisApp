@@ -31,6 +31,7 @@ export type Result =
     | { kind: "option"; value: string }
     | { kind: "filled"; saveFailed?: boolean }
     | { kind: "error"; message: string };
-export interface AssistantAPI { run(request: Request): Promise<Result>; cancel(): void }
+import type { TrackerCommand, TrackerResult } from "@get-hired/career-application";
+export interface AssistantAPI { track(command: TrackerCommand): Promise<TrackerResult>; run(request: Request): Promise<Result>; cancel(): void }
 
 export const redact = (text: string) => text.replace(/\S+@\S+/g, "[email]").replace(/\+?\d[\d ().-]{6,}\d/g, "[number]");

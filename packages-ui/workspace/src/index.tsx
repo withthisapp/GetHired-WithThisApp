@@ -19,6 +19,7 @@ import type { DraftCache } from "./application/state.ts";
 import "./workspace.css";
 
 const Settings = lazy(() => import("./settings.tsx"));
+const Tracker = lazy(() => import("./tracker.tsx"));
 const Tasks = lazy(() => import("./tasks.tsx"));
 const loadAssistant = () => import("./assistant.tsx");
 const loadAccounts = () => import("./accounts.tsx");
@@ -50,7 +51,27 @@ export function Workspace({ browser, career, settings, assistant }: {
     const ready = !!state;
     const application = useApplications(assistant, state?.screen === "Browser" ? state.page : undefined, tasks, browser, state?.tabs);
 
-    // Warm the active page's UI without mounting it or starting any page tools.
+    const [due, countDue] = useState(0);
+    const [today, setToday] = useState("");
+    function refreshDue() {
+        const now = new Date();
+        const day = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        setToday(day);
+        void assistant.track({ action: "due", day }).then(result => countDue(result.due ?? 0)).catch(() => {});
+    }
+    useEffect(() => {
+        refreshDue();
+        const timer = setInterval(refreshDue, 60000);
+        return () => clearInterval(timer);
+    }, [assistant, state?.screen]);
+    const record = application.tracking.selected;
+    const previousScreen = useRef(state?.screen);
+    useEffect(() => {
+        if (previousScreen.current === "Applications" && state?.screen !== "Applications") application.tracking.select(undefined);
+        previousScreen.current = state?.screen;
+    }, [state?.screen]);
+
+    // Preload the active page's UI even when its panel has been dismissed.
     const kind = application.page?.kind;
     const posting = !!application.posting;
     const { login, label } = application;
@@ -112,7 +133,7 @@ export function Workspace({ browser, career, settings, assistant }: {
     const view = application.page;
     const documentKey = JSON.stringify([page?.pageId, page?.url, view?.document]);
     return <div className={collapsed ? "gh-shell gh-compact" : "gh-shell"}>
-        <Sidebar updateAvailable={update?.phase === "available" || update?.phase === "ready"} tasks={tasks} browser={browser} state={state}/>
+        <Sidebar due={due} updateAvailable={update?.phase === "available" || update?.phase === "ready"} tasks={tasks} browser={browser} state={state}/>
         <main className={browsing && assisting ? "gh-with-assistant" : undefined}>
             <header className="gh-bar">
                 <SidebarToggle collapsed={collapsed} toggle={() => browser.toggleSidebar()} modifier={browser.modifier}/>
@@ -136,6 +157,8 @@ export function Workspace({ browser, career, settings, assistant }: {
                     </Environment>
                 </div>}
                 <Suspense fallback={<p role="status" className="gh-loading">Opening {screen}…</p>}>
+                    {screen === "Applications" && <Tracker browser={browser} assistant={assistant} initial={record}
+                        today={today} refreshDue={refreshDue}/>}
                     {screen === "Settings" && <Settings browser={browser} settings={settings} tasks={tasks} update={update}/>}
                     {screen === "Background tasks" && <Tasks browser={browser} tasks={tasks}/>}
                 </Suspense>

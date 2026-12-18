@@ -239,7 +239,7 @@ export function createBrowserWorkspace(
     }
 
     function show(value: LocalScreen) {
-        if (value !== "Environment" && value !== "Career profile" && value !== "Resumes" && value !== "Settings" && value !== "Background tasks") return;
+        if (value !== "Environment" && value !== "Career profile" && value !== "Resumes" && value !== "Settings" && value !== "Applications" && value !== "Background tasks") return;
         screen = value;
         remember();
         display();

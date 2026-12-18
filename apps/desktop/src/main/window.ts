@@ -180,7 +180,7 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
                     page.getURL() === url && preparation?.snapshot(page) === snapshot) shell.send("browser:page", page.id, url, view);
             }).catch(() => { console.warn("Could not update the active sign-in state."); });
         }, publishTasks);
-    const assistant = createAssistant(() => visible?.webContents, settings.getKey, getCareer, record, pool, preparation);
+    const assistant = createAssistant(() => visible?.webContents, settings.getKey, getCareer, record, pool, preparation, win);
 
     const workflow = { pool, getCareer, getKey: settings.getKey, record, invalidateTasks };
     registerBrowser(ipc, workspace, () => visible?.webContents, preparation, next => {

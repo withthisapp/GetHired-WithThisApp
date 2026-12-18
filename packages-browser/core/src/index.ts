@@ -5,7 +5,7 @@
  * @description Index
  */
 
-export type LocalScreen = "Environment" | "Career profile" | "Resumes" | "Settings" | "Background tasks";
+export type LocalScreen = "Environment" | "Career profile" | "Resumes" | "Settings" | "Background tasks" | "Applications";
 export type WorkspaceScreen = "Browser" | LocalScreen;
 export interface SiteShortcut {
     name: string;

@@ -12,12 +12,14 @@ import type { UsageEvent } from "@get-hired/agent-settings";
 import type { Pool, Ticket } from "./pool.ts";
 import type { Preparation } from "./preparation.ts";
 import type { openCareerStore } from "@get-hired/career-storage";
-import type { WebContents } from "electron";
+import { createTracker } from "./tracker.ts";
+import type { BrowserWindow, WebContents } from "electron";
 import { inspectPage } from "./page.ts";
 import { detect, identify, supported } from "./postings.ts";
 
 export function createAssistant(active: () => WebContents | undefined, key: () => Promise<string | undefined>,
-    career: () => ReturnType<typeof openCareerStore>, record: (event: UsageEvent) => void, pool: Pool, preparation: Preparation) {
+    career: () => ReturnType<typeof openCareerStore>, record: (event: UsageEvent) => void, pool: Pool, preparation: Preparation, parent: BrowserWindow) {
+    const tracker = createTracker(active, career, preparation, parent);
     // Field IDs belong to inspected DOM nodes and change with their fingerprints.
     const matches = new WeakMap<WebContents, Map<string, Mapping>>();
     let pending: AbortController | undefined;
@@ -169,5 +171,5 @@ export function createAssistant(active: () => WebContents | undefined, key: () =
             if (pending === controller) pending = undefined;
         }
     }
-    return { run, cancel };
+    return { run, cancel, track: tracker.track };
 }
