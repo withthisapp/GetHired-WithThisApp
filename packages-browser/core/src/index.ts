@@ -5,7 +5,8 @@
  * @description Index
  */
 
-export type LocalScreen = "Environment" | "Career profile" | "Resumes" | "Settings" | "Background tasks" | "Applications";
+export type LocalScreen =
+    "Environment" | "Career profile" | "Resumes" | "Settings" | "Background tasks" | "Applications";
 export type WorkspaceScreen = "Browser" | LocalScreen;
 export interface SiteShortcut {
     name: string;
@@ -19,21 +20,23 @@ export const defaultShortcuts: SiteShortcut[] = [
 ];
 
 export type Command = "back" | "forward" | "reload" | "stop" | "close";
-export type TabAction = { action: "new"; url: string } | { action: "select" | "close"; id: number }
+export type TabAction =
+    | { action: "new"; url: string }
+    | { action: "select" | "close"; id: number }
     | { action: "move"; id: number; target: number };
 export interface TabInfo {
     journey: number;
-    openerJourney?: number;
+    openerJourney?: number | undefined;
     id: number;
     title: string;
     host: string;
-    icon?: string;
+    icon?: string | undefined;
 }
 export interface WorkspaceState {
     screen: WorkspaceScreen;
     collapsed: boolean;
     tabs: TabInfo[];
-    page?: PageState;
+    page?: PageState | undefined;
 }
 
 export interface PageState {
@@ -42,8 +45,8 @@ export interface PageState {
     pageId: number;
     url: string;
     loading: boolean;
-    status?: number;
-    error?: string;
+    status?: number | undefined;
+    error?: string | undefined;
     back: boolean;
     forward: boolean;
     popup: boolean;
@@ -69,7 +72,7 @@ export interface SiteAccount {
 }
 export type AccountCommand =
     | { action: "list" }
-    | { action: "save"; scope: string; email: string; password?: string; id?: string }
+    | { action: "save"; scope: string; email: string; password?: string | undefined; id?: string | undefined }
     | { action: "remove" | "clear"; id: string }
     | { action: "automatic"; id: string; enabled: boolean }
     | { action: "fill"; id: string; document: string; pageId: number; kind: PageKind };
@@ -77,7 +80,7 @@ export interface AccountResult {
     accounts?: SiteAccount[];
     sites?: Record<string, string>;
     message?: string;
-    error?: string;
+    error?: string | undefined;
 }
 
 export type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted";
@@ -85,10 +88,10 @@ export interface TaskInfo {
     id: string;
     label: string;
     status: TaskStatus;
-    jobId?: string;
-    revision?: number;
+    jobId?: string | undefined;
+    revision?: number | undefined;
     requests: number;
-    message?: string;
+    message?: string | undefined;
 }
 export interface TaskState {
     limit: number;
@@ -97,25 +100,28 @@ export interface TaskState {
     items: TaskInfo[];
     tabs: Record<number, TaskStatus>;
 }
-export type TaskCommand = { action: "cancel" | "retry"; id: string } | { action: "pause" | "resume" }
-    | { action: "limit"; limit: number };
+export type TaskCommand =
+    { action: "cancel" | "retry"; id: string } | { action: "pause" | "resume" } | { action: "limit"; limit: number };
 
 export type Shortcut = "focus-address";
 
 export type UpdateChannel = "stable" | "beta";
-export type UpdateCommand = { action: "check" | "download" | "install" }
-    | { action: "automatic"; enabled: boolean } | { action: "channel"; channel: UpdateChannel };
+export type UpdateCommand =
+    | { action: "check" | "download" | "install" }
+    | { action: "automatic"; enabled: boolean }
+    | { action: "channel"; channel: UpdateChannel };
 export interface UpdateState {
     version: string;
     build: number;
     channel: UpdateChannel;
     automatic: boolean;
-    phase: "disabled" | "idle" | "checking" | "current" | "available" | "downloading" | "ready" | "installing" | "error";
+    phase:
+        "disabled" | "idle" | "checking" | "current" | "available" | "downloading" | "ready" | "installing" | "error";
     checked?: number;
-    target?: string;
-    notes?: string;
-    progress?: number;
-    error?: string;
+    target?: string | undefined;
+    notes?: string | undefined;
+    progress?: number | undefined;
+    error?: string | undefined;
 }
 
 export interface BrowserAPI {

@@ -1,92 +1,216 @@
 .gh-sidebar {
-    --ring:var(--sidebar-ring);
-    background:var(--sidebar);
-    color:var(--sidebar-foreground);
-    display:flex;
-    flex-direction:column;
-    gap:10px;
-    padding:0 10px;
-    min-height:0;
+    --ring: var(--sidebar-ring);
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 10px;
+    min-height: 0;
 }
-.gh-brand { flex:none; width:88px; height:auto; margin:20px 12px 10px; }
-.gh-compact .gh-brand { width:40px; margin:16px auto 4px; }
+.gh-brand {
+    flex: none;
+    width: 88px;
+    height: auto;
+    margin: 20px 12px 10px;
+}
+.gh-compact .gh-brand {
+    width: 40px;
+    margin: 16px auto 4px;
+}
 .gh-sidebar button {
-    display:flex;
-    align-items:center;
-    gap:10px;
-    font:500 14px var(--font-sans);
-    height:40px;
-    padding:0 12px;
-    width:100%;
-    border-radius:var(--control-radius);
-    white-space:nowrap;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 500 14px var(--font-sans);
+    height: 40px;
+    padding: 0 12px;
+    width: 100%;
+    border-radius: var(--control-radius);
+    white-space: nowrap;
 }
-.gh-sidebar button:hover { background:#ffffff0d; color:white; }
-.gh-sidebar button[aria-current] { background:var(--sidebar-accent); color:var(--sidebar-primary); }
-.gh-new button { background:#ffffff09; border:1px solid var(--sidebar-border); }
-.gh-new kbd { color:var(--sidebar-muted); margin-left:auto; }
-.gh-tabs { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--sidebar-border) transparent; margin-inline:-6px; padding:5px 6px; }
-.gh-tab { position:relative; }
-.gh-tab + .gh-tab { margin-top:5px; }
+.gh-new button {
+    background: #ffffff09;
+    border: 1px solid var(--sidebar-border);
+}
+.gh-sidebar button:hover {
+    background: #ffffff0d;
+    color: white;
+}
+.gh-sidebar button[aria-current] {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-primary);
+}
+.gh-new kbd {
+    color: var(--sidebar-muted);
+    margin-left: auto;
+}
+.gh-tabs {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--sidebar-border) transparent;
+    margin-inline: -6px;
+    padding: 5px 6px;
+}
+.gh-tab {
+    position: relative;
+}
+.gh-tab + .gh-tab {
+    margin-top: 5px;
+}
 .gh-tab[data-drop]::before {
-    content:""; position:absolute; inset-inline:3px; height:2px; background:var(--sidebar-primary);
+    content: "";
+    position: absolute;
+    inset-inline: 3px;
+    height: 2px;
+    background: var(--sidebar-primary);
 }
-.gh-tab[data-drop=before]::before { top:-4px; }
-.gh-tab[data-drop=after]::before { bottom:-4px; }
-.gh-tab .gh-tab-link { text-align:left; padding-right:34px; height:54px; scroll-margin:5px; }
-.gh-sidebar .gh-count { margin-left:auto; color:var(--sidebar-primary); font-size:12px; }
-.gh-compact .gh-count { display:none; }
-.gh-tab-link [data-task] { color:var(--sidebar-primary); flex:none; }
-.gh-tab-link [data-task=queued] { color:var(--sidebar-muted); }
-.gh-tab-link :is([data-task=failed],[data-task=interrupted]) { color:#ffbf78; }
-@media (prefers-reduced-motion:no-preference) {
-    .gh-tab-link [data-task=running] { animation:gh-rotate 1.4s linear infinite; }
+.gh-tab[data-drop="before"]::before {
+    top: -4px;
 }
-@keyframes gh-rotate { to { transform:rotate(1turn); } }
-.gh-tab-link img { flex:none; object-fit:contain; border-radius:4px; }
-.gh-tab-link span { min-width:0; }
-.gh-tab-link :is(bdi,small) { display:block; overflow:hidden; text-overflow:ellipsis; }
-.gh-tab-link small { margin-top:3px; color:var(--sidebar-muted); font-size:11px; font-weight:400; }
+.gh-tab[data-drop="after"]::before {
+    bottom: -4px;
+}
+.gh-tab .gh-tab-link {
+    text-align: left;
+    padding-right: 34px;
+    height: 54px;
+    scroll-margin: 5px;
+}
+.gh-sidebar .gh-count {
+    margin-left: auto;
+    color: var(--sidebar-primary);
+    font-size: 12px;
+}
+.gh-compact .gh-count {
+    display: none;
+}
+.gh-tab-link [data-task] {
+    color: var(--sidebar-primary);
+    flex: none;
+}
+.gh-tab-link [data-task="queued"] {
+    color: var(--sidebar-muted);
+}
+.gh-tab-link :is([data-task="failed"], [data-task="interrupted"]) {
+    color: #ffbf78;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .gh-tab-link [data-task="running"] {
+        animation: gh-rotate 1.4s linear infinite;
+    }
+}
+@keyframes gh-rotate {
+    to {
+        transform: rotate(1turn);
+    }
+}
+.gh-tab-link img {
+    flex: none;
+    object-fit: contain;
+    border-radius: 4px;
+}
+.gh-tab-link span {
+    min-width: 0;
+}
+.gh-tab-link :is(bdi, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.gh-tab-link small {
+    margin-top: 3px;
+    color: var(--sidebar-muted);
+    font-size: 11px;
+    font-weight: 400;
+}
 .gh-tab .gh-tab-close {
-    position:absolute; top:50%; right:6px; transform:translateY(-50%);
-    width:24px; height:24px; padding:0; justify-content:center; color:var(--sidebar-muted);
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    justify-content: center;
+    color: var(--sidebar-muted);
 }
-.gh-tab .gh-tab-close:hover { background:#ffffff1f; }
+.gh-tab .gh-tab-close:hover {
+    background: #ffffff1f;
+}
 .gh-sidebar footer {
-    margin-top:auto;
-    padding:6px 0;
-    color:#bbced0;
-    border-top:1px solid var(--sidebar-border);
+    margin-top: auto;
+    padding: 6px 0;
+    color: #bbced0;
+    border-top: 1px solid var(--sidebar-border);
 }
-.gh-sidebar footer svg { color:var(--sidebar-primary); }
-.gh-compact .gh-sidebar :is(button span, kbd, .gh-tab-close) { display:none; }
-.gh-compact .gh-sidebar button { justify-content:center; padding:0; height:42px; }
+.gh-sidebar footer svg {
+    color: var(--sidebar-primary);
+}
+.gh-compact .gh-sidebar :is(button span, kbd, .gh-tab-close) {
+    display: none;
+}
+.gh-compact .gh-sidebar button {
+    justify-content: center;
+    padding: 0;
+    height: 42px;
+}
 
-.gh-toolbar { display:flex; align-items:center; gap:3px; min-width:0; flex:1; }
-.gh-tool, .gh-close { color:var(--muted-foreground); }
-button.gh-tool { width:32px; height:32px; border-radius:var(--control-radius); }
-.gh-tool:enabled:hover, .gh-close:hover { background:var(--accent-background); color:var(--foreground); }
-.gh-toolbar .address {
-    display:flex;
-    align-items:center;
-    gap:9px;
-    min-width:0;
-    flex:1;
-    margin:0 5px 0 10px;
-    padding:0 12px;
-    border-radius:var(--control-radius);
-    background:var(--muted-background);
-    color:var(--muted-foreground);
-    height:35px;
+.gh-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
 }
-.gh-toolbar input { flex:1; min-width:0; font:400 14px var(--font-sans); color:var(--foreground); outline:none; }
-.gh-toolbar .address:focus-within { background:var(--card-background); outline:2px solid var(--ring); }
-.gh-toolbar .address:focus-within kbd { display:none; }
-.gh-toolbar .address:has([aria-invalid=true]) { outline-color:var(--fail); }
+.gh-tool,
+.gh-close {
+    color: var(--muted-foreground);
+}
+button.gh-tool {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--control-radius);
+}
+.gh-tool:enabled:hover,
+.gh-close:hover {
+    background: var(--accent-background);
+    color: var(--foreground);
+}
+.gh-toolbar .address {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+    margin: 0 5px 0 10px;
+    padding: 0 12px;
+    border-radius: var(--control-radius);
+    background: var(--muted-background);
+    color: var(--muted-foreground);
+    height: 35px;
+}
+.gh-toolbar input {
+    flex: 1;
+    min-width: 0;
+    font: 400 14px var(--font-sans);
+    color: var(--foreground);
+    outline: none;
+}
+.gh-toolbar .address:focus-within {
+    background: var(--card-background);
+    outline: 2px solid var(--ring);
+}
+.gh-toolbar .address:focus-within kbd {
+    display: none;
+}
+.gh-toolbar .address:has([aria-invalid="true"]) {
+    outline-color: var(--fail);
+}
 .gh-toolbar small {
-    color:var(--fail);
-    max-width:48%;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
+    color: var(--fail);
+    max-width: 48%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

@@ -15,6 +15,6 @@ export const isolatedPreferences = {
 
 export function configureBrowserPermissions(profile: Session) {
     profile.setPermissionCheckHandler(() => false);
-    profile.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
-    profile.on("will-download", event => event.preventDefault());
+    profile.setPermissionRequestHandler((_contents, _permission, reply) => void reply(false));
+    profile.on("will-download", (event) => void event.preventDefault());
 }

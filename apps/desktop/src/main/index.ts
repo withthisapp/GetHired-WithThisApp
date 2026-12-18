@@ -23,20 +23,28 @@ if (devURL && !app.commandLine.hasSwitch("user-data-dir")) {
     app.setPath("sessionData", directory);
 }
 app.enableSandbox();
-app.on("window-all-closed", () => app.quit());
+app.on("window-all-closed", () => void app.quit());
 
-app.whenReady().then(() => {
-    if (app.isPackaged) {
-        try { prepareProfile(app.getPath("userData"), app.getVersion()); }
-        catch {
-            dialog.showErrorBox("Could not prepare your profile",
-                "The backup or migration check failed. Check disk space and permissions, or reopen the previous version.");
-            app.quit();
-            return;
+app.whenReady()
+    .then(() => {
+        if (app.isPackaged) {
+            try {
+                prepareProfile(app.getPath("userData"), app.getVersion());
+            } catch {
+                dialog.showErrorBox(
+                    "Could not prepare your profile",
+                    "The backup or migration check failed. Check disk space and permissions, or reopen the previous version.",
+                );
+                app.quit();
+                return;
+            }
         }
-    }
-    configureBrowserEnvironment(app);
-    const profile = getBrowserSession();
-    configureBrowserPermissions(profile);
-    createDesktopWindow(profile, devURL);
-});
+        configureBrowserEnvironment(app);
+        const profile = getBrowserSession();
+        configureBrowserPermissions(profile);
+        createDesktopWindow(profile, devURL);
+    })
+    .catch(() => {
+        dialog.showErrorBox("Could not start Get Hired", "Please close the app and try again.");
+        app.quit();
+    });

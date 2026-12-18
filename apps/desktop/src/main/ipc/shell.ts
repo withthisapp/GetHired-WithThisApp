@@ -32,13 +32,17 @@ export function bindShell(win: BrowserWindow) {
     }
     function handle(channel: string, listener: Payload<Parameters<typeof ipcMain.handle>[1]>) {
         ipcMain.handle(channel, (event, ...args) => {
-            if (trusted(event)) return listener(...args);
+            if (trusted(event)) {
+                return listener(...args);
+            }
         });
-        cleanup.push(() => ipcMain.removeHandler(channel));
+        cleanup.push(() => void ipcMain.removeHandler(channel));
     }
     function on(channel: string, listener: Payload<Parameters<typeof ipcMain.on>[1]>) {
         const receive = (event: IpcMainEvent, ...args: unknown[]) => {
-            if (trusted(event)) listener(...args);
+            if (trusted(event)) {
+                listener(...args);
+            }
         };
         ipcMain.on(channel, receive);
         cleanup.push(() => ipcMain.off(channel, receive));
@@ -47,6 +51,10 @@ export function bindShell(win: BrowserWindow) {
         shell.on("did-start-loading", cancel);
         cleanup.push(cancel);
     }
-    win.once("closed", () => { for (const release of cleanup) release(); });
+    win.once("closed", () => {
+        for (const release of cleanup) {
+            release();
+        }
+    });
     return { handle, on, onReset };
 }
