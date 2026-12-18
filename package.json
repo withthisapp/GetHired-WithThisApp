@@ -24,11 +24,11 @@
     "sort-dependencies": "node scripts/maintenance/organize.ts sort-dependencies",
     "organize": "node scripts/maintenance/organize.ts organize",
     "sort": "pnpm sort-all",
-    "depcheck": "pnpm outdated -r",
-    "update-dependencies": "pnpm update -r --latest --save-exact",
-    "update-all": "pnpm update-dependencies",
-    "ud": "pnpm update -r && pnpm dedupe",
-    "iud": "pnpm install --no-frozen-lockfile && pnpm ud",
+    "depcheck": "pnpm outdated -r --include-github-actions",
+    "update-dependencies": "node scripts/maintenance/updates.ts update-dependencies",
+    "update-all": "node scripts/maintenance/updates.ts update-all",
+    "ud": "node scripts/maintenance/updates.ts ud",
+    "iud": "node scripts/maintenance/updates.ts iud",
     "package": "pnpm build && pnpm --filter @get-hired/desktop run package",
     "dist": "pnpm build && pnpm --filter @get-hired/desktop run dist && node scripts/testing/artifacts.ts --downloads",
     "format": "prettier --write \"*.config.mjs\" \"{apps,packages-*,scripts}/**/*.{ts,tsx,cjs,mjs,css}\"",
@@ -37,7 +37,9 @@
     "lint:css": "stylelint \"{apps,packages-*}/*/src/**/*.css\"",
     "lint:fix": "eslint . --fix && pnpm lint:css --fix && pnpm format",
     "check:boundaries": "node scripts/validation/boundaries.ts",
-    "check:workflows": "node scripts/validation/workflows.ts"
+    "check:workflows": "node scripts/validation/workflows.ts",
+    "update-self": "node scripts/maintenance/updates.ts update-self",
+    "update-actions": "node scripts/maintenance/updates.ts update-actions"
   },
   "devDependencies": {
     "@get-hired/release": "workspace:*",

@@ -1,21 +1,9 @@
 ORGANIZERS := organize sort sort-all sort-workspace sort-dependencies comment refresh-cloc cloc
-UPDATES := update-all update-dependencies ud iud
-.PHONY: $(ORGANIZERS) $(UPDATES) depcheck update-self update-actions
+UPDATES := update-all update-dependencies update-self update-actions ud iud
+.PHONY: $(ORGANIZERS) $(UPDATES) depcheck
 
-$(ORGANIZERS):
+$(ORGANIZERS) $(UPDATES):
 	pnpm run $@ $(ARGS)
 
 depcheck:
 	pnpm run depcheck
-
-$(UPDATES):
-ifeq ($(strip $(ARGS)),--dry-run)
-	@node -p "require('./package.json').scripts['$@']"
-else ifneq ($(strip $(ARGS)),)
-	$(error Expected no arguments or ARGS=--dry-run)
-else
-	pnpm run $@
-endif
-
-update-self update-actions:
-	$(error $@ is unconfigured. Review pinned toolchain and GitHub Actions versions manually)

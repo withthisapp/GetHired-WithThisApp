@@ -37,9 +37,10 @@ All commands below run at the root.
 
 | Operation | Apply | Preview | Effects |
 | --- | --- | --- | --- |
-| Upgrade dependencies | make update-all | make depcheck reports outdated packages | Runs update-dependencies recursively with latest exact versions including majors |
-| Install/update/deduplicate | make iud | make iud ARGS=--dry-run prints the script only | Writable install then make ud for constrained updates and deduplication |
-| Update package manager/toolchain | Manual package.json pnpm pin review | Not supported | Automated update-self and update-actions are unconfigured |
+| Upgrade dependencies and actions | make update-all | make update-all ARGS=--dry-run | Updates stable catalog versions including majors and checks updated action pins |
+| Update GitHub Actions | make update-actions | make update-actions ARGS=--dry-run | Updates actions and checks full commit pins |
+| Install/update/deduplicate | make iud | make iud ARGS=--dry-run | Writable install then make ud for constrained updates and deduplication |
+| Update package manager | make update-self | make update-self ARGS=--dry-run | Updates the local pnpm pin and lockfile |
 
 Do not repeat bundled steps. Observe the one-day release age and manual
 TypeScript review. Review affected manifests, strict workspace catalog and

@@ -1097,15 +1097,20 @@ the author `GetHired Contributors`. Use `ARGS=--dry-run` for a preview.
 Individual targets include `sort-dependencies`, `sort-workspace`, `sort-all`
 (or `sort`), `refresh-cloc` and `comment`. `make cloc` also requires the cloc CLI.
 
-- `make depcheck` reports outdated packages. The workspace uses a one-day
-  minimum release age and leaves TypeScript updates for manual review.
-- `make update-all` runs `update-dependencies`, including eligible major releases.
+- `make depcheck` reports outdated packages and GitHub Actions.
+- `make update-dependencies` selects stable catalog releases up to the
+  latest tag, including majors, subject to the one-day minimum release
+  age. TypeScript stays under manual review.
+- `make update-actions` updates GitHub Actions and checks the resulting
+  pins. `make update-all` runs dependency and action updates together.
+- `make update-self` separately updates the repository's pnpm pin and
+  lockfile, using the same release age. It leaves the global CLI alone.
 - `make ud` updates within constraints and deduplicates the lockfile.
   `make iud` installs with a writable lockfile first, then runs `ud`.
-- Use `make -n` to inspect recipes. Update targets accept `ARGS=--dry-run`
-  to print their script, without resolving candidate releases.
-  Review the pnpm version and pinned GitHub Actions revisions manually.
-  `update-self` and `update-actions` fail explicitly.
+- Use `make -n` to inspect recipes. Pass `ARGS=--dry-run` to update targets
+  to query candidates without applying changes. For `ud` and `iud` the
+  preview lists compatible direct updates and describes the lockfile steps.
+  Review the resulting diff and run `make validate` after applying updates.
 
 ## Desktop versions
 
