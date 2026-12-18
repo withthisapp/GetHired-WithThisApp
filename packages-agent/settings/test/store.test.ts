@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createSettingsStore } from "../src/store.ts";
 
-test("locked storage never falls back to plaintext or overwrites the previous settings", async t => {
+test("locked storage never falls back to plaintext or overwrites the previous settings", async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "byok-test-"));
     t.after(() => rm(dir, { recursive: true, force: true }));
     let available = false;
@@ -25,7 +25,9 @@ test("locked storage never falls back to plaintext or overwrites the previous se
         isAsyncEncryptionAvailable: async () => available,
         async encryptStringAsync(input) {
             serialized = input;
-            if (fail) throw new Error(value.apiKey);
+            if (fail) {
+                throw new Error(value.apiKey);
+            }
             return Buffer.from("encrypted fixture");
         },
         async decryptStringAsync() {
@@ -48,8 +50,10 @@ test("locked storage never falls back to plaintext or overwrites the previous se
     assert.deepEqual(await settings(save), { state: "locked" });
     available = true;
     fail = true;
-    assert.deepEqual(await settings({ action: "save", input: { ...value, apiKey: "replacement" } }),
-        { state: "error", reason: "storage" });
+    assert.deepEqual(await settings({ action: "save", input: { ...value, apiKey: "replacement" } }), {
+        state: "error",
+        reason: "storage",
+    });
     assert.equal(await readFile(join(dir, "openai.enc"), "utf8"), "encrypted fixture");
     assert.deepEqual(await settings(read), { state: "configured" });
     available = false;

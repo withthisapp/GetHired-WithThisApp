@@ -15,12 +15,16 @@ import { newVersion } from "@get-hired/career-profile/resume";
 import { openCareerStore } from "../src/index.ts";
 
 const source = {
-    url: "https://jobs.lever.co/example/123?utm_source=search#apply", title: "Engineer",
-    employer: "Example", location: "Chicago", description: "Build a search product", jobId: "a".repeat(64)
+    url: "https://jobs.lever.co/example/123?utm_source=search#apply",
+    title: "Engineer",
+    employer: "Example",
+    location: "Chicago",
+    description: "Build a search product",
+    jobId: "a".repeat(64),
 };
 const start = { action: "begin" as const, pageId: 1, source, again: false, step: "Experience" };
 
-test("browsing creates nothing, stable identities resume a draft and repeat applications require a new attempt", t => {
+test("browsing creates nothing, stable identities resume a draft and repeat applications require a new attempt", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
     const { run } = store.tracker;
@@ -39,7 +43,7 @@ test("browsing creates nothing, stable identities resume a draft and repeat appl
     assert.equal(second.id, saved.id);
     const confirmed = { action: "confirm" as const, pageId: 1, id: saved.id };
     run(confirmed);
-    assert.equal(run(confirmed).item?.events.filter(e => e.message.startsWith("Applied")).length, 1);
+    assert.equal(run(confirmed).item?.events.filter((e) => e.message.startsWith("Applied")).length, 1);
     assert.ok(run(start).error);
     const next = run({ ...start, again: true }).match!;
     assert.notEqual(next.id, saved.id);
@@ -48,7 +52,7 @@ test("browsing creates nothing, stable identities resume a draft and repeat appl
     assert.equal(run({ action: "check", source }).match?.id, saved.id);
 });
 
-test("a Workday guest application matches the original posting even when opened from the form", t => {
+test("a Workday guest application matches the original posting even when opened from the form", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
     const url = "https://example.myworkdayjobs.com/en-US/jobs/job/Berlin/Engineer_R42";
@@ -58,13 +62,27 @@ test("a Workday guest application matches the original posting even when opened 
     assert.equal(found.similar, false);
 });
 
-test("a submitted snapshot survives cache invalidation, deletion and restart without protected answers", t => {
+test("a submitted snapshot survives cache invalidation, deletion and restart without protected answers", (t) => {
     const dir = mkdtempSync(join(tmpdir(), "gh-tracker-"));
     const path = join(dir, "career.sqlite");
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const store = openCareerStore(path);
-    const report = { title: source.title, selection: newVersion(store.read()), ranking: [], bullets: [], requirements: [], resume: "Original" };
-    store.saveApplication({ report, host: "jobs.lever.co", id: source.jobId, description: source.description, employer: source.employer, answers: [] });
+    const report = {
+        title: source.title,
+        selection: newVersion(store.read()),
+        ranking: [],
+        bullets: [],
+        requirements: [],
+        resume: "Original",
+    };
+    store.saveApplication({
+        report,
+        host: "jobs.lever.co",
+        id: source.jobId,
+        description: source.description,
+        employer: source.employer,
+        answers: [],
+    });
     const { id } = store.tracker.run(start, report).match!;
     const question = "Why this role?";
     store.tracker.answer(id, { question, draft: "First" });
@@ -75,13 +93,21 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
     store.tracker.answer(id, { question, answer: "Later" });
     assert.throws(() => store.tracker.attach(id, new Uint8Array([4]), "Modern"));
     store.tracker.saveReport(id, { ...report, resume: "Later" });
-    assert.ok(store.update({
-        revision: 0, change: {
-            action: "addExperience", fields: {
-                kind: "work", title: "Other", organization: "Employer", start: "", end: "",
-            }
-        }
-    }).ok);
+    assert.ok(
+        store.update({
+            revision: 0,
+            change: {
+                action: "addExperience",
+                fields: {
+                    kind: "work",
+                    title: "Other",
+                    organization: "Employer",
+                    start: "",
+                    end: "",
+                },
+            },
+        }).ok,
+    );
     assert.equal(store.application(source.jobId), undefined);
     store.removeApplication(source.jobId);
     store.close();

@@ -34,13 +34,39 @@
     --bar-height: 54px;
 }
 
-body { margin:0; overflow:hidden; background:var(--background); color:var(--foreground); }
-button, select { cursor:pointer; }
-button:disabled { cursor:default; opacity:.42; }
-button:focus-visible, select:focus-visible {
-    outline:2px solid var(--ring);
-    outline-offset:2px;
+body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--background);
+    color: var(--foreground);
 }
-svg { flex:none; }
-button, kbd, h1, h2, th, .gh-brand { user-select:none; }
-kbd { font:500 12px var(--font-sans); font-variant-numeric:tabular-nums; }
+button,
+select {
+    cursor: pointer;
+}
+button {
+    user-select: none;
+}
+button:disabled {
+    cursor: default;
+    opacity: 0.42;
+}
+button:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+svg {
+    flex: none;
+}
+kbd,
+h1,
+h2,
+th,
+.gh-brand {
+    user-select: none;
+}
+kbd {
+    font: 500 12px var(--font-sans);
+    font-variant-numeric: tabular-nums;
+}

@@ -11,14 +11,16 @@ import type { UsageEvent, UsageRow } from "./index.ts";
 // Standard USD per million tokens, default 30-minute writes. Decisions output is free.
 // https://developers.openai.com/api/docs/pricing and /api/docs/guides/decisions
 function estimate({ model, endpoint, tokens }: UsageEvent) {
-    if (!tokens || tokens.input > 272000) return null;
+    if (!tokens || tokens.input > 272000) {
+        return null;
+    }
     const { input, output, cached, written } = tokens;
     const ordinary = input - cached - written;
     if (model === "gpt-6-luna" && endpoint === "decisions") {
-        return (ordinary * 0.10 + cached * 0.01 + written * 0.125) / 1e6;
+        return (ordinary * 0.1 + cached * 0.01 + written * 0.125) / 1e6;
     }
     if (model === "gpt-6.2-sol" && endpoint === "responses") {
-        return (ordinary * 2 + cached * 0.10 + written * 2.5 + output * 10) / 1e6;
+        return (ordinary * 2 + cached * 0.1 + written * 2.5 + output * 10) / 1e6;
     }
     return null;
 }
@@ -27,7 +29,8 @@ export function openUsageStore(file: string) {
     const db = new DatabaseSync(file);
     try {
         const version = db.prepare("PRAGMA user_version").get()!.user_version;
-        if (version === 0) db.exec(`
+        if (version === 0) {
+            db.exec(`
             BEGIN IMMEDIATE;
             CREATE TABLE ai_usage (
                 id INTEGER PRIMARY KEY, started_at INTEGER NOT NULL, duration_ms INTEGER NOT NULL,
@@ -40,21 +43,28 @@ export function openUsageStore(file: string) {
             PRAGMA user_version = 1;
             COMMIT;
         `);
-        if (version === 0 || version === 1) db.exec(`
+        }
+        if (version === 0 || version === 1) {
+            db.exec(`
             BEGIN IMMEDIATE;
             ALTER TABLE ai_usage ADD COLUMN agent TEXT;
             ALTER TABLE ai_usage ADD COLUMN task_id TEXT;
             PRAGMA user_version = 2;
             COMMIT;
         `);
-        else if (version !== 2 && version !== 3 && version !== 4) throw new Error("Unsupported operations database version");
-        if (version < 3) db.exec(`
+        } else if (version !== 2 && version !== 3 && version !== 4) {
+            throw new Error("Unsupported operations database version");
+        }
+        if (version < 3) {
+            db.exec(`
             BEGIN IMMEDIATE;
             CREATE TABLE reviewed_documents (fingerprint TEXT PRIMARY KEY) STRICT;
             PRAGMA user_version = 3;
             COMMIT;
         `);
-        if (version < 4) db.exec(`
+        }
+        if (version < 4) {
+            db.exec(`
             BEGIN IMMEDIATE;
             CREATE TABLE task_settings (
                 id INTEGER PRIMARY KEY CHECK(id=1), concurrency INTEGER NOT NULL CHECK(concurrency BETWEEN 1 AND 8),
@@ -68,6 +78,7 @@ export function openUsageStore(file: string) {
             PRAGMA user_version = 4;
             COMMIT;
         `);
+        }
         const insert = db.prepare(`INSERT INTO ai_usage (
             started_at, duration_ms, model, endpoint, feature, outcome, http_status,
             input_tokens, output_tokens, cached_tokens, cache_write_tokens, reasoning_tokens, estimated_usd, agent, task_id
@@ -82,39 +93,76 @@ export function openUsageStore(file: string) {
             recoverTasks() {
                 db.exec("UPDATE task_history SET status='interrupted' WHERE status IN ('queued','running')");
                 const settings = db.prepare("SELECT concurrency, paused FROM task_settings").get()!;
-                const history = db.prepare("SELECT * FROM task_history ORDER BY rowid DESC LIMIT 50").all().map(row => ({
-                    id: String(row.id), label: String(row.label), jobId: row.job_id ? String(row.job_id) : undefined,
-                    revision: row.revision === null ? undefined : Number(row.revision), requests: Number(row.requests),
-                    status: row.status as "completed" | "failed" | "cancelled" | "interrupted",
-                }));
+                const history = db
+                    .prepare("SELECT * FROM task_history ORDER BY rowid DESC LIMIT 50")
+                    .all()
+                    .map((row) => ({
+                        id: String(row.id),
+                        label: String(row.label),
+                        jobId: row.job_id ? String(row.job_id) : undefined,
+                        revision: row.revision === null ? undefined : Number(row.revision),
+                        requests: Number(row.requests),
+                        status: row.status as "completed" | "failed" | "cancelled" | "interrupted",
+                    }));
                 return { history, limit: Number(settings.concurrency), paused: settings.paused === 1 };
             },
             configureTasks(limit: number, paused: boolean) {
                 db.prepare("UPDATE task_settings SET concurrency=?, paused=?").run(limit, Number(paused));
             },
-            saveTask(task: { id: string; label: string; jobId?: string; revision?: number; requests: number; status: string }) {
+            saveTask(task: {
+                id: string;
+                label: string;
+                jobId?: string | undefined;
+                revision?: number | undefined;
+                requests: number;
+                status: string;
+            }) {
                 // Only fixed action names and opaque IDs. Job titles and content stay in career.sqlite.
-                db.prepare("INSERT OR REPLACE INTO task_history VALUES (?,?,?,?,?,?)").run(task.id, task.label,
-                    task.jobId ?? null, task.revision ?? null, task.requests, task.status);
-                if (!["running", "queued"].includes(task.status)) db.exec(`DELETE FROM task_history WHERE rowid IN
+                db.prepare("INSERT OR REPLACE INTO task_history VALUES (?,?,?,?,?,?)").run(
+                    task.id,
+                    task.label,
+                    task.jobId ?? null,
+                    task.revision ?? null,
+                    task.requests,
+                    task.status,
+                );
+                if (!["running", "queued"].includes(task.status)) {
+                    db.exec(`DELETE FROM task_history WHERE rowid IN
                     (SELECT rowid FROM task_history WHERE status NOT IN ('running','queued') ORDER BY rowid DESC LIMIT -1 OFFSET 50)`);
+                }
             },
             reviewed(hashes: string[]) {
                 const lookup = db.prepare("SELECT 1 FROM reviewed_documents WHERE fingerprint = ?");
-                return hashes.filter(hash => !!lookup.get(hash));
+                return hashes.filter((hash) => !!lookup.get(hash));
             },
             remember(hashes: string[]) {
                 const save = db.prepare("INSERT OR IGNORE INTO reviewed_documents VALUES (?)");
-                for (const hash of hashes) save.run(hash);
+                for (const hash of hashes) {
+                    save.run(hash);
+                }
             },
             record(event: UsageEvent) {
                 const t = event.tokens;
-                insert.run(event.started, event.duration, event.model, event.endpoint, event.feature,
-                    event.outcome, event.status, t?.input ?? null, t?.output ?? null, t?.cached ?? null,
-                    t?.written ?? null, t?.reasoning ?? null, estimate(event), event.agent, event.taskId);
+                insert.run(
+                    event.started,
+                    event.duration,
+                    event.model,
+                    event.endpoint,
+                    event.feature,
+                    event.outcome,
+                    event.status,
+                    t?.input ?? null,
+                    t?.output ?? null,
+                    t?.cached ?? null,
+                    t?.written ?? null,
+                    t?.reasoning ?? null,
+                    estimate(event),
+                    event.agent,
+                    event.taskId,
+                );
             },
             summary: (since: number) => summary.all(since) as unknown as UsageRow[],
-            close: () => db.close(),
+            close: () => void db.close(),
         };
     } catch (error) {
         db.close();

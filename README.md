@@ -975,13 +975,53 @@ again. Sign-in follows a separate site-specific opt-in.
   memory scope and suggestions. The [preference helpers](packages-career/application/src/preferences)
   share the same terms for reading and learning a rule.
 - [Assistant decisions](packages-agent/assistant/src/application) build
-  public model inputs, interpret matches and plan application steps.
+  public model inputs and plan application steps. [Field interpretation](packages-agent/assistant/src/application/interpret.ts)
+  applies confidence thresholds and selects candidates for independent review.
 - [Desktop application actions](apps/desktop/src/main/application) recheck
-  the live field, write answers and commit verified changes. The
-  [control helpers](apps/desktop/src/main/controls) execute in the isolated
+  the live field, write answers and commit verified changes.
+  [Job tasks](apps/desktop/src/main/application/work.ts) share in-flight
+  requests and cancel reports and answer drafts when a job is forgotten. The
+  [page readers](apps/desktop/src/main/page) and [control helpers](apps/desktop/src/main/controls) execute in the isolated
   page world. Pass all runtime dependencies explicitly across that boundary.
-- [Application UI](packages-ui/workspace/src/application) keeps the review
-  plan, autofill session and answer cards separate.
+  [Control descriptions](apps/desktop/src/main/controls/describe.ts) keep row
+  identity stable for [edit tracking](apps/desktop/src/main/controls/learning.ts)
+  and [verified writes](apps/desktop/src/main/controls/fill.ts).
+- [Application UI](packages-ui/workspace/src/application) keeps manual
+  [review and edits](packages-ui/workspace/src/application/review.ts) separate
+  from [automatic writes](packages-ui/workspace/src/application/autofill.ts).
+  Both use the same field policies. The [job observer](packages-ui/workspace/src/application/job-observer.ts)
+  tracks the selected job across page changes and profile revisions.
+  The [batch selector](packages-ui/workspace/src/application/batch.ts)
+  checks pending fields, history rows and attachments. The [batch runner](packages-ui/workspace/src/application/run-batch.ts)
+  checks the plan and cancellation signal before writing. The
+  [advance timer](packages-ui/workspace/src/application/use-advance.ts) cancels
+  when its step or session changes.
+- The [tracker](packages-ui/workspace/src/tracker.tsx) filters records for
+  the list, board and insights. [Record operations](packages-ui/workspace/src/tracker/use-records.ts)
+  handle requests, refreshes and the selected application.
+  [Tracker storage](packages-career/storage/src/tracker) separates posting
+  matching, status history and frozen snapshots.
+- The
+  [browser session](packages-ui/workspace/src/browser-session.ts) owns tab
+  subscriptions, focus, viewport sizing and per-tab draft cleanup.
+  [Navigation](packages-browser/navigation/src/session.ts) distinguishes
+  restorable tabs from live pages. The [desktop viewport](apps/desktop/src/main/viewport.ts)
+  manages native view bounds and keyboard shortcuts.
+
+### Career UI
+
+- The [profile](packages-ui/career/src/profile) keeps revision checks and
+  post-save navigation in [useProfile](packages-ui/career/src/profile/use-profile.ts).
+  The experience browser owns list scrolling and editor selection.
+  [Profile questions](packages-ui/career/src/profile/use-questions.ts) track
+  skipped and suggested items independently of saved [application answers](packages-ui/career/src/answers).
+- [Local scans](packages-ui/career/src/folder/local.tsx) and [agent exploration](packages-ui/career/src/folder/agent.tsx)
+  have separate lifetimes. Only the agent subscribes to document requests.
+  [Local import](packages-career/profile/src/local) parses structured resumes
+  and plain text separately and validates both against the same draft schema.
+- [Resume versions](packages-ui/career/src/resume/use-versions.ts) own draft
+  changes and persistence. [Selection rules](packages-ui/career/src/resume/selection.ts)
+  distinguish moving an experience from removing it.
 
 ### Workspace packages
 

@@ -33,17 +33,26 @@ const schema = `
 // Every version change and the legacy JSON import share the caller's transaction.
 export function initialize(db: DatabaseSync) {
     const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
-    if (version > 11) throw new Error("Unsupported career database version");
-    if (version < 4) initializeSections(db, version);
-    if (version < 5) db.exec(`CREATE TABLE resumes (
+    if (version > 11) {
+        throw new Error("Unsupported career database version");
+    }
+    if (version < 4) {
+        initializeSections(db, version);
+    }
+    if (version < 5) {
+        db.exec(`CREATE TABLE resumes (
         id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version > 0), selection TEXT NOT NULL CHECK(json_valid(selection))
     ) STRICT;
     PRAGMA user_version = 5;`);
-    if (version < 6) db.exec(`CREATE TABLE resume_preferences (
+    }
+    if (version < 6) {
+        db.exec(`CREATE TABLE resume_preferences (
         id INTEGER PRIMARY KEY CHECK(id = 1), data TEXT NOT NULL CHECK(json_valid(data))
     ) STRICT;
     PRAGMA user_version = 6;`);
-    if (version < 7) db.exec(`CREATE TABLE jobs (
+    }
+    if (version < 7) {
+        db.exec(`CREATE TABLE jobs (
         id TEXT PRIMARY KEY, host TEXT NOT NULL, employer TEXT NOT NULL,
         title TEXT NOT NULL, description TEXT NOT NULL, updated INTEGER NOT NULL
     ) STRICT;
@@ -57,18 +66,24 @@ export function initialize(db: DatabaseSync) {
             DELETE FROM applications WHERE revision <> NEW.revision;
         END;
     PRAGMA user_version = 7;`);
-    if (version < 8) db.exec(`CREATE TABLE application_answers (
+    }
+    if (version < 8) {
+        db.exec(`CREATE TABLE application_answers (
         id TEXT PRIMARY KEY, question TEXT NOT NULL, normalized TEXT NOT NULL, answer TEXT NOT NULL,
         review INTEGER NOT NULL CHECK(review IN (0,1)), job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE,
         updated INTEGER NOT NULL
     ) STRICT;
     CREATE UNIQUE INDEX answer_scope ON application_answers(normalized,review,ifnull(job_id,''));
     PRAGMA user_version = 8;`);
-    if (version >= 4 && version < 9) db.exec(`
+    }
+    if (version >= 4 && version < 9) {
+        db.exec(`
         ALTER TABLE highlights DROP COLUMN is_default;
         ALTER TABLE highlights ADD COLUMN starred INTEGER NOT NULL DEFAULT 0 CHECK(starred IN (0,1));
     `);
-    if (version < 10) db.exec(`
+    }
+    if (version < 10) {
+        db.exec(`
         ALTER TABLE jobs ADD COLUMN url TEXT NOT NULL DEFAULT '';
         ALTER TABLE jobs ADD COLUMN location TEXT NOT NULL DEFAULT '';
         CREATE TABLE job_postings (
@@ -94,7 +109,9 @@ export function initialize(db: DatabaseSync) {
         ) STRICT;
         PRAGMA user_version = 10;
     `);
-    if (version < 11) db.exec(`
+    }
+    if (version < 11) {
+        db.exec(`
         ALTER TABLE application_answers ADD COLUMN company TEXT NOT NULL DEFAULT '';
         ALTER TABLE application_answers ADD COLUMN context TEXT NOT NULL DEFAULT '';
         ALTER TABLE application_answers ADD COLUMN lifetime TEXT CHECK(lifetime IN ('30','90','365','always'));
@@ -103,30 +120,46 @@ export function initialize(db: DatabaseSync) {
         CREATE UNIQUE INDEX answer_scope ON application_answers(normalized,review,ifnull(job_id,''),company,context);
         PRAGMA user_version = 11;
     `);
+    }
 }
 
 function initializeSections(db: DatabaseSync, version: number) {
-    if (version < 0 || version > 3) throw new Error("Unsupported career database version");
-    const legacy = version === 0 && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='career'").get();
-    if (version === 0) db.exec(schema);
-    if (version < 2) db.exec(`CREATE TABLE contact_details (
+    if (version < 0 || version > 3) {
+        throw new Error("Unsupported career database version");
+    }
+    const legacy =
+        version === 0 && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='career'").get();
+    if (version === 0) {
+        db.exec(schema);
+    }
+    if (version < 2) {
+        db.exec(`CREATE TABLE contact_details (
         id INTEGER PRIMARY KEY CHECK(id = 1), data TEXT NOT NULL CHECK(json_valid(data))
     ) STRICT;`);
-    if (version < 3) db.exec(`CREATE TABLE resume_review (
+    }
+    if (version < 3) {
+        db.exec(`CREATE TABLE resume_review (
         id INTEGER PRIMARY KEY CHECK(id = 1), draft TEXT NOT NULL CHECK(json_valid(draft))
     ) STRICT;`);
+    }
     createSections(db);
-    if (version > 0) migrateSections(db);
+    if (version > 0) {
+        migrateSections(db);
+    }
     if (legacy) {
         const row = db.prepare("SELECT revision, data FROM career WHERE id = 1").get()!;
         const profile = migrateProfile({ ...JSON.parse(String(row.data)), revision: row.revision });
         const empty: CareerProfile = { revision: 0, experiences: [], facts: [], tags: [] };
         writeChanges(db, empty, profile);
-        if (!isDeepStrictEqual(readProfile(db), profile)) throw new Error("Career migration verification failed");
+        if (!isDeepStrictEqual(readProfile(db), profile)) {
+            throw new Error("Career migration verification failed");
+        }
         db.exec("DROP TABLE career");
     }
     readProfile(db);
-    if (db.prepare("PRAGMA foreign_key_check").get()) throw new Error("Invalid career links");
+    if (db.prepare("PRAGMA foreign_key_check").get()) {
+        throw new Error("Invalid career links");
+    }
     db.exec("PRAGMA user_version = 4");
 }
 

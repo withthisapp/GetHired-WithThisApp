@@ -20,23 +20,43 @@ const policy = {
     draft: { calls: 3, read: ["search_evidence"], finish: "draft_answer", tokens: 4000 },
     fit: { calls: 1, read: [], finish: "suggest_layout", tokens: 6500 },
     analyze: { calls: 3, read: ["search_evidence"], finish: "analyze_job", tokens: 12000 },
-    explore: { calls: 12, read: ["list_directory", "search_files", "read_documents"], finish: "propose_profile_change", tokens: 12000 },
+    explore: {
+        calls: 12,
+        read: ["list_directory", "search_files", "read_documents"],
+        finish: "propose_profile_change",
+        tokens: 12000,
+    },
 } as const;
 
 const model: Model<"openai-responses"> = {
-    id: resumeModel.model, name: resumeModel.name, provider: "openai", api: "openai-responses",
-    baseUrl: "https://api.openai.com/v1", input: ["text"], reasoning: true,
-    contextWindow: 128000, maxTokens: 12000, compat: { supportsStrictMode: true },
+    id: resumeModel.model,
+    name: resumeModel.name,
+    provider: "openai",
+    api: "openai-responses",
+    baseUrl: "https://api.openai.com/v1",
+    input: ["text"],
+    reasoning: true,
+    contextWindow: 128000,
+    maxTokens: 12000,
+    compat: { supportsStrictMode: true },
     // The operations store prices each request using its reported token counts.
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 };
 
-function tool<T>(name: string, description: string, schema: z.ZodType<T>,
-    execute: (args: T) => unknown, terminate: boolean): AgentTool {
+function tool<T>(
+    name: string,
+    description: string,
+    schema: z.ZodType<T>,
+    execute: (args: T) => unknown,
+    terminate: boolean,
+): AgentTool {
     const parameters = z.toJSONSchema(schema);
     delete parameters.$schema;
     return {
-        name, label: name, description, parameters,
+        name,
+        label: name,
+        description,
+        parameters,
         constrainedSampling: { type: "json_schema", strict: "require" },
         async execute(_, input, signal) {
             signal?.throwIfAborted();
@@ -58,52 +78,108 @@ export function loopTool<T>(name: string, description: string, schema: z.ZodType
 
 // Only the feature's terminal tool can produce a result. Its arguments stay
 // in the main process for domain validation and never become tool feedback.
-export async function runLoop<T>(task: AgentTask, instructions: string, input: string, reads: AgentTool[],
-    result: { schema: z.ZodType<T>; description: string }): Promise<T> {
-    const { feature, agent, signal, id: taskId, key: apiKey, record, check, beforeRequest, rateLimited } = await task.openLoop();
+export async function runLoop<T>(
+    task: AgentTask,
+    instructions: string,
+    input: string,
+    reads: AgentTool[],
+    result: { schema: z.ZodType<T>; description: string },
+): Promise<T> {
+    const {
+        feature,
+        agent,
+        signal,
+        id: taskId,
+        key: apiKey,
+        record,
+        check,
+        beforeRequest,
+        rateLimited,
+    } = await task.openLoop();
     const { calls, read, finish, tokens } = policy[feature];
-    if (reads.some(t => !read.some(name => name === t.name))) throw new AssistantError("Tool not allowed.");
+    if (reads.some((t) => !read.some((name) => name === t.name))) {
+        throw new AssistantError("Tool not allowed.");
+    }
     let final: { value: T } | undefined;
-    const tools = [...reads, tool(finish, result.description, result.schema, value => {
-        final = { value };
-        return { finished: true };
-    }, true)];
+    const tools = [
+        ...reads,
+        tool(
+            finish,
+            result.description,
+            result.schema,
+            (value) => {
+                final = { value };
+                return { finished: true };
+            },
+            true,
+        ),
+    ];
     // With no additional context to read, finish in a single turn.
-    let remaining = reads.length ? calls : 1;
+    let remaining: number = reads.length ? calls : 1;
     let status: number | undefined;
     const transport: StreamFn = (_, context) => {
         check();
-        if (remaining-- <= 0) throw new AssistantError("Request limit reached for this task.");
+        if (remaining-- <= 0) {
+            throw new AssistantError("Request limit reached for this task.");
+        }
         const event: UsageEvent = {
-            agent, feature, taskId, model: model.id, started: Date.now(), duration: 0,
-            endpoint: "responses", status: null, outcome: "failed",
+            agent,
+            feature,
+            taskId,
+            model: model.id,
+            started: Date.now(),
+            duration: 0,
+            endpoint: "responses",
+            status: null,
+            outcome: "failed",
         };
         status = undefined;
         let start: number | undefined;
         const response = stream(model, context, {
-            apiKey, reasoningEffort: resumeModel.reasoning.effort, maxTokens: tokens,
-            maxRetries: 0, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+            apiKey,
+            reasoningEffort: resumeModel.reasoning.effort,
+            maxTokens: tokens,
+            maxRetries: 0,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
             toolChoice: remaining ? "required" : { type: "function", name: finish },
-            onPayload: body => ({ ...body as object, parallel_tool_calls: false, store: false }),
+            onPayload: (body) => ({ ...(body as object), parallel_tool_calls: false, store: false }),
             fetch: async (url, init) => {
                 await beforeRequest?.(init?.signal ?? signal);
                 check();
                 start = performance.now();
                 event.started = Date.now();
-                const result = await fetch(url, { ...init, redirect: "error" });
-                status = event.status = result.status;
-                if (status === 429) rateLimited?.(result.headers.get("retry-after"));
-                return result;
+                const httpResponse = await fetch(url, { ...init, redirect: "error" });
+                status = event.status = httpResponse.status;
+                if (status === 429) {
+                    rateLimited?.(httpResponse.headers.get("retry-after"));
+                }
+                return httpResponse;
             },
         });
-        void response.result().then(message => {
-            if (start === undefined) return;
+        void response.result().then((message) => {
+            if (start === undefined) {
+                return;
+            }
             const u = message.usage;
-            if (u.totalTokens || u.input || u.output || u.cacheRead || u.cacheWrite) event.tokens = {
-                input: u.input + u.cacheRead + u.cacheWrite, output: u.output,
-                cached: u.cacheRead, written: u.cacheWrite, reasoning: u.reasoning ?? 0
+            if (u.totalTokens || u.input || u.output || u.cacheRead || u.cacheWrite) {
+                event.tokens = {
+                    input: u.input + u.cacheRead + u.cacheWrite,
+                    output: u.output,
+                    cached: u.cacheRead,
+                    written: u.cacheWrite,
+                    reasoning: u.reasoning ?? 0,
+                };
+            }
+            const getRequestOutcome = () => {
+                if (signal.aborted) {
+                    return "cancelled";
+                }
+                if (message.stopReason === "toolUse") {
+                    return "success";
+                }
+                return "failed";
             };
-            event.outcome = signal.aborted ? "cancelled" : message.stopReason === "toolUse" ? "success" : "failed";
+            event.outcome = getRequestOutcome();
             event.duration = Math.round(performance.now() - start);
             record(event);
         });
@@ -111,24 +187,46 @@ export async function runLoop<T>(task: AgentTask, instructions: string, input: s
     };
 
     const timestamp = Date.now();
-    await runAgentLoop([{ role: "user", content: input, timestamp }],
-        { messages: [{ role: "system", content: instructions, timestamp }], tools }, {
-        model, toolExecution: "sequential", convertToLlm: messages => messages,
-        async beforeToolCall({ assistantMessage }) {
-            check();
-            if (assistantMessage.content.filter(c => c.type === "toolCall").length !== 1) {
-                return { block: true, reason: "Choose a single tool." };
-            }
+    await runAgentLoop(
+        [{ role: "user", content: input, timestamp }],
+        { messages: [{ role: "system", content: instructions, timestamp }], tools },
+        {
+            model,
+            toolExecution: "sequential",
+            convertToLlm: (messages) => messages,
+            async beforeToolCall({ assistantMessage }) {
+                check();
+                if (assistantMessage.content.filter((c) => c.type === "toolCall").length !== 1) {
+                    return { block: true, reason: "Choose a single tool." };
+                }
+
+                return undefined;
+            },
+            finishTurn({ message }) {
+                check();
+                if (status === 401 || status === 403) {
+                    throw new AssistantError("Check your OpenAI key and model access in Settings.");
+                }
+                if (status === 429) {
+                    throw new AssistantError("OpenAI usage limit reached. Check your quota or retry later.");
+                }
+                if (message.stopReason !== "toolUse") {
+                    throw new AssistantError("The agent stopped. Check your API key and connection.");
+                }
+                if (final || remaining <= 0) {
+                    return { action: "end" };
+                }
+
+                return undefined;
+            },
         },
-        finishTurn({ message }) {
-            check();
-            if (status === 401 || status === 403) throw new AssistantError("Check your OpenAI key and model access in Settings.");
-            if (status === 429) throw new AssistantError("OpenAI usage limit reached. Check your quota or retry later.");
-            if (message.stopReason !== "toolUse") throw new AssistantError("The agent stopped. Check your API key and connection.");
-            if (final || !remaining) return { action: "end" };
-        },
-    }, () => { }, signal, transport);
+        () => {},
+        signal,
+        transport,
+    );
     check();
-    if (!final) throw new AssistantError("The agent did not return a valid result within its request limit.");
+    if (!final) {
+        throw new AssistantError("The agent did not return a valid result within its request limit.");
+    }
     return final.value;
 }

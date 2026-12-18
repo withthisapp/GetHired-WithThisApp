@@ -17,7 +17,12 @@ interface Encryption {
     decryptStringAsync(value: Buffer): Promise<{ result: string }>;
 }
 
-const apiKey = z.string().trim().min(1).max(1024).regex(/^[!-~]+$/);
+const apiKey = z
+    .string()
+    .trim()
+    .min(1)
+    .max(1024)
+    .regex(/^[!-~]+$/);
 // Older encrypted files can contain a user-selected model. Never use it for routing.
 const storedKey = z.strictObject({ apiKey, model: z.string().optional() });
 const request = z.discriminatedUnion("action", [
@@ -30,17 +35,23 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
     const path = join(directory, "openai.enc");
 
     async function load() {
-        const bytes = await readFile(path).catch(error => {
-            if (error.code === "ENOENT") return undefined;
+        const bytes = await readFile(path).catch((error) => {
+            if (error.code === "ENOENT") {
+                return undefined;
+            }
             throw error;
         });
         const available = await encryption.isAsyncEncryptionAvailable().catch(() => false);
-        if (!available) return { state: bytes ? "locked" : "unavailable" } as const;
-        if (!bytes) return { state: "empty" } as const;
+        if (!available) {
+            return { state: bytes ? "locked" : "unavailable" } as const;
+        }
+        if (!bytes) {
+            return { state: "empty" } as const;
+        }
         try {
             const { result } = await encryption.decryptStringAsync(bytes);
-            const { apiKey } = storedKey.parse(JSON.parse(result));
-            return { state: "configured", apiKey } as const;
+            const { apiKey: storedKeyValue } = storedKey.parse(JSON.parse(result));
+            return { state: "configured", apiKey: storedKeyValue } as const;
         } catch {
             return { state: "locked" } as const;
         }
@@ -48,16 +59,22 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
 
     async function handle(input: unknown): Promise<SettingsResult> {
         const parsed = request.safeParse(input);
-        if (!parsed.success) return { state: "error", reason: "invalidKey" };
+        if (!parsed.success) {
+            return { state: "error", reason: "invalidKey" };
+        }
         const action = parsed.data;
         if (action.action === "remove") {
-            await unlink(path).catch(error => {
-                if (error.code !== "ENOENT") throw error;
+            await unlink(path).catch((error) => {
+                if (error.code !== "ENOENT") {
+                    throw error;
+                }
             });
             return { state: "empty" };
         }
         const stored = await load();
-        if (action.action === "read" || stored.state === "locked" || stored.state === "unavailable") return { state: stored.state };
+        if (action.action === "read" || stored.state === "locked" || stored.state === "unavailable") {
+            return { state: stored.state };
+        }
         const bytes = await encryption.encryptStringAsync(JSON.stringify(action.input));
         // A failed replacement must leave the previous key usable.
         const temporary = path + "." + randomUUID();
@@ -65,7 +82,7 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
             await writeFile(temporary, bytes, { mode: 0o600, flag: "wx" });
             await rename(temporary, path);
         } catch (error) {
-            await unlink(temporary).catch(() => { });
+            await unlink(temporary).catch(() => {});
             throw error;
         }
         return { state: "configured" };
@@ -74,8 +91,10 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
     // Keep reads, replacements and removal in order across screen changes.
     let pending = Promise.resolve();
     function dispatch(input: unknown) {
-        const result = pending.then(() => handle(input)).catch((): SettingsResult => ({ state: "error", reason: "storage" }));
-        pending = result.then(() => { });
+        const result = pending
+            .then(() => handle(input))
+            .catch((): SettingsResult => ({ state: "error", reason: "storage" }));
+        pending = result.then(() => {});
         return result;
     }
     // This capability remains in the desktop main process, outside the settings bridge.
@@ -84,6 +103,6 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
             await pending;
             const stored = await load();
             return stored.state === "configured" ? stored.apiKey : undefined;
-        }
+        },
     });
 }

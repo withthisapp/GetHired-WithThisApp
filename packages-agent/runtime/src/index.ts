@@ -8,7 +8,7 @@
 import { resumeModel, type Feature, type UsageEvent } from "@get-hired/agent-settings";
 import { z } from "zod";
 
-export class AssistantError extends Error { }
+export class AssistantError extends Error {}
 
 interface TaskContext {
     signal: AbortSignal;
@@ -18,21 +18,29 @@ interface TaskContext {
 export interface ModelClient extends TaskContext {
     taskId?: string;
     beforeRequest?: (signal: AbortSignal) => Promise<void>;
-    rateLimited?: (retryAfter: string | null) => void;
+    rateLimited?: ((retryAfter: string | null) => void) | undefined;
     key: string | (() => Promise<string | undefined>);
     record: (event: UsageEvent) => void;
 }
 
 const count = z.int().nonnegative();
-const metering = z.object({
-    input_tokens: count, output_tokens: count,
-    input_tokens_details: z.object({ cached_tokens: count.optional(), cache_write_tokens: count.optional() }).nullish(),
-    output_tokens_details: z.object({ reasoning_tokens: count.optional() }).nullish(),
-}).transform(u => ({
-    input: u.input_tokens, output: u.output_tokens,
-    cached: u.input_tokens_details?.cached_tokens ?? 0, written: u.input_tokens_details?.cache_write_tokens ?? 0,
-    reasoning: u.output_tokens_details?.reasoning_tokens ?? 0,
-})).refine(t => t.cached + t.written <= t.input && t.reasoning <= t.output);
+const metering = z
+    .object({
+        input_tokens: count,
+        output_tokens: count,
+        input_tokens_details: z
+            .object({ cached_tokens: count.optional(), cache_write_tokens: count.optional() })
+            .nullish(),
+        output_tokens_details: z.object({ reasoning_tokens: count.optional() }).nullish(),
+    })
+    .transform((u) => ({
+        input: u.input_tokens,
+        output: u.output_tokens,
+        cached: u.input_tokens_details?.cached_tokens ?? 0,
+        written: u.input_tokens_details?.cache_write_tokens ?? 0,
+        reasoning: u.output_tokens_details?.reasoning_tokens ?? 0,
+    }))
+    .refine((t) => t.cached + t.written <= t.input && t.reasoning <= t.output);
 
 const policies = {
     chat: { agent: "profile", tools: ["loop"] },
@@ -53,15 +61,16 @@ const policies = {
 
 const probability = z.number().min(0).max(1);
 const decisions = z.object({
-    answers: z.array(z.discriminatedUnion("type", [
-        z.object({ type: z.literal("choice"), name: z.string(), choice: z.string(), confidence: probability }),
-        z.object({ type: z.literal("predicate"), name: z.string(), probability }),
-        z.object({ type: z.literal("refusal"), name: z.string() }),
-    ]))
+    answers: z.array(
+        z.discriminatedUnion("type", [
+            z.object({ type: z.literal("choice"), name: z.string(), choice: z.string(), confidence: probability }),
+            z.object({ type: z.literal("predicate"), name: z.string(), probability }),
+            z.object({ type: z.literal("refusal"), name: z.string() }),
+        ]),
+    ),
 });
 type Question = { name: string; instructions: string } & (
-    | { type: "choice"; choices: { value: string; description?: string }[] }
-    | { type: "predicate" }
+    { type: "choice"; choices: { value: string; description?: string | undefined }[] } | { type: "predicate" }
 );
 
 function parametersFor(schema: z.ZodType) {
@@ -70,35 +79,63 @@ function parametersFor(schema: z.ZodType) {
     return parameters;
 }
 
-type Body = { model: string;[key: string]: unknown };
+type Body = { model: string; [key: string]: unknown };
 
-async function request<T>({ key, signal, record, rateLimited }: Pick<ModelClient, "signal" | "record" | "rateLimited"> & { key: string },
-    taskId: string, feature: Feature, endpoint: UsageEvent["endpoint"], parse: (data: unknown) => T, body: Body) {
+async function request<T>(
+    { key, signal, record, rateLimited }: Pick<ModelClient, "signal" | "record" | "rateLimited"> & { key: string },
+    taskId: string,
+    feature: Feature,
+    endpoint: UsageEvent["endpoint"],
+    parse: (data: unknown) => T,
+    body: Body,
+) {
     signal.throwIfAborted();
     const event: UsageEvent = {
-        taskId, agent: policies[feature].agent, started: Date.now(), duration: 0, model: body.model, endpoint, feature, outcome: "failed", status: null,
+        taskId,
+        agent: policies[feature].agent,
+        started: Date.now(),
+        duration: 0,
+        model: body.model,
+        endpoint,
+        feature,
+        outcome: "failed",
+        status: null,
     };
     const start = performance.now();
     try {
         const res = await fetch("https://api.openai.com/v1/" + endpoint, {
-            method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
             headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
             body: JSON.stringify(body),
         });
         event.status = res.status;
-        if (res.status === 429) rateLimited?.(res.headers.get("retry-after"));
+        if (res.status === 429) {
+            rateLimited?.(res.headers.get("retry-after"));
+        }
         const data = await res.json().catch(() => null);
         event.tokens = metering.safeParse(data?.usage).data;
-        if (res.status === 401 || res.status === 403) throw new AssistantError("Check your OpenAI key and model access in Settings.");
-        if (res.status === 429) throw new AssistantError("OpenAI usage limit reached. Check your quota or retry later.");
-        if (!res.ok) throw new AssistantError("OpenAI request failed (" + res.status + "). Please retry.");
+        if (res.status === 401 || res.status === 403) {
+            throw new AssistantError("Check your OpenAI key and model access in Settings.");
+        }
+        if (res.status === 429) {
+            throw new AssistantError("OpenAI usage limit reached. Check your quota or retry later.");
+        }
+        if (!res.ok) {
+            throw new AssistantError("OpenAI request failed (" + res.status + "). Please retry.");
+        }
         signal.throwIfAborted();
         const result = parse(data);
         event.outcome = "success";
         return result;
     } catch (error) {
-        if (signal.aborted) event.outcome = "cancelled";
-        if (event.status !== null) throw error;
+        if (signal.aborted) {
+            event.outcome = "cancelled";
+        }
+        if (event.status !== null) {
+            throw error;
+        }
         throw new AssistantError("The request was interrupted or timed out. Check your connection and retry.");
     } finally {
         event.duration = Math.round(performance.now() - start);
@@ -118,10 +155,22 @@ function scope(client: TaskContext, action: keyof typeof policies) {
     }
     function claim(name: string) {
         check();
-        if (!available.delete(name)) throw new AssistantError("Tool not allowed for this task.");
+        if (!available.delete(name)) {
+            throw new AssistantError("Tool not allowed for this task.");
+        }
     }
-    async function local<T>(name: "inspect_profile" | "inspect_fields" | "read_job" | "fill_field" | "add_row" | "confirmed_skills" | "find_evidence" | "generate_resume",
-        execute: () => T | Promise<T>) {
+    async function local<T>(
+        name:
+            | "inspect_profile"
+            | "inspect_fields"
+            | "read_job"
+            | "fill_field"
+            | "add_row"
+            | "confirmed_skills"
+            | "find_evidence"
+            | "generate_resume",
+        execute: () => T | Promise<T>,
+    ) {
         claim(name);
         const result = await execute();
         check();
@@ -144,16 +193,26 @@ export function startTask(client: ModelClient, feature: Feature) {
     async function credentials() {
         key ??= typeof client.key === "string" ? client.key : await client.key();
         check();
-        if (!key) throw new AssistantError("Save or unlock your OpenAI API key in Settings first.");
-        return { key, signal, record: client.record, beforeRequest: client.beforeRequest, rateLimited: client.rateLimited };
+        if (!key) {
+            throw new AssistantError("Save or unlock your OpenAI API key in Settings first.");
+        }
+        return {
+            key,
+            signal,
+            record: client.record,
+            beforeRequest: client.beforeRequest,
+            rateLimited: client.rateLimited,
+        };
     }
 
     // A task may enter Pi once. Ranking, local checks and the loop share a
     // deadline, profile/page guard, credential snapshot and usage identity.
     async function openLoop() {
         claim("loop");
-        if (feature === "import" || feature === "flow") throw new AssistantError("This task does not support a loop.");
-        return { ...await credentials(), feature, agent: policies[feature].agent, id, check };
+        if (feature === "import" || feature === "flow") {
+            throw new AssistantError("This task does not support a loop.");
+        }
+        return { ...(await credentials()), feature, agent: policies[feature].agent, id, check };
     }
 
     async function post<T>(endpoint: UsageEvent["endpoint"], parse: (data: unknown) => T, body: Body) {
@@ -164,34 +223,61 @@ export function startTask(client: ModelClient, feature: Feature) {
         return result;
     }
 
-    function decide(name: "plan_application" | "classify_fields" | "select_option" | "rank_evidence", input: string, questions: Question[]) {
+    function decide(
+        name: "plan_application" | "classify_fields" | "select_option" | "rank_evidence",
+        input: string,
+        questions: Question[],
+    ) {
         claim(name);
-        return post("decisions", data => decisions.parse(data), { model: "gpt-6-luna", input, questions });
+        return post("decisions", (data) => decisions.parse(data), { model: "gpt-6-luna", input, questions });
     }
 
     // Only the locally registered callback runs, after matching the exact requested tool and schema.
-    async function invoke<T, R>(instructions: string, input: string, tool: {
-        name: "propose_profile_change"; description: string; schema: z.ZodType<T>; execute: (args: T) => R;
-    }) {
+    async function invoke<T, R>(
+        instructions: string,
+        input: string,
+        tool: {
+            name: "propose_profile_change";
+            description: string;
+            schema: z.ZodType<T>;
+            execute: (args: T) => R;
+        },
+    ) {
         claim(tool.name);
         const parameters = parametersFor(tool.schema);
         const response = z.object({
             status: z.literal("completed"),
-            output: z.array(z.object({ type: z.string(), name: z.string().optional(), arguments: z.string().optional() })),
+            output: z.array(
+                z.object({ type: z.string(), name: z.string().optional(), arguments: z.string().optional() }),
+            ),
         });
-        const args = await post("responses", data => {
-            const actions = response.parse(data).output.filter(item => item.type !== "reasoning");
-            const call = actions[0];
-            if (actions.length !== 1 || call.type !== "function_call" || call.name !== tool.name || !call.arguments) {
-                throw new AssistantError("The model returned an unexpected action. Try again.");
-            }
-            return tool.schema.parse(JSON.parse(call.arguments));
-        }, {
-            model: resumeModel.model, reasoning: resumeModel.reasoning, store: false, instructions, input,
-            max_output_tokens: 12000, parallel_tool_calls: false,
-            tools: [{ type: "function", name: tool.name, description: tool.description, strict: true, parameters }],
-            tool_choice: { type: "function", name: tool.name },
-        });
+        const args = await post(
+            "responses",
+            (data) => {
+                const actions = response.parse(data).output.filter((item) => item.type !== "reasoning");
+                const call = actions[0];
+                if (
+                    actions.length !== 1 ||
+                    call?.type !== "function_call" ||
+                    call.name !== tool.name ||
+                    !call.arguments
+                ) {
+                    throw new AssistantError("The model returned an unexpected action. Try again.");
+                }
+                return tool.schema.parse(JSON.parse(call.arguments));
+            },
+            {
+                model: resumeModel.model,
+                reasoning: resumeModel.reasoning,
+                store: false,
+                instructions,
+                input,
+                max_output_tokens: 12000,
+                parallel_tool_calls: false,
+                tools: [{ type: "function", name: tool.name, description: tool.description, strict: true, parameters }],
+                tool_choice: { type: "function", name: tool.name },
+            },
+        );
         return tool.execute(args);
     }
     return { id, local, decide, openLoop, invoke };

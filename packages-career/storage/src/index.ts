@@ -14,23 +14,13 @@ import { trackerStore } from "./tracker.ts";
 import { resumeStore } from "./resumes.ts";
 import { initialize } from "./schema.ts";
 
-export type Transaction = <T>(begin: "BEGIN" | "BEGIN IMMEDIATE", work: () => T) => T;
-
+import { createTransaction } from "./transaction.ts";
+export type { Transaction } from "./transaction.ts";
 export function openCareerStore(file: string) {
     const db = new DatabaseSync(file, { enableForeignKeyConstraints: true });
-    const transaction: Transaction = (begin, work) => {
-        db.exec(begin);
-        try {
-            const result = work();
-            db.exec("COMMIT");
-            return result;
-        } catch (error) {
-            db.exec("ROLLBACK");
-            throw error;
-        }
-    };
+    const transaction = createTransaction(db);
     try {
-        transaction("BEGIN IMMEDIATE", () => initialize(db));
+        transaction("BEGIN IMMEDIATE", () => void initialize(db));
     } catch (error) {
         db.close();
         throw error;
@@ -44,6 +34,6 @@ export function openCareerStore(file: string) {
         ...answerStore(db, transaction),
         ...applicationStore(db, transaction),
         ...resumeStore(db, transaction),
-        close: () => db.close(),
+        close: () => void db.close(),
     };
 }
