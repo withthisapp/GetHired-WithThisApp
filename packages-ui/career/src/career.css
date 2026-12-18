@@ -266,6 +266,8 @@
 .cp-documents details { margin-left:25px; }
 .cp-documents details label { margin-top:10px; }
 
+.cp-explore-title { display:flex; align-items:center; gap:8px; }
+.cp-explore-title svg { color:var(--pass); }
 .cp-consent { padding:18px; border-radius:var(--control-radius); background:var(--muted-background); }
 .cp-consent button { margin-top:16px; }
 .cp-exploration ol { padding-left:22px; font-size:13px; color:var(--muted-foreground); }
@@ -287,7 +289,10 @@
 .cp-questions { max-width:760px; margin:auto; }
 .cp-questions > .cp-row:first-child { padding-bottom:14px; border-bottom:1px solid var(--border); }
 .cp-questions .cp-context, .cp-questions .cp-error { margin:0 0 16px; }
-.cp-questions .cp-answer { color:var(--foreground); white-space:pre-wrap; }
+.cp-questions .cp-conflict { padding:12px; margin-bottom:12px; border-left:3px solid var(--primary-background); }
+.cp-answers .cp-row { flex-wrap:wrap; }
+.cp-answers input[type=search] { width:100%; padding:7px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.cp-answer { color:var(--foreground); white-space:pre-wrap; }
 .cp-pair { min-width:0; padding:0; border:0; margin:0 0 16px; }
 .cp-pair legend { font-weight:550; font-size:14px; margin-bottom:10px; }
 .cp-pair label.cp-check { align-items:flex-start; line-height:1.5; padding:12px; border:1px solid var(--border); border-radius:9px; cursor:pointer; }

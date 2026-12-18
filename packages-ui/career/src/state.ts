@@ -44,6 +44,7 @@ export function useDetails(career: CareerAPI) {
 
 export function useSavedAnswers(career: CareerAPI) {
     const [items, set] = useState<SavedAnswer[]>([]);
+    const [ready, mark] = useState(false);
     const [error, warn] = useState("");
     const generation = useRef(0);
     async function refresh(change?: AnswerChange) {
@@ -52,10 +53,11 @@ export function useSavedAnswers(career: CareerAPI) {
         if (current !== generation.current) return false;
         warn(next ? "" : "Could not access saved answers. Try again.");
         if (next) set(next);
+        mark(true);
         return !!next;
     }
     useEffect(() => { void refresh(); }, [career]);
-    return { items, error, refresh };
+    return { items, error, refresh, ready };
 }
 
 export type ContactInfo = ReturnType<typeof useDetails>;

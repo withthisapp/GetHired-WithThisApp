@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { measure } from "./measurement.ts";
 import "./proof.css";
 
-export function Proof({ career, version }: { career: CareerAPI; version: ResumeVersion }) {
+export function Proof({ career, version, bytes }: { career: CareerAPI; version: ResumeVersion; bytes?: never } |
+    { bytes: Uint8Array; career?: never; version?: never }) {
     const holder = useRef<HTMLDivElement>(null);
     const [status, setStatus] = useState("Preparing preview…");
     useEffect(() => {
@@ -21,7 +22,7 @@ export function Proof({ career, version }: { career: CareerAPI; version: ResumeV
         target.replaceChildren();
         setStatus("Preparing preview…");
         async function preview() {
-            const result = await career.renderResume(version, "preview");
+            const result = bytes ? { bytes } : await career.renderResume(version, "preview");
             if (!active) return;
             if (!("bytes" in result)) {
                 setStatus("error" in result ? result.error : "Preview unavailable.");
@@ -35,7 +36,7 @@ export function Proof({ career, version }: { career: CareerAPI; version: ResumeV
             const worker = pdf.PDFWorker.create({ port });
             try {
                 const doc = await pdf.getDocument({ data: new Uint8Array(result.bytes), worker, useWasm: false }).promise;
-                if (doc.numPages > (version.pages === "auto" ? 2 : version.pages)) throw new Error();
+                if (doc.numPages > (bytes ? 10 : version.pages === "auto" ? 2 : version.pages)) throw new Error();
                 for (let n = 1; active && n <= doc.numPages; n++) {
                     const page = await doc.getPage(n);
                     const canvas = document.createElement("canvas");
@@ -55,7 +56,7 @@ export function Proof({ career, version }: { career: CareerAPI; version: ResumeV
             void preview().catch(() => { if (active) setStatus("Could not display PDF. Try reducing the selection."); });
         }, 350);
         return () => { active = false; clearTimeout(timer); };
-    }, [version, career]);
+    }, [version, career, bytes]);
     return <div className="rv-proof"><p role="status">{status}</p><div ref={holder}/></div>;
 }
 

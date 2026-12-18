@@ -41,9 +41,11 @@ const lengthSchema = z.union([z.literal("auto"), z.literal(1), z.literal(2)]);
 export const preferenceSchema = z.strictObject({
     pages: lengthSchema, template: designSchema.shape.template, paper: designSchema.shape.paper,
     optimize: z.boolean(), prepare: z.boolean(),
+    autoStart: z.boolean().optional(), autoNext: z.boolean().optional(), upload: z.boolean().optional(),
+    learn: z.boolean().default(true), reuse: z.boolean().default(true), answerContext: z.string().max(2000).optional(),
 });
 export type Preferences = z.infer<typeof preferenceSchema>;
-export const defaults: Preferences = { pages: "auto", template: "Classic", paper: "Letter", optimize: true, prepare: false };
+export const defaults = preferenceSchema.parse({ pages: "auto", template: "Classic", paper: "Letter", optimize: true, prepare: false });
 
 const ids = z.array(z.uuid()).max(500).refine(a => new Set(a).size === a.length);
 export const versionSchema = z.strictObject({

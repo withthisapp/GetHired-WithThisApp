@@ -41,7 +41,7 @@ export function openCareerStore(file: string) {
         ...profile,
         tracker: trackerStore(db, transaction),
         ...importStore(db, transaction, profile),
-        ...answerStore(db),
+        ...answerStore(db, transaction),
         ...applicationStore(db, transaction),
         ...resumeStore(db, transaction),
         close: () => db.close(),

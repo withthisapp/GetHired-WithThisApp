@@ -38,6 +38,11 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
 }) {
     const [preferences, setPreferences] = useState<Preferences>();
     useEffect(() => { void career.preferences().then(setPreferences).catch(() => setPreferences(defaultPreferences)); }, [career]);
+    async function savePreferences(next: Preferences) {
+        if (!await career.savePreferences(next)) return false;
+        setPreferences(next);
+        return true;
+    }
     const [asking, setAsking] = useState(false);
     const [importing, setImporting] = useState<"resume" | "folder">();
     const [pending, setPending] = useState(false);
@@ -164,7 +169,7 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
     return <>
         <div hidden={!resumes}>
             <Suspense fallback={<p className="cp" role="status">Opening resume editor…</p>}>
-                {editorOpen && preferences && editorReady ? <Resumes preferences={preferences} career={career} profile={profile}
+                {editorOpen && preferences && editorReady ? <Resumes preferences={preferences} savePreferences={savePreferences} career={career} profile={profile}
                     details={contactInfo.details} active={resumes} initial={tailored} close={closeEditor}/> :
                     resumes && <p className="cp" role="status">Opening resume editor…</p>}
             </Suspense>
@@ -204,11 +209,7 @@ export default function CareerWorkspace({ career, chatProfile, answers, contactI
                             else show(section, profile.experiences.find(e => e.kind === section)?.id);
                         }}/>}
                         <div>
-                            {!asking && preferences && <ResumePreferences value={preferences} save={async next => {
-                                if (!await career.savePreferences(next)) return false;
-                                setPreferences(next);
-                                return true;
-                            }}/>}
+                            {!asking && preferences && <ResumePreferences value={preferences} save={savePreferences}/>}
                             {!asking && <ApplicationPreferences answers={answers}/>}
                             <ProfileAgent profile={profile} career={career} open={asking}
                                 toggle={value => { setAsking(value); setError(undefined); setMessage(""); }} confirm={run} busy={busy}/>

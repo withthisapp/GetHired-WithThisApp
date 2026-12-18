@@ -33,7 +33,7 @@ const schema = `
 // Every version change and the legacy JSON import share the caller's transaction.
 export function initialize(db: DatabaseSync) {
     const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
-    if (version > 10) throw new Error("Unsupported career database version");
+    if (version > 11) throw new Error("Unsupported career database version");
     if (version < 4) initializeSections(db, version);
     if (version < 5) db.exec(`CREATE TABLE resumes (
         id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version > 0), selection TEXT NOT NULL CHECK(json_valid(selection))
@@ -94,7 +94,15 @@ export function initialize(db: DatabaseSync) {
         ) STRICT;
         PRAGMA user_version = 10;
     `);
-
+    if (version < 11) db.exec(`
+        ALTER TABLE application_answers ADD COLUMN company TEXT NOT NULL DEFAULT '';
+        ALTER TABLE application_answers ADD COLUMN context TEXT NOT NULL DEFAULT '';
+        ALTER TABLE application_answers ADD COLUMN lifetime TEXT CHECK(lifetime IN ('30','90','365','always'));
+        ALTER TABLE application_answers ADD COLUMN proposed TEXT;
+        DROP INDEX answer_scope;
+        CREATE UNIQUE INDEX answer_scope ON application_answers(normalized,review,ifnull(job_id,''),company,context);
+        PRAGMA user_version = 11;
+    `);
 }
 
 function initializeSections(db: DatabaseSync, version: number) {

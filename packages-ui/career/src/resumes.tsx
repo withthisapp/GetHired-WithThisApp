@@ -81,9 +81,11 @@ function Appearance({ value, apply }: { value: Design; apply: (design: Design) =
     </div>;
 }
 
-export default function Resumes({ career, preferences, profile, details, active, close, initial }: {
+export default function Resumes({ career, preferences, savePreferences, profile, details, active, close, initial }: {
+    savePreferences(next: Preferences): Promise<boolean>;
     career: CareerAPI; preferences: Preferences; profile: CareerProfile; details?: Details | null; active: boolean; close: () => void; initial?: ResumeVersion;
 }) {
+    const [defaults, setDefaults] = useState(preferences);
     const [lastDraft, setLastDraft] = useState(initial);
     const [versions, setVersions] = useState<ResumeVersion[]>([]);
     const [v, set] = useState(() => initial ? refreshVersion(initial, profile) : newVersion(profile, preferences));
@@ -107,6 +109,10 @@ export default function Resumes({ career, preferences, profile, details, active,
         notify(next.revision !== profile.revision ? "Profile changed. Review the current selection before saving or exporting." :
             tailored ? "Tailored draft · review before saving." : "");
         ask(undefined);
+    }
+    if (defaults !== preferences) {
+        setDefaults(preferences);
+        if (!dirty && !v.version) set(newVersion(profile, preferences));
     }
     if (v.revision !== profile.revision) {
         set(!dirty && !v.version ? newVersion(profile, preferences) : refreshVersion(v, profile));
@@ -169,6 +175,13 @@ export default function Resumes({ career, preferences, profile, details, active,
         <div className="rv-note cp-row">
             <button type="button" className="cp-link" disabled={busy} onClick={() => dirty ? ask("close") : close()}>
                 <ArrowLeft size={14}/>Back to profile</button>
+            {v.pages === preferences.pages ? <small>Default page limit</small> :
+                <button className="cp-link" type="button" disabled={busy} onClick={async () => {
+                    lock(true);
+                    const saved = await savePreferences({ ...preferences, pages: v.pages }).catch(() => false);
+                    notify(saved ? "Page limit saved for new resumes and job analyses." : "Could not save the default page limit.");
+                    lock(false);
+                }}>Make {v.pages === "auto" ? "Auto" : v.pages === 1 ? "one page" : "two pages"} the default</button>}
             <small role="status">{notice || (dirty ? "Unsaved changes" : v.version ? "Saved on this device." : "New resume")}</small>
             {confirm && <div role="alert" className="cp-actions">
                 {confirm === "delete" ? "Delete this version?" : "Discard unsaved changes?"}

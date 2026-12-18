@@ -172,7 +172,7 @@ export function FolderDiscovery({ career, previous, close, done }: {
             {previous && <p>New suggestions will join your saved review of {sources.length} documents.</p>}
             {!!limit && !offline && <>
                 <div>
-                    <h2><Sparkles size={17} aria-hidden="true"/> Explore with OpenAI</h2>
+                    <h2 className="cp-explore-title"><Sparkles size={17} aria-hidden="true"/>Explore with OpenAI</h2>
                     <p>{running ? grant?.name : "The agent searches subfolders and reads relevant PDF, DOCX, Markdown, TXT, JSON and YAML files automatically."}</p>
                 </div>
                 {!running ? <>

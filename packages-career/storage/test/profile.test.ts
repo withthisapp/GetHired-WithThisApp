@@ -17,6 +17,7 @@ import { layout, markup, paginate, sheet, styles, usage } from "@get-hired/caree
 import { classic, compose, newVersion, refreshVersion } from "@get-hired/career-profile/resume";
 import { localDraft } from "@get-hired/career-profile/local";
 import { folderSchema, reviewRows } from "@get-hired/career-profile/import";
+import { memoryIssue, memoryVersion } from "@get-hired/career-profile/answers";
 import type { CareerChange } from "@get-hired/career-profile";
 import { openCareerStore } from "../src/index.ts";
 
@@ -56,6 +57,42 @@ test("saved answers survive restart, stay scoped and expire with their job witho
     assert.equal(store.answers({ action: "remove", id: shared.id })[0].review, true);
     assert.equal(store.revision(), revision);
     assert.throws(() => store.answers({ action: "edit", id: shared.id, answer: "Stale" }));
+});
+
+test("v10 answers survive migration and conflicting learning cannot silently replace or resurrect a memory", t => {
+    const dir = mkdtempSync(join(tmpdir(), "gh-memory-"));
+    const path = join(dir, "career.sqlite");
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE jobs (id TEXT PRIMARY KEY, title TEXT, employer TEXT, host TEXT);
+        CREATE TABLE application_answers (id TEXT PRIMARY KEY, question TEXT, normalized TEXT, answer TEXT,
+            review INTEGER, job_id TEXT, updated INTEGER);
+        CREATE UNIQUE INDEX answer_scope ON application_answers(normalized,review,ifnull(job_id,''));
+        PRAGMA user_version = 10;`);
+    const id = crypto.randomUUID();
+    old.prepare("INSERT INTO application_answers VALUES (?,?,?,?,0,NULL,?)").run(id, "Notice period", "notice period", "Two weeks", 1);
+    old.close();
+    const store = openCareerStore(path);
+    t.after(store.close);
+    assert.equal(memoryIssue(store.answers()[0]), "expired");
+    assert.equal(store.rememberAnswer("Notice period", "One month", false, undefined, { learn: true }), "conflict");
+    const pending = store.answers()[0];
+    assert.equal(memoryIssue(pending), "conflict");
+    assert.equal(pending.answer, "Two weeks");
+    assert.throws(() => store.answers({ action: "resolve", id, updated: 1, accept: true }));
+    const approved = store.answers({ action: "resolve", id, updated: pending.updated, accept: true })[0];
+    assert.equal(approved.answer, "One month");
+    assert.equal(memoryIssue(approved), undefined);
+    assert.throws(() => store.rememberAnswer("Notice period", "Old", false, undefined, { expected: memoryVersion(pending) }));
+    store.rememberAnswer("Notice period", "Three weeks", false, undefined, { company: "example", lifetime: "30" });
+    const company = store.answers().find(a => a.company);
+    assert.ok(company && company.updated && company.company === "example");
+    assert.equal(memoryIssue(company, company.updated + 30 * 86400000), "expired");
+    const items = store.answers().map(({ id, updated }) => ({ id, updated }));
+    assert.equal(items.length, 2);
+    assert.throws(() => store.answers({ action: "renew", lifetime: "365", items: [items[0], { ...items[1], updated: 0 }] }));
+    assert.deepEqual(store.answers().map(({ id, updated }) => ({ id, updated })), items);
+    assert.ok(store.answers({ action: "renew", lifetime: "365", items }).every(a => a.lifetime === "365"));
 });
 
 test("only the current confirmed statement enters resume evidence, without private notes", t => {
@@ -151,6 +188,13 @@ test("job history includes omitted employers and expires with its evidence", t =
     const store = openCareerStore(":memory:");
     t.after(store.close);
     assert.equal(store.preferences().prepare, false);
+    const { learn, reuse, ...legacy } = store.preferences();
+    assert.ok(learn && reuse);
+    store.savePreferences(legacy);
+    assert.ok(store.preferences().learn && store.preferences().reuse);
+    store.savePreferences({ ...legacy, learn: false, reuse: false });
+    assert.equal(store.preferences().learn, false);
+    assert.equal(store.preferences().reuse, false);
     store.savePreferences({ ...store.preferences(), pages: 1 });
     for (const organization of ["A", "B"]) {
         assert.ok(store.update({ revision: store.revision(),

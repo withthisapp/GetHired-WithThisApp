@@ -6,7 +6,7 @@
  */
 
 import { entryKinds, type CareerProfile, type EntryKind } from "@get-hired/career-profile";
-import { ContactFields } from "./contacts.tsx";
+import { applicationDetails, ContactFields } from "./contacts.tsx";
 import type { ContactInfo } from "./state.ts";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Award, BriefcaseBusiness, ChevronRight, FolderGit2, GraduationCap, Link2, Mail, MapPin, Pencil, Phone, Tags, UserRound } from "lucide-react";
@@ -41,7 +41,7 @@ export function PersonalInfo({ info, edit }: { info: ContactInfo; edit: () => vo
     const name = d.fullName?.trim() || [d.firstName, d.lastName].filter(Boolean).join(" ").trim();
     const location = [d.city, d.region, d.country].filter(Boolean).join(", ");
     const links = [d.website && "Website", d.linkedIn && "LinkedIn", d.github && "GitHub"].filter(Boolean);
-    const empty = !Object.values(d).some(value => value?.trim());
+    const empty = !Object.values(d).some(value => typeof value === "string" ? value.trim() : Array.isArray(value) ? value.length : !!value);
     return <section className="cp-panel cp-person" aria-label="Personal information">
         <div className="cp-avatar" aria-hidden="true">{name ?
             name.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() : <UserRound size={26}/>}</div>
@@ -68,7 +68,7 @@ export function DetailsEditor({ info, close }: { info: ContactInfo; close: (save
     return <form className="cp-panel cp-editor cp-library" autoComplete="off" onSubmit={async e => {
         e.preventDefault();
         if (busy || stale) return;
-        const data = Object.fromEntries(new FormData(e.currentTarget));
+        const data = applicationDetails(e.currentTarget);
         setBusy(true);
         try {
             if (!await info.save(data)) throw new Error();
@@ -76,9 +76,9 @@ export function DetailsEditor({ info, close }: { info: ContactInfo; close: (save
         } catch { setError("Could not save details. Check the fields and try again."); }
         finally { setBusy(false); }
     }}>
-        <p>Shared with Assistant → My details and your resumes. Saved locally without extra encryption.
+        <p>Shared with Assistant → My details. Only selected contact fields appear on resumes. Stored on this device without extra encryption.
             Clear a field and save to remove it.</p>
-        <div className="cp-fields"><ContactFields details={original ?? {}} disabled={busy}/></div>
+        <div className="ap-editor"><ContactFields details={original ?? {}} disabled={busy}/></div>
         {stale && <p role="alert">Details changed elsewhere. Copy any edits, cancel and reopen to see the latest values.</p>}
         {error && <p role="alert">{error}</p>}
         <div className="cp-actions">
