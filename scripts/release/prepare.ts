@@ -13,4 +13,6 @@ if (release) {
     const { version, build } = release;
     console.log("Preparing desktop", version, "build", build);
     appendFileSync(process.env.GITHUB_OUTPUT!, "version=" + version + "\nbuild=" + build + "\n");
-} else console.log("Product version unchanged. Skipping distribution.");
+} else {
+    console.log("Product version unchanged. Skipping distribution.");
+}

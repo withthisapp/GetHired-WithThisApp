@@ -30,7 +30,7 @@ function setup(t: TestContext) {
     return { root, manifest, note };
 }
 
-test("preview stays read-only, a batch advances once, and a beta can be promoted across quarters", t => {
+test("preview stays read-only, a batch advances once, and a beta can be promoted across quarters", (t) => {
     const { root, note } = setup(t);
     note("one", "patch");
     note("two", "minor");
@@ -47,7 +47,7 @@ test("preview stays read-only, a batch advances once, and a beta can be promoted
     assert.throws(() => planRelease(root, target), /reused/);
 });
 
-test("a failed write resumes only its original batch and refuses a conflicting edit", t => {
+test("a failed write resumes only its original batch and refuses a conflicting edit", (t) => {
     const { root, note, manifest } = setup(t);
     note("first", "minor");
     const plan = () => planRelease(root, target)!.writes;

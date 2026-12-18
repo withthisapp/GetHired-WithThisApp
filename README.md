@@ -1070,9 +1070,17 @@ The browser, career and UI packages ship with the desktop version.
   Compare both counts before changing confidence thresholds. This evaluation
   never opens a browser or submits a form.
   `make build` produces the unpackaged app under `apps/desktop/dist`.
-- `make validate` runs those three checks, previews the next release and verifies
-  the generated inventory,
-  dependency ordering and headers without rewriting sources.
+- `make lint` checks Prettier formatting, ESLint (including React hooks and
+  type-aware rules for production and tooling), Stylelint, workspace
+  boundaries and workflow pins. Run `make format` to format sources or
+  `make lint-fix` for automatic lint fixes and formatting.
+- `make check-boundaries` rejects cycles in workspace dependencies and
+  source imports, including type-only imports. Use declared dependencies
+  and public package exports for cross-package references.
+  `make check-workflows` requires full commit SHAs for external actions.
+- `make validate` runs compilation, lint, release preview, tests and build,
+  then checks the inventory, dependency ordering and headers without
+  rewriting sources. Desktop CI runs the same checks before smoke testing.
 - `make smoke` builds and runs Playwright against Electron with an isolated
   temporary profile and simulated HTTPS pages. It checks Environment shortcuts,
   external navigation, tab switching and reordering, page isolation,

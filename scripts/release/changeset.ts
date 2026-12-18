@@ -23,7 +23,9 @@ if (!summary && process.stdin.isTTY) {
         prompt.close();
     }
 }
-if (!summary) throw new Error("Provide a nonempty SUMMARY");
+if (!summary) {
+    throw new Error("Provide a nonempty SUMMARY");
+}
 const file = ".changeset/desktop-" + randomUUID() + ".md";
 writeFileSync(file, '---\n"apps/desktop": ' + bump + "\n---\n\n" + summary + "\n", { flag: "wx" });
 console.log("Created " + file);

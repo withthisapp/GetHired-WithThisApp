@@ -10,9 +10,9 @@
     "dev": "pnpm --filter @get-hired/desktop dev",
     "build": "pnpm --filter @get-hired/desktop build",
     "compile": "tsc --noEmit",
-    "test": "node --test \"{apps,packages-agent,packages-browser,packages-career,packages-tools}/*/test/*.test.ts\" \"scripts/release/*.test.ts\"",
+    "test": "node --test \"{apps,packages-agent,packages-browser,packages-career,packages-tools,packages-ui}/*/test/*.test.ts\" \"scripts/**/*.test.ts\"",
     "smoke": "pnpm build && node scripts/testing/smoke.ts",
-    "validate": "pnpm compile && pnpm version:dry-run && pnpm test && pnpm build && node scripts/maintenance/organize.ts check",
+    "validate": "pnpm compile && pnpm lint && pnpm version:dry-run && pnpm test && pnpm build && node scripts/maintenance/organize.ts check",
     "changeset": "node scripts/release/changeset.ts",
     "version:dry-run": "node scripts/release/version.ts plan",
     "version:packages": "node scripts/release/version.ts apply",
@@ -30,13 +30,26 @@
     "ud": "pnpm update -r && pnpm dedupe",
     "iud": "pnpm install --no-frozen-lockfile && pnpm ud",
     "package": "pnpm build && pnpm --filter @get-hired/desktop run package",
-    "dist": "pnpm build && pnpm --filter @get-hired/desktop run dist && node scripts/testing/artifacts.ts --downloads"
+    "dist": "pnpm build && pnpm --filter @get-hired/desktop run dist && node scripts/testing/artifacts.ts --downloads",
+    "format": "prettier --write \"*.config.mjs\" \"{apps,packages-*,scripts}/**/*.{ts,tsx,cjs,mjs,css}\"",
+    "format:check": "prettier --check \"*.config.mjs\" \"{apps,packages-*,scripts}/**/*.{ts,tsx,cjs,mjs,css}\"",
+    "lint": "pnpm format:check && eslint . --max-warnings 0 && pnpm lint:css && pnpm check:boundaries && pnpm check:workflows",
+    "lint:css": "stylelint \"{apps,packages-*}/*/src/**/*.css\"",
+    "lint:fix": "eslint . --fix && pnpm lint:css --fix && pnpm format",
+    "check:boundaries": "node scripts/validation/boundaries.ts",
+    "check:workflows": "node scripts/validation/workflows.ts"
   },
   "devDependencies": {
     "@get-hired/release": "workspace:*",
     "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
     "playwright": "catalog:",
+    "prettier": "catalog:",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
     "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
     "yaml": "catalog:"
   }
 }

@@ -11,7 +11,25 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
   },
-  "include": ["apps/*/src", "apps/*/test", "apps/*/vite.config.ts", "apps/*/scripts", "packages-agent", "packages-browser", "packages-career", "packages-ui", "packages-tools", "scripts"]
+  "include": [
+    "apps/*/src",
+    "apps/*/test",
+    "apps/*/vite.config.ts",
+    "apps/*/scripts",
+    "packages-agent",
+    "packages-browser",
+    "packages-career",
+    "packages-ui",
+    "packages-tools",
+    "scripts"
+  ]
 }

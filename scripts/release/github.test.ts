@@ -21,14 +21,19 @@ test("only the current stable version can advance Latest", () => {
     assert.ok(!canPromote(beta, beta));
 });
 
-test("a failed release resumes verified uploads and a published retry performs no writes", async t => {
+test("a failed release resumes verified uploads and a published retry performs no writes", async (t) => {
     const path = fileURLToPath(import.meta.url);
     const bytes = readFileSync(path);
     const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
-    const assets = ["one.zip", "two.zip"].map(name => ({ name, path, digest, size: bytes.length }));
+    const assets = ["one.zip", "two.zip"].map((name) => ({ name, path, digest, size: bytes.length }));
     const options = {
-        ...version, source: "org/client", destination: "org/client", sha: "a".repeat(40),
-        sourceToken: "test", releaseToken: "test", notes: "Release"
+        ...version,
+        source: "org/client",
+        destination: "org/client",
+        sha: "a".repeat(40),
+        sourceToken: "test",
+        releaseToken: "test",
+        notes: "Release",
     };
     let ref: string | undefined;
     let draft: { draft: boolean; assets: object[] } | undefined;
@@ -38,22 +43,45 @@ test("a failed release resumes verified uploads and a published retry performs n
         const url = new URL(input);
         const route = url.pathname.slice("/repos/org/client".length);
         const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
-        if (init.method !== "GET") writes++;
+        if (init.method !== "GET") {
+            writes++;
+        }
         const missing = () => new Response(null, { status: 404 });
-        if (route === "") return Response.json({ visibility: "public" });
-        if (route === "/git/refs") { ref = body.sha; return Response.json({}); }
-        if (route.startsWith("/git/ref/")) return ref ? Response.json({ object: { sha: ref } }) : missing();
-        if (route === "/releases" && !body) return Response.json(draft ? [draft] : []);
-        if (route === "/releases") { draft = { ...body, id: 1, assets: [] }; return Response.json(draft); }
+        if (route === "") {
+            return Response.json({ visibility: "public" });
+        }
+        if (route === "/git/refs") {
+            ref = body.sha;
+            return Response.json({});
+        }
+        if (route.startsWith("/git/ref/")) {
+            return ref ? Response.json({ object: { sha: ref } }) : missing();
+        }
+        if (route === "/releases" && !body) {
+            return Response.json(draft ? [draft] : []);
+        }
+        if (route === "/releases") {
+            draft = { ...body, id: 1, assets: [] };
+            return Response.json(draft);
+        }
         if (route === "/releases/1/assets") {
-            if (++uploads === 2) return new Response(null, { status: 502 });
+            if (++uploads === 2) {
+                return new Response(null, { status: 502 });
+            }
             draft!.assets.push({ name: url.searchParams.get("name"), state: "uploaded", size: bytes.length, digest });
             return Response.json({});
         }
-        if (route === "/releases/latest") return missing();
-        if (route.startsWith("/contents/")) return Response.json({ content: Buffer.from(JSON.stringify(version)).toString("base64") });
+        if (route === "/releases/latest") {
+            return missing();
+        }
+        if (route.startsWith("/contents/")) {
+            return Response.json({ content: Buffer.from(JSON.stringify(version)).toString("base64") });
+        }
         if (route === "/releases/1") {
-            if (body) { assert.equal(body.make_latest, "true"); draft!.draft = body.draft; }
+            if (body) {
+                assert.equal(body.make_latest, "true");
+                draft!.draft = body.draft;
+            }
             return Response.json(draft);
         }
         throw new Error(route);
