@@ -5,6 +5,7 @@
  * @description Review List
  */
 
+import { SudoButton } from "@sudoui-react/button/styled";
 import { contextKind } from "@get-hired/career-application";
 import { RuleAnswer } from "./rule-answer.tsx";
 import { fieldEdits } from "./field-edits.ts";
@@ -17,6 +18,10 @@ type ReviewListProps = Pick<FormProps, "loading" | "busy" | "details" | "run" | 
     Pick<ReturnType<typeof useAutofill>, "scan" | "scanError"> & {
         job: FormProps["application"]["materials"];
         inSession: boolean;
+        compact: boolean;
+        group: FieldReview["prepared"];
+        fresh: boolean;
+        confirm(): void;
         prepared: FieldReview["prepared"];
         shown: FieldReview["prepared"];
         showAll(): void;
@@ -26,6 +31,10 @@ export function ReviewList({
     scanError,
     job,
     inSession,
+    compact,
+    group: batch,
+    fresh,
+    confirm,
     prepared,
     shown,
     showAll,
@@ -41,22 +50,10 @@ export function ReviewList({
     const fields = scan?.fields ?? [];
     const adding = scan?.add ?? [];
     const settings = scan?.settings;
-    if (loading) {
-        return <p>Loading page…</p>;
+    if (loading || scanError || !scan || (!fields.length && (inSession || scan.final || scan.completed))) {
+        return null;
     }
-    if (scanError) {
-        return <p>Could not scan this page.</p>;
-    }
-    if (inSession && !fields.length && !busy) {
-        return (
-            <p>
-                {scan?.resume
-                    ? "Check the resume attachment."
-                    : "No empty supported fields. Check the page before submitting."}
-            </p>
-        );
-    }
-    if (!fields.length && !adding.length && !scan?.resume && !scan?.resumeAttached) {
+    if (!fields.length && !adding.length && !scan.resume && !scan.resumeAttached) {
         return (
             <div className="ga-empty">
                 <h3>No empty fields found</h3>
@@ -115,12 +112,12 @@ export function ReviewList({
                         </select>
                     </label>
                 )}
-                {rule && (
+                {rule && (!compact || rule.value || rule.skip) && (
                     <small>
                         {rule.reason} · {getRuleStatus()}
                     </small>
                 )}
-                {contextKind(field) && (
+                {!compact && contextKind(field) && (
                     <button
                         type="button"
                         className="ga-link"
@@ -143,6 +140,8 @@ export function ReviewList({
                     />
                 ) : (
                     <Suggestion
+                        compact={compact}
+                        grouped={batch.includes(item)}
                         key={job?.id}
                         item={item}
                         jobId={job?.id}
@@ -153,6 +152,18 @@ export function ReviewList({
                         run={run}
                         openDetails={openDetails}
                     />
+                )}
+                {batch.at(-1) === item && (
+                    <div className="ga-confirm">
+                        <SudoButton
+                            type="button"
+                            size="small"
+                            isDisabled={busy || !fresh || batch.some((p) => p.plan.blocked)}
+                            onClick={confirm}
+                        >
+                            Confirm &amp; fill {batch.length} answers
+                        </SudoButton>
+                    </div>
                 )}
                 {prompt && Object.hasOwn(remember, field.id) && (
                     <button

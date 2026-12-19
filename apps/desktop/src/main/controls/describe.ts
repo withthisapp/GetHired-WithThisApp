@@ -99,7 +99,8 @@ export function createInspector(
             label = clean(groupLabel);
             meta.required ||= radios.some((r) => r.required) || /[*✱]/.test(groupLabel);
         }
-        const section = classify(element.name) ?? sectionOf(element);
+        const standaloneSchool = /^(university|school|school or university)( name)?:?$/i.test(label);
+        const section = classify(element.name) ?? sectionOf(element) ?? (standaloneSchool ? "education" : undefined);
         if (!section && kind === "month") {
             return;
         }

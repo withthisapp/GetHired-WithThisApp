@@ -30,13 +30,9 @@ export function JobDescription({
     useEffect(() => void setDeleting(false), [jobId]);
     return (
         <>
-            {expired && !preparing && <p>Materials unavailable. Review the saved description and analyze again.</p>}
+            {expired && !preparing && <p>Analyze again to refresh the resume.</p>}
             <details open={!job}>
                 <summary>{job ? "Job description" : "Prepare application"}</summary>
-                <p>
-                    Review the description before sending it. Prepared materials and drafted answers are saved on this
-                    device.
-                </p>
                 <button
                     type="button"
                     className="ga-link"
@@ -45,20 +41,16 @@ export function JobDescription({
                 >
                     Use page text
                 </button>
-                <label htmlFor="ga-job">Job description</label>
                 <textarea
-                    id="ga-job"
-                    rows={7}
+                    aria-label="Job description"
+                    rows={4}
                     maxLength={16000}
                     value={text}
                     disabled={busy}
                     placeholder="Paste a job description"
                     onChange={(e) => void update({ text: e.target.value })}
                 />
-                <p>
-                    Analyze sends this text and confirmed experience to OpenAI in up to 4 requests. Matching saved jobs
-                    are reused.
-                </p>
+                <p>OpenAI uses this description and confirmed experience. Up to 4 requests.</p>
                 <SudoButton
                     type="button"
                     isDisabled={busy || preparing || loading || !text.trim()}

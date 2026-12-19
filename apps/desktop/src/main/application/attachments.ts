@@ -39,19 +39,23 @@ export async function attachDocument(
     },
 ): Promise<Result> {
     const inspect = () => inspectPage(page, { action: "scan" });
+    // Both the one-job shortcut and automatic mode bind uploads to the active tracked job.
+    const documents = request.documents && !!request.jobId && record?.jobId === request.jobId;
     if (request.action === "letter") {
-        const mode = store.readDetails().letter;
+        const letterMode = () => store.readDetails().letter ?? (documents ? "attach" : "skip");
+        const mode = letterMode();
         const current = async () => {
             const slots = (await inspect())?.fields.filter((f: Field) => f.letter);
             check();
             return (
                 slots?.length === 1 &&
                 slots[0].id === request.id &&
-                store.readDetails().letter === mode &&
+                letterMode() === mode &&
+                (!record?.jobId || record.jobId === request.jobId) &&
                 store.application(request.jobId)?.report.selection.revision === store.revision()
             );
         };
-        if (!mode || mode === "skip" || !(await current())) {
+        if (mode === "skip" || !(await current())) {
             throw new AssistantError(stale);
         }
         const draft = await preparation.answer(request.jobId, "Cover Letter", 2400);
@@ -93,7 +97,7 @@ export async function attachDocument(
     if (record?.jobId && request.jobId !== record.jobId) {
         throw new AssistantError(stale);
     }
-    if (!prefs.upload || (await inspect())?.resume !== request.id) {
+    if ((!prefs.upload && !documents) || (await inspect())?.resume !== request.id) {
         throw new AssistantError(stale);
     }
     check();
@@ -116,7 +120,7 @@ export async function attachDocument(
     }
     if (
         !("bytes" in pdf) ||
-        !store.preferences().upload ||
+        (!store.preferences().upload && !documents) ||
         !(await inspectPage(page, {
             action: "upload",
             id: request.id,

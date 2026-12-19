@@ -101,6 +101,32 @@ export function inspectStep(
     const unchecked = Array.from(
         area.querySelectorAll("input[type=checkbox]:not(:checked),[role=checkbox]:not([aria-checked=true])"),
     ).some((c) => !workday || !optionalPreference(c));
+    // A plain, empty profile link can stay blank. Check both the scanned
+    // field and its live input. Unknown controls and failed edits still block.
+    const skippable = new Set<Element>();
+    for (const field of fields) {
+        if (
+            !field.required &&
+            !field.siteOnly &&
+            !field.unverified &&
+            !field.section &&
+            !field.custom &&
+            /^(?:(?:personal )?website|portfolio|linkedin|github|other website)(?: (?:url|profile|link))?(?: \(optional\))?$/i.test(
+                field.label,
+            )
+        ) {
+            const input = controls.find((c) => ids.get(c)?.id === field.id);
+            if (
+                input instanceof HTMLInputElement &&
+                ["url", "text"].includes(input.type) &&
+                !input.value &&
+                !input.required &&
+                !/\brequired\b/i.test(field.help ?? "")
+            ) {
+                skippable.add(input);
+            }
+        }
+    }
     if (
         applying &&
         area !== workday &&
@@ -109,7 +135,7 @@ export function inspectStep(
         Number(number[1]) > 0 &&
         Number(number[1]) < Number(number[2]) &&
         Number(number[2]) <= 20 &&
-        !fields.length &&
+        fields.length === skippable.size &&
         !resume &&
         !siteError &&
         !pendingUpload &&
@@ -156,6 +182,7 @@ export function inspectStep(
                         "input:not([type=radio],[type=checkbox],[type=hidden],[type=button],[type=submit]),select,textarea",
                     ) &&
                         !c.value &&
+                        !skippable.has(c) &&
                         !(
                             workday &&
                             c instanceof HTMLInputElement &&
@@ -185,6 +212,20 @@ export function inspectStep(
             return true;
         }
     }
+    if (operation.action === "reveal") {
+        if (!fields.some((field) => field.id === operation.id)) {
+            return false;
+        }
+        const target = runtime.revealTarget();
+        if (!target?.isConnected) {
+            return false;
+        }
+        const label = target instanceof HTMLInputElement && Array.from(target.labels ?? []).find(visible);
+        const anchor = label || target.closest(runtime.wrapperSelector) || target;
+        anchor.scrollIntoView({ block: "center" });
+        anchor.animate([{ outline: "3px solid #188464" }, { outline: "3px solid transparent" }], 1800);
+        return true;
+    }
     if (operation.action !== "scan") {
         return false;
     }
@@ -192,6 +233,14 @@ export function inspectStep(
         world.changed?.clear();
     }
     const final = allButtons.some((b) => /^(submit( (my )?application)?|finish|提交申请)$/i.test(b.innerText.trim()));
+    const blocked =
+        area.matches("[aria-busy=true],[aria-invalid=true]") ||
+        pendingUpload ||
+        siteError ||
+        fields.length >= 100 ||
+        Array.from(area.querySelectorAll(":invalid,[aria-invalid=true],[aria-busy=true]")).some(
+            (e) => !e.matches("form,fieldset") && visible(e),
+        );
     const guest = applying && allButtons.some((b) => /^(sign in|log in)$/i.test(b.innerText.trim()));
     const token = identify(
         document.documentElement,
@@ -204,12 +253,14 @@ export function inspectStep(
         ...runtime.totals(),
         resumeRequired,
         resumeAttached,
+        letterAttached: result.letterAttached,
         next,
         nextLabel: next && candidates[0]?.innerText.trim(),
         step,
         token,
         guest,
         final,
+        blocked,
         progress: number?.[0],
         heading: heading.slice(0, 180),
         platform: applying ? platform : undefined,

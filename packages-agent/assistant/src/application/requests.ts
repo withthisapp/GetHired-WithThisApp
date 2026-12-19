@@ -13,10 +13,23 @@ import type { Remember } from "@get-hired/career-application";
 const id = z.uuid();
 const jobId = z.string().regex(/^[a-f0-9]{64}$/);
 export const applicationRequest = z.discriminatedUnion("action", [
-    z.strictObject({ action: z.literal("plan"), token: id, job: z.boolean() }),
+    z.strictObject({ action: z.literal("plan"), documents: z.boolean().optional(), token: id, job: z.boolean() }),
     z.strictObject({ action: z.literal("open"), jobId }),
-    z.strictObject({ action: z.literal("letter"), jobId, id, reviewed: z.string().min(1).max(2400).optional() }),
-    z.strictObject({ action: z.literal("upload"), id, jobId: jobId.optional(), profile: z.literal(true).optional() }),
+    z.strictObject({
+        action: z.literal("letter"),
+        documents: z.boolean().optional(),
+        jobId,
+        id,
+        reviewed: z.string().min(1).max(2400).optional(),
+    }),
+    z.strictObject({
+        action: z.literal("upload"),
+        documents: z.boolean().optional(),
+        id,
+        jobId: jobId.optional(),
+        profile: z.literal(true).optional(),
+    }),
+    z.strictObject({ action: z.literal("reveal"), id }),
     z.strictObject({ action: z.literal("next"), id }),
     z.strictObject({
         action: z.literal("add"),

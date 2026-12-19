@@ -5,6 +5,7 @@
  * @description Assistant
  */
 
+import { inspectPage } from "./page.ts";
 import { createNavigation } from "./application/navigation.ts";
 import { attachDocument } from "./application/attachments.ts";
 import { materials, preparationTarget } from "./application/materials.ts";
@@ -89,6 +90,14 @@ export function createAssistant(
                 const job = store.application(request.jobId);
                 const posting = !job && store.posting(request.jobId);
                 return posting ? { kind: "expired", posting } : materials(job, store, snapshot, check);
+            }
+            if (request.action === "reveal") {
+                const found = await inspectPage(page, request);
+                check();
+                if (!found) {
+                    throw new AssistantError(stale);
+                }
+                return { kind: "revealed" };
             }
             if (request.action === "scan") {
                 return await inspection.fields({ page, store, url, check }, snapshot);

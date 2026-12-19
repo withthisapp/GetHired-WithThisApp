@@ -98,68 +98,65 @@ export function ResumePreferences({
                     />
                     Optimize layout automatically
                 </label>
-                <small>
-                    Auto chooses one or two pages locally. This limit applies to new resumes and new job analyses.
-                </small>
+                <strong>Application autofill</strong>
                 <label className="cp-check">
                     <input
                         type="checkbox"
-                        checked={draft.prepare}
-                        onChange={(e) => void edit({ prepare: e.target.checked })}
+                        checked={!!draft.applyOnOpen}
+                        onChange={(event) => void edit({ applyOnOpen: event.target.checked })}
                     />
-                    Prepare applications automatically
+                    Fill applications when I open a job
                 </label>
                 <small>
-                    On supported job sites, send detected postings and confirmed experience to OpenAI while browsing. Up
-                    to four paid requests per new job. This setting only prepares materials. Store job materials
-                    locally. Turn off to use manual review.
+                    Workday, Greenhouse, Lever and Ashby · Fills fields, uploads both PDFs and advances steps. You
+                    submit. Sites may save data immediately. OpenAI charges may apply.
                 </small>
-                <strong>Application autofill</strong>
-                <small>
-                    Automatic starts on Workday, Greenhouse, Lever and Ashby can send job descriptions, eligible
-                    questions, Luna step signals, matching labels, the context below and confirmed experience to OpenAI.
-                    Usage charges may apply. Sites can save fields and files immediately. You always submit the
-                    application yourself.
-                </small>
-                {(
-                    [
-                        ["autoStart", "Start autofill on supported application forms"],
-                        ["upload", "Attach the generated PDF to empty resume fields"],
-                        ["autoNext", "Continue to the next numbered step when complete"],
-                        [
-                            "learn",
-                            "Remember ordinary answers and missing personal details automatically on this device",
-                        ],
-                        ["reuse", "Reuse ordinary answers for exact and AI-verified equivalent questions"],
-                    ] as const
-                ).map(([key, label]) => (
-                    <label
-                        key={key}
-                        className="cp-check"
-                    >
+                <details>
+                    <summary>More options</summary>
+                    <label className="cp-check">
                         <input
                             type="checkbox"
-                            checked={!!draft[key]}
-                            onChange={(e) => void edit({ [key]: e.target.checked })}
+                            checked={draft.prepare}
+                            onChange={(e) => void edit({ prepare: e.target.checked })}
                         />
-                        {label}
+                        Prepare applications automatically
                     </label>
-                ))}
-                <small>
-                    When Review &amp; fill is open, supported website edits can also be remembered. Manage saved answers
-                    in Application preferences. Reuse also controls automatic answers configured in My details.
-                </small>
-                <label>
-                    Context for Sol answers
-                    <textarea
-                        rows={3}
-                        maxLength={2000}
-                        value={draft.answerContext ?? ""}
-                        placeholder="Use concise English and emphasize backend work."
-                        onChange={(e) => void edit({ answerContext: e.target.value })}
-                    />
-                </label>
-                <small>Sent with each draft request. Include tone and priorities only. Keep private details out.</small>
+                    <small>Includes background tabs. Up to 4 OpenAI requests per new job.</small>
+                    <strong>Independent form settings</strong>
+                    {(
+                        [
+                            ["autoStart", "Start autofill on supported application forms"],
+                            ["upload", "Attach the generated PDF to empty resume fields"],
+                            ["autoNext", "Continue to the next numbered step when complete"],
+                            ["learn", "Save ordinary answers and missing details locally"],
+                            ["reuse", "Reuse exact and AI-verified matches"],
+                        ] as const
+                    ).map(([key, label]) => (
+                        <label
+                            key={key}
+                            className="cp-check"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={!!draft[key]}
+                                onChange={(e) => void edit({ [key]: e.target.checked })}
+                            />
+                            {label}
+                        </label>
+                    ))}
+                    <small>Manage saved answers in My details. Reuse also enables automatic answer rules.</small>
+                    <label>
+                        Context for Sol answers
+                        <textarea
+                            rows={3}
+                            maxLength={2000}
+                            value={draft.answerContext ?? ""}
+                            placeholder="Use concise English and emphasize backend work."
+                            onChange={(e) => void edit({ answerContext: e.target.value })}
+                        />
+                    </label>
+                    <small>Sent with each draft. Omit private details.</small>
+                </details>
                 <SudoButton
                     type="button"
                     size="small"

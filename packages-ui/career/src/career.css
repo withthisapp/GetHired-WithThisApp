@@ -1143,6 +1143,12 @@
 .cp-answer form {
     margin-top: 12px;
 }
+.cp-defaults details[open] > * + * {
+    margin-top: 10px;
+}
+.cp-defaults details > :is(small, strong) {
+    display: block;
+}
 .cp-defaults fieldset {
     min-width: 0;
     padding: 15px 0 0;

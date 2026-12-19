@@ -44,14 +44,21 @@ export type MemoryOptions = {
     lifetime?: import("@get-hired/career-profile/answers").Lifetime | undefined;
 };
 export type Request =
-    | { action: "plan"; token: string; job: boolean }
+    | { action: "plan"; documents?: boolean | undefined; token: string; job: boolean }
     | { action: "open"; jobId: string }
     | { action: "detect"; version?: number }
     | { action: "prepare" | "refresh" | "load" | "forget"; jobId: string }
     | { action: "scan" | "job" }
     | { action: "add"; id: string; section: HistoryKind; count: number; jobId?: string | undefined }
-    | { action: "letter"; jobId: string; id: string; reviewed?: string | undefined }
-    | { action: "upload"; id: string; jobId?: string | undefined; profile?: true | undefined }
+    | { action: "letter"; documents?: boolean | undefined; jobId: string; id: string; reviewed?: string | undefined }
+    | {
+          action: "upload";
+          documents?: boolean | undefined;
+          id: string;
+          jobId?: string | undefined;
+          profile?: true | undefined;
+      }
+    | { action: "reveal"; id: string }
     | { action: "next"; id: string }
     | {
           action: "batch";
@@ -71,6 +78,7 @@ export type Result =
     | {
           kind: "context";
           entry?: boolean | undefined;
+          automaticJobId?: string | undefined;
           posting?: Posting | undefined;
           jobs: JobSummary[];
           automatic: boolean;
@@ -91,6 +99,9 @@ export type Result =
           requiredComplete?: number;
           resumeRequired?: boolean;
           resumeAttached?: boolean;
+          letterAttached?: boolean;
+          final?: boolean;
+          blocked?: boolean;
           resume?: string;
           next?: string;
           history?: HistoryEntry[];
@@ -100,13 +111,14 @@ export type Result =
           changedDetails?: boolean;
           settings?: { learn?: boolean; autoStart?: boolean; autoNext?: boolean; upload?: boolean; reuse?: boolean };
       }
-    | { kind: "progress"; count: number }
+    | { kind: "progress"; count: number; failed?: string | undefined }
     | { kind: "job"; text: string }
     | { kind: "matches"; matches: Record<string, Mapping>; decisions?: Record<string, NonNullable<Field["decision"]>> }
     | { kind: "report"; report: Report; materials?: Materials }
     | { kind: "answer"; text: string; sources: Source[] }
     | { kind: "categories"; choices: Record<string, string> }
     | { kind: "option"; value: string }
+    | { kind: "revealed" }
     | { kind: "filled"; saveFailed?: boolean }
     | { kind: "error"; message: string };
 export interface AssistantAPI {

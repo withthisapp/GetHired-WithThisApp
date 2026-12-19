@@ -19,7 +19,7 @@ export function AssistantHeader({
 }: {
     application: Pick<
         AssistantPanelState,
-        "materials" | "posting" | "expired" | "page" | "jobs" | "stopAutofill" | "detach"
+        "materials" | "posting" | "expired" | "page" | "jobs" | "autoFillJob" | "autofill" | "stopAutofill" | "detach"
     >;
     tab: string;
     busy: boolean;
@@ -29,12 +29,15 @@ export function AssistantHeader({
 }) {
     const { materials: job, posting, expired } = application;
     const kind = application.page?.kind;
+    const compact = tab === "Form" && (application.autoFillJob || application.autofill?.documents);
+    const employer = job?.employer || posting?.employer;
+    const title = compact && employer ? "Applying to " + employer : "Application";
     return (
         <>
             <div className="ga-row ga-header">
                 <h2>
                     <Sparkles size={17} />
-                    {tab === "Form" ? "Application" : tab}
+                    {tab === "Form" ? title : tab}
                 </h2>
                 <button
                     type="button"
@@ -44,7 +47,7 @@ export function AssistantHeader({
                     <X size={18} />
                 </button>
             </div>
-            {kind !== "submitted" && (job || posting || !!application.jobs.length) && (
+            {!compact && kind !== "submitted" && (job || posting || !!application.jobs.length) && (
                 <div className="ga-job">
                     {posting && !job && !expired && (
                         <>
@@ -125,7 +128,7 @@ export function RequestStatus({
     application: Pick<AssistantPanelState, "error" | "preparing" | "cancel">;
     error: string;
     note: string;
-    requestPending: boolean;
+    requestPending: string;
 }) {
     return (
         <>
@@ -155,7 +158,7 @@ export function RequestStatus({
             )}
             {application.preparing ? (
                 <p role="status">
-                    Preparing job materials…
+                    Generating resume…
                     <button
                         type="button"
                         className="ga-link"
@@ -165,7 +168,7 @@ export function RequestStatus({
                     </button>
                 </p>
             ) : (
-                requestPending && <p role="status">Working…</p>
+                requestPending && <p role="status">{requestPending}</p>
             )}
         </>
     );

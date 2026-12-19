@@ -5,7 +5,7 @@
  * @description Use Advance
  */
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { FormSession } from "../applications.ts";
 import type { Scan } from "./state.ts";
@@ -28,6 +28,7 @@ export function useAdvance({
     warn(message: string): void;
 }) {
     const next = scan?.next;
+    const [advancing, setAdvancing] = useState(false);
     useEffect(() => {
         if (
             !session ||
@@ -43,7 +44,8 @@ export function useAdvance({
         if (session.seen.has(key) || session.remaining <= 0) {
             return;
         }
-        report("Continuing to the next step in 2 seconds…");
+        report("");
+        setAdvancing(true);
         let deciding = false;
         let disposed = false;
         async function advance() {
@@ -60,15 +62,17 @@ export function useAdvance({
             if (result?.kind !== "progress") {
                 warn("Check this step and continue manually.");
             }
-            report("");
+            setAdvancing(false);
         }
         const timer = setTimeout(() => void advance(), 2000);
         return () => {
             clearTimeout(timer);
+            setAdvancing(false);
             disposed = true;
             if (deciding) {
                 assistant.cancel();
             }
         };
     }, [session, enabled, next, scan?.step, scan?.frame, assistant, active, report, warn]);
+    return advancing;
 }

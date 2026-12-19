@@ -194,7 +194,23 @@ export function suggestField(
     const entry = entries[index];
     const saved = savedForField(field, answers, job?.id, mapping, job);
     const skillList = job && /^(technical )?skills\s*\*?$/i.test(field.label) && field.kind !== "select";
+    // Only split a two-part name when the stored given name independently
+    // confirms the order. Never derive legal identity from a display name.
+    const parts = details?.fullName?.trim().split(/\s+/);
+    const named =
+        parts?.length === 2 &&
+        parts[0] === details?.preferredName &&
+        !details?.firstName &&
+        !details?.lastName &&
+        /^(first|last) name$/i.test(field.label);
+    const domesticPhone =
+        field.phoneCountry &&
+        countryName(details?.country ?? "") === "United States" &&
+        /^(?:1)?[2-9]\d{2}[2-9]\d{6}$/.test(details?.phone?.replace(/[\s()+.-]/g, "") ?? "");
     const defaults: Details = {
+        firstName: named ? parts[0] : "",
+        lastName: named ? parts[1] : "",
+        phoneCountry: domesticPhone ? "United States +1" : "",
         fullName: details?.firstName && details.lastName ? details.firstName + " " + details.lastName : "",
         fullLocation: details?.city ? [details.city, details.region, details.country].filter(Boolean).join(", ") : "",
         portfolio: details?.website,

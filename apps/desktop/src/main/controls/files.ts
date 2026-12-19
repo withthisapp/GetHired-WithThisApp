@@ -13,6 +13,24 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
     const { area, platform, applying, operation, visible, fields, count, identify, siteError, ids } = runtime;
     const files: { element: HTMLInputElement; label: string; required: boolean }[] = [];
 
+    function manual(element: HTMLInputElement, label: string) {
+        const invalid = element.matches("[aria-invalid=true],:invalid");
+        if (element.files?.length && !invalid && !siteError) {
+            count(true);
+        } else if (fields.length < 100) {
+            fields.push({
+                id: identify(element, JSON.stringify(["requiredFile", label])),
+                label: label.slice(0, 120) || "Required attachment",
+                required: true,
+                kind: "file",
+                siteOnly: true,
+                options: [],
+                autocomplete: "",
+                unverified: !!element.files?.length,
+            });
+        }
+    }
+    let letterAttached = false;
     let workdayAttached = false;
     let workdayPending = false;
     function inspect(element: HTMLInputElement, label: string, meta: ReturnType<ControlRuntime["metadata"]>) {
@@ -71,6 +89,7 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                     options: [],
                 });
             } else if (element.files?.length) {
+                letterAttached ||= /^cover letter$/i.test(label);
                 count(meta.required);
             } else {
                 const letter =
@@ -95,6 +114,15 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                     siteOnly: true,
                 });
             }
+        } else if (
+            applying &&
+            meta.required &&
+            !element.closest("[hidden],[inert],[aria-hidden=true]") &&
+            (visible(element) ||
+                Array.from(element.labels ?? []).some(visible) ||
+                visible(element.closest(".ashby-application-form-field-entry,.field,.file-upload") ?? element))
+        ) {
+            manual(element, label);
         }
 
         return undefined;
@@ -116,6 +144,7 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                 const required = group.matches("[aria-required=true]");
                 if (receipt(group, letter ? "Cover Letter.pdf" : "Resume.pdf")) {
                     if (letter) {
+                        letterAttached = true;
                         count(required);
                     } else {
                         resumeAttached = true;
@@ -138,6 +167,13 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
             }
         }
         let resume: string | undefined;
+        if (files.length > 1) {
+            for (const file of files) {
+                if (file.required) {
+                    manual(file.element, "Resume");
+                }
+            }
+        }
         if (files.length === 1) {
             const { element, label } = files[0]!;
             if (element.files?.length) {
@@ -152,6 +188,7 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
         return {
             resume,
             pendingUpload,
+            letterAttached,
             resumeRequired: files.length === 1 && !!files[0]?.required,
             resumeAttached: !siteError && (resumeAttached || (files.length === 1 && !!files[0]?.element.files?.length)),
         };

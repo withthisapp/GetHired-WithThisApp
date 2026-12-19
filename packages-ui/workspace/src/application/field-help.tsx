@@ -12,7 +12,7 @@ import type { ReviewedField } from "./review.ts";
 import { PreviousAnswer } from "./answer-memory.tsx";
 import { ChevronRight } from "lucide-react";
 
-export function FieldLabel({ item }: { item: ReviewedField }) {
+export function FieldLabel({ item, compact }: { item: ReviewedField; compact: boolean }) {
     const {
         field,
         policy: { mapping, manual, review },
@@ -23,7 +23,7 @@ export function FieldLabel({ item }: { item: ReviewedField }) {
             return "Complete on site";
         }
         if (review) {
-            return "Needs confirmation";
+            return "Confirm for this employer";
         }
         return undefined;
     };
@@ -31,10 +31,14 @@ export function FieldLabel({ item }: { item: ReviewedField }) {
     return (
         <>
             <label htmlFor={field.id}>{field.label}</label>
-            <small>
-                {[field.required ? "Required" : "Optional", field.group, getFieldHint()].filter(Boolean).join(" · ")}
-            </small>
-            {field.decision && (
+            {(!compact || field.group) && (
+                <small>
+                    {[field.required ? "Required" : "Optional", field.group, getFieldHint()]
+                        .filter(Boolean)
+                        .join(" · ")}
+                </small>
+            )}
+            {!compact && field.decision && (
                 <small>
                     Luna · {field.decision.column ?? (typeof mapping === "object" ? "Saved answer" : mapping)} ·{" "}
                     {Math.round(
@@ -44,10 +48,16 @@ export function FieldLabel({ item }: { item: ReviewedField }) {
                     {field.decision.scope === "dependent" ? " · Check previous answer" : ""}
                 </small>
             )}
-            {field.help && <p>{field.help}</p>}
-            {field.unverified && (
-                <p className="ga-error">Could not verify this value. Check the site before trying again.</p>
-            )}
+            {field.help &&
+                (compact && !review ? (
+                    <details>
+                        <summary>Instructions</summary>
+                        <p>{field.help}</p>
+                    </details>
+                ) : (
+                    <p>{field.help}</p>
+                ))}
+            {field.unverified && <p className="ga-error">Selection not verified. Check on site.</p>}
             {field.limit !== undefined && (
                 <small>
                     {value.length} / {field.limit} characters
@@ -60,10 +70,12 @@ export function FieldLabel({ item }: { item: ReviewedField }) {
 export function FieldHelp({
     item,
     hasDraft,
+    compact,
     openDetails,
 }: {
     item: ReviewedField;
     hasDraft: boolean;
+    compact: boolean;
     openDetails(): void;
 }) {
     const { field, policy, value, saved, staleDate } = item;
@@ -73,7 +85,7 @@ export function FieldHelp({
 
     return (
         <>
-            {contact && (
+            {!compact && contact && (
                 <small>
                     {contacts[contact]}
                     {contact === "source" && field.source ? " · Detected source" : ""} ·{" "}
@@ -92,19 +104,7 @@ export function FieldHelp({
             {saved && !issue && !value && select && (
                 <small>Choose an available option. The saved value may not match this menu.</small>
             )}
-            {mapping === "ask" && !value && <p>I’m uncertain about this question. What should I enter?</p>}
-            {typeof mapping === "string" && /preference|^fact$/i.test(mapping) && !value && (
-                <p>What would you like to answer? Enter your preference below.</p>
-            )}
-            {review && (
-                <p>
-                    Check this answer for the current employer. Confirm once here or manage automatic answers in My
-                    details.
-                </p>
-            )}
-            {skill && (
-                <p>Suggest sends the label and matching confirmed skill tags to Luna and Sol in up to 3 requests.</p>
-            )}
+            {skill && <p>AI checks the label and your skills in up to 3 requests.</p>}
             {!field.section &&
                 !value &&
                 !skill &&
@@ -114,7 +114,7 @@ export function FieldHelp({
                 !review &&
                 !saved &&
                 !mapping && <p>Review manually or try Match fields.</p>}
-            {contact && !value && (
+            {!compact && contact && !value && (
                 <button
                     type="button"
                     className="ga-link"

@@ -21,7 +21,7 @@ export function TrackingCard({
         if (tracking.duplicate) {
             return "Previously tracked";
         }
-        return "Application";
+        return "History";
     };
     return (
         <>
@@ -34,10 +34,13 @@ export function TrackingCard({
                 </p>
             )}
             {match && (
-                <div className="ga-match">
-                    <strong>
+                <details
+                    className="ga-tracking"
+                    open={tracking.duplicate || !!tracking.similar}
+                >
+                    <summary>
                         {getMatchLabel()} · {match.status}
-                    </strong>
+                    </summary>
                     <small>
                         {match.title} · {new Date(match.applied ?? match.created).toLocaleDateString()}
                     </small>
@@ -67,7 +70,7 @@ export function TrackingCard({
                     {match.status === "Applying" && !tracking.similar && (
                         <small>Only mark applied after submitting on the site.</small>
                     )}
-                </div>
+                </details>
             )}
             {tracking.available && (!match || tracking.similar) && (
                 <button

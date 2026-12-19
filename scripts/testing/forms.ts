@@ -358,10 +358,10 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
         await current("document.body.lastElementChild.remove()");
         assert.ok(
             await shell.evaluate(async () =>
-                window.career.saveDetails({ ...(await window.career.readDetails()), letter: "skip" }),
+                window.career.saveDetails({ ...(await window.career.readDetails()), letter: undefined }),
             ),
         );
-        await panel.getByText("Stop autofill", { exact: true }).click();
+        await panel.getByRole("button", { name: "Stop autofill" }).click();
         const answers = await shell.evaluate(() => window.career.answers());
         assert.deepEqual(
             answers?.map((a) => [a.jobId, a.question, a.answer]),
@@ -381,7 +381,10 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
                 '<fieldset><legend>Work experience</legend><input aria-label="Job title"></fieldset>',
         );
         await panel.getByText("Match fields", { exact: true }).click();
-        const manual = panel.getByText("Answer this directly on the site.");
+        const manual = panel
+            .locator(".ga-card")
+            .filter({ hasText: "Other information" })
+            .getByRole("button", { name: "Show on site" });
         await manual.waitFor();
         assert.equal(await current("document.querySelector('fieldset input').value"), "");
         await action("Review & fill").click();
@@ -395,7 +398,7 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
         '<h2>Apply for this job</h2><input aria-label="Notice period"><input aria-label="Expected salary">';
     await replace(question);
     const notice = panel.locator(".ga-card").getByLabel("Notice period", { exact: true });
-    await panel.getByText("Answer questions", { exact: true }).click();
+    await panel.getByLabel("Review questions").selectOption("questions");
     await notice.fill("Two weeks");
     const card = panel.locator(".ga-card").filter({ hasText: "Notice period" });
     assert.equal(await card.getByLabel("Remember this answer").inputValue(), "shared");
@@ -476,12 +479,12 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
     assert.equal(await current("document.querySelectorAll('input')[1].value"), "");
     await panel.getByText("Start autofill", { exact: true }).click();
     await panel.getByText(/3 fields filled/).waitFor();
-    await panel.getByText("2 remaining to review").waitFor();
+    await panel.getByLabel("Review questions").getByText("All remaining (2)").waitFor({ state: "attached" });
     assert.deepEqual(
         await current("Array.from(document.querySelectorAll('input'), e => e.type === 'text' ? e.value : e.checked)"),
         ["", "Chicago", true, false, false, "Chicago"],
     );
-    await panel.getByText("Stop autofill", { exact: true }).click();
+    await panel.getByRole("button", { name: "Stop autofill" }).click();
     await replace('<h2>Job application</h2><input aria-label="Notice period"><input aria-label="Expected salary">');
     await notice.waitFor();
     async function enterOnSite(index: number, text: string) {
@@ -564,12 +567,11 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
         ["17", "Two weeks"],
     );
     await replace('<h2>Apply for this job</h2><input aria-label="Number of completed integrations">');
-    await panel.getByLabel("Review questions").selectOption("all");
     await panel.getByText(/Saved preference · Number of completed integrations/).waitFor();
     await panel.getByText("Start autofill", { exact: true }).click();
     await panel.getByText(/1 field filled/).waitFor();
     assert.equal(await current("document.querySelector('input').value"), "17");
-    await panel.getByText("Stop autofill", { exact: true }).click();
+    await panel.getByRole("button", { name: "Stop autofill" }).click();
     await panel.getByRole("button", { name: "My details" }).click();
     const memory = panel.locator(".cp-answers");
     await memory.locator("summary").click();
@@ -669,4 +671,73 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
     assert.equal(await tracker.locator("tbody td").nth(3).innerText(), "100%");
     assert.equal(await tracker.locator("tbody td").nth(5).innerText(), "100%");
     console.log("Verified application tracking, saved PDF, timeline, notes, reminders, board and resume outcomes.");
+    if (storage) {
+        assert.equal(defaults.applyOnOpen, true);
+        const manual = { ...defaults, applyOnOpen: false };
+        assert.ok(await shell.evaluate((prefs) => window.career.savePreferences(prefs), manual));
+        await shell.evaluate(
+            () => void window.browser.tab({ action: "new", url: "https://jobs.lever.co/example/cache/apply" }),
+        );
+        await panel.getByText("Cache Engineer", { exact: true }).waitFor();
+        assert.equal(await current("document.querySelector('input').value"), "");
+        await open("Close Cache application");
+        await shell.evaluate(
+            () => void window.browser.tab({ action: "new", url: "https://jobs.lever.co/example/cache" }),
+        );
+        const start = panel.getByRole("button", { name: "Fill and attach PDFs" });
+        await start.waitFor();
+        const text = await panel.getByLabel("Job description", { exact: true }).inputValue();
+        assert.match(text, /Build services/);
+        assert.match(text, /production Redis/);
+        assert.doesNotMatch(text, /Private note|Do not send/);
+        await start.press("Enter");
+        await panel.getByText("Ready for review", { exact: true }).waitFor({ timeout: 15000 });
+        await panel.getByText("Cover letter attached", { exact: true }).waitFor();
+        assert.deepEqual(
+            await current("Array.from(document.querySelectorAll('input'),e=>e.files?.[0]?.name || e.value)"),
+            ["Chicago", "Resume.pdf", "Cover Letter.pdf"],
+        );
+        assert.equal(await current("document.title"), "Cache application");
+        assert.deepEqual(await shell.evaluate(() => window.career.preferences()), manual);
+        console.log("Verified a single job click, split job sections, two PDF receipts and manual final submission.");
+
+        await open("Close Cache application");
+        await panel.getByText("Cover letter attached", { exact: true }).waitFor({ state: "hidden" });
+        assert.ok(await shell.evaluate((prefs) => window.career.savePreferences(prefs), defaults));
+        await shell.evaluate(
+            () => void window.browser.tab({ action: "new", url: "https://jobs.lever.co/example/platform" }),
+        );
+        await panel.getByText("Platform Engineer", { exact: true }).waitFor();
+        await panel.getByText("Cover letter attached", { exact: true }).waitFor({ timeout: 15000 });
+        await panel.getByText("Ready for review", { exact: true }).waitFor();
+        assert.deepEqual(
+            await current("Array.from(document.querySelectorAll('input'),e=>e.files?.[0]?.name || e.value)"),
+            ["Chicago", "Resume.pdf", "Cover Letter.pdf", ""],
+        );
+        assert.equal(await current("document.title"), "Platform application");
+        assert.equal(await current("document.querySelector('h2').textContent"), "Step 2 of 2");
+        // A required third file and a custom acknowledgement must never disappear
+        // behind a ready status. Locating the latter must not accept the terms.
+        await current(`document.querySelector("form").insertAdjacentHTML("afterbegin",
+            '<input type="file" aria-label="Transcript" required>' +
+            '<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title required">I acknowledge ' +
+            'the terms '.repeat(60) + '</label><input id="terms" type="checkbox" style="opacity:0">' +
+            '<label for="terms">Read terms</label></div>')`);
+        await panel.getByText("2 required items").waitFor();
+        await panel.getByText("Transcript", { exact: true }).waitFor();
+        await panel.locator(".ga-card").filter({ hasText: "I acknowledge" }).getByText("Show on site").click();
+        assert.equal(await current("document.querySelector('#terms').checked"), false);
+        assert.equal(await current("document.querySelector('input[aria-label=Transcript]').files.length"), 0);
+        await current("document.querySelector('#terms').parentElement.remove()");
+        await panel.getByText("1 required item", { exact: true }).waitFor();
+        await current("document.querySelector('input[aria-label=Transcript]').remove()");
+        await panel.getByText("Ready for review", { exact: true }).waitFor();
+        await shell.getByRole("button", { name: "Back", exact: true }).click();
+        await panel.getByRole("button", { name: "Fill and attach PDFs" }).waitFor();
+        assert.equal(await current("location.pathname"), "/example/platform");
+        await open("Close Example - Platform Engineer");
+        console.log(
+            "Verified automatic job opening, filling, both PDFs, numbered navigation, manual submission and Back.",
+        );
+    }
 }

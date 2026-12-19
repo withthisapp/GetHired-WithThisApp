@@ -11,6 +11,20 @@ import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
 import type { AssistantPanelState } from "../applications.ts";
 import type { PanelDraft, UpdateDraft } from "./state.ts";
 
+const actions: Partial<Record<Request["action"], string>> = {
+    analyze: "Analyzing the job and generating your resume…",
+    refresh: "Updating your resume…",
+    reveal: "Finding the field…",
+    match: "Checking your profile and saved answers…",
+    draft: "Drafting an answer from confirmed experience…",
+    upload: "Attaching your resume…",
+    letter: "Preparing your cover letter…",
+    job: "Finding the job description…",
+    fill: "Filling your answer…",
+    batch: "Filling empty fields…",
+    load: "Loading job materials…",
+};
+
 function progressNote(request: Request, count: number) {
     if (request.action === "upload") {
         return "Resume attached. Check the file on the site.";
@@ -50,9 +64,9 @@ export function useAssistant({
     update: UpdateDraft;
 }) {
     const job = application.materials;
-    const [requestPending, setRequestPending] = useState(false);
+    const [requestPending, setRequestPending] = useState("");
     const [autofilling, setAutofillState] = useState(false);
-    const busy = requestPending || autofilling;
+    const busy = !!requestPending || autofilling;
     const [error, setError] = useState("");
     const [note, setNote] = useState("");
     const setAutofilling = useCallback((active: boolean) => {
@@ -77,21 +91,22 @@ export function useAssistant({
         setNote("");
         setError("");
     }
-    async function openApplication() {
-        setRequestPending(true);
+    async function openApplication(documents = false) {
+        clearMessages();
+        setRequestPending("Opening application…");
         pendingAction.current = true;
         try {
-            const result = await application.openApplication();
+            const result = await application.openApplication(documents);
             if (result?.kind === "error") {
                 setError(result.message);
             }
         } finally {
             pendingAction.current = false;
-            setRequestPending(false);
+            setRequestPending("");
         }
     }
     async function saveContacts(values: Parameters<ContactInfo["save"]>[0], onSaved: () => void) {
-        setRequestPending(true);
+        setRequestPending("Saving your details…");
         setError("");
         try {
             if (!(await contactInfo.save(values))) {
@@ -102,7 +117,7 @@ export function useAssistant({
         } catch {
             setError("Could not save contact details. Try again.");
         } finally {
-            setRequestPending(false);
+            setRequestPending("");
         }
     }
 
@@ -113,7 +128,6 @@ export function useAssistant({
         }
         const { remember, rule } = request;
         if (!remember && !rule) {
-            setNote("Field filled. Check the value on the page.");
             return;
         }
         if (remember === "shared" || remember === "company" || remember === "job") {
@@ -126,7 +140,7 @@ export function useAssistant({
 
     async function run(request: Request): Promise<Result> {
         pendingAction.current = true;
-        setRequestPending(true);
+        setRequestPending(actions[request.action] ?? "Updating the application…");
         clearMessages();
         try {
             const result = await assistant.run(request);
@@ -161,6 +175,7 @@ export function useAssistant({
                         await afterFill(request, !!result.saveFailed);
                     }
                     break;
+                case "revealed":
                 case "categories":
                 case "context":
                 case "fields":
@@ -176,7 +191,7 @@ export function useAssistant({
             return { kind: "error", message };
         } finally {
             pendingAction.current = false;
-            setRequestPending(false);
+            setRequestPending("");
         }
     }
 

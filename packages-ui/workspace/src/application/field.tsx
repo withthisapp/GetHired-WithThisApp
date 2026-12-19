@@ -76,6 +76,8 @@ type Answer = Extract<Result, { kind: "answer" }>;
 
 export function Suggestion({
     item,
+    compact,
+    grouped,
     edits,
     edited,
     jobId,
@@ -85,6 +87,8 @@ export function Suggestion({
     openDetails,
 }: Pick<FormProps, "busy" | "run" | "openDetails"> & {
     item: ReviewedField;
+    compact: boolean;
+    grouped: boolean;
     edits: FieldEdits;
     edited: boolean;
     jobId: string | undefined;
@@ -99,6 +103,15 @@ export function Suggestion({
     const select = field.kind === "select";
     const scope = save.remember;
     const issue = saved && memoryIssue(saved);
+    const memory = (
+        <AnswerMemory
+            item={item}
+            employer={employer}
+            busy={busy}
+            edited={edited}
+            edits={edits}
+        />
+    );
     const getFillLabel = () => {
         if (scope) {
             return "Save & fill";
@@ -128,31 +141,56 @@ export function Suggestion({
     }
     return (
         <div className="ga-card">
-            <FieldLabel item={item} />
+            <FieldLabel
+                item={item}
+                compact={compact}
+            />
             {manual ? (
-                <p>
-                    {field.siteOnly ? "Use the site's control for this question." : "Answer this directly on the site."}
-                </p>
+                <button
+                    type="button"
+                    className="ga-link"
+                    disabled={busy}
+                    onClick={() => void run({ action: "reveal", id: field.id })}
+                >
+                    Show on site
+                </button>
             ) : (
                 <>
                     <FieldHelp
+                        compact={compact}
                         item={item}
                         hasDraft={!!draft}
                         openDetails={openDetails}
                     />
+                    {item.choices.map((choice) => (
+                        <button
+                            key={choice.label}
+                            type="button"
+                            className="ga-link"
+                            disabled={busy}
+                            onClick={() => void setEdit(choice.value, true)}
+                        >
+                            {choice.label}
+                        </button>
+                    ))}
                     <FieldControl
                         item={item}
                         busy={busy}
                         setEdit={setEdit}
                         hasDraft={!!draft}
                     />
-                    <AnswerMemory
-                        item={item}
-                        employer={employer}
-                        busy={busy}
-                        edited={edited}
-                        edits={edits}
-                    />
+                    {(!compact || blocked || plan.previousContact || plan.target?.previous) && memory}
+                    {compact &&
+                        !blocked &&
+                        !plan.previousContact &&
+                        !plan.target?.previous &&
+                        edited &&
+                        !!plan.scopes.length && (
+                            <details>
+                                <summary>{scope ? "Save locally · Options" : "Use once · Options"}</summary>
+                                {memory}
+                            </details>
+                        )}
                     {draft && (
                         <>
                             <small>Sol draft · Check every claim before filling.</small>
@@ -171,6 +209,16 @@ export function Suggestion({
                                 Suggest option
                             </button>
                         )}
+                        {compact && (field.custom || field.unverified) && (
+                            <button
+                                type="button"
+                                className="ga-link"
+                                disabled={busy}
+                                onClick={() => void run({ action: "reveal", id: field.id })}
+                            >
+                                Show on site
+                            </button>
+                        )}
                         {canDraft && !select && !value && (
                             <button
                                 type="button"
@@ -182,24 +230,26 @@ export function Suggestion({
                                 Draft answer
                             </button>
                         )}
-                        <SudoButton
-                            type="button"
-                            variant="outline"
-                            size="small"
-                            isDisabled={busy || blocked || !policy.canFill(value, review)}
-                            onClick={() =>
-                                void run({
-                                    action: "fill",
-                                    id: field.id,
-                                    value,
-                                    confirmed: review ? true : undefined,
-                                    ...save,
-                                })
-                            }
-                        >
-                            <Check size={14} />
-                            {getFillLabel()}
-                        </SudoButton>
+                        {!grouped && (!compact || value.trim()) && (
+                            <SudoButton
+                                type="button"
+                                variant="outline"
+                                size="small"
+                                isDisabled={busy || blocked || !policy.canFill(value, review)}
+                                onClick={() =>
+                                    void run({
+                                        action: "fill",
+                                        id: field.id,
+                                        value,
+                                        confirmed: review ? true : undefined,
+                                        ...save,
+                                    })
+                                }
+                            >
+                                <Check size={14} />
+                                {getFillLabel()}
+                            </SudoButton>
+                        )}
                     </div>
                 </>
             )}

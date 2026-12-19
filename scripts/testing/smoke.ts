@@ -100,9 +100,10 @@ async function run(reopen: boolean) {
             assert.equal((await shell.evaluate(() => window.career.readDetails()))?.city, "Chicago");
             const posting = "https://example.myworkdayjobs.com/job/Engineer_R42";
             await shell.evaluate((url) => void window.browser.tab({ action: "new", url }), posting);
-            await desktopSession.panel.getByText("Start autofill", { exact: true }).click();
+            assert.equal((await shell.evaluate(() => window.career.preferences())).applyOnOpen, true);
             await waitForPage(posting + "/apply/applyManually");
-            await desktopSession.panel.getByText(/1 field filled/).waitFor();
+            await desktopSession.panel.getByText("1 required answer", { exact: true }).waitFor();
+            await desktopSession.panel.getByLabel("Email", { exact: true }).filter({ visible: true }).waitFor();
             assert.equal(await current("document.querySelector('input').value"), "Chicago");
             await desktopSession.replace(
                 '<main><div data-automation-id="progressBar"><div data-automation-id="progressBarActiveStep">current step 1 of 5</div></div>' +

@@ -22,6 +22,7 @@ export interface Opening {
     jobId: string;
     path: string;
     manual?: boolean;
+    documents?: boolean;
 }
 
 interface JobUpdate {
@@ -29,6 +30,7 @@ interface JobUpdate {
     posting: Posting | undefined;
     jobs: JobSummary[];
     entry: boolean | undefined;
+    automaticJobId: string | undefined;
 }
 
 interface Observation {
@@ -127,7 +129,7 @@ export function createJobObserver({
 
             selected.current = { id: id || (view.kind !== "ordinary" && source?.id) || "" };
         }
-        update({ page: view, posting, jobs, entry: result.entry }, reset);
+        update({ page: view, posting, jobs, entry: result.entry, automaticJobId: result.automaticJobId }, reset);
     }
 
     const disposed = () => signal.aborted;

@@ -46,12 +46,14 @@ export function createMenuWriter(
     return async function choose(element: Control, value: string, label: string) {
         const originalURL = location.href;
         const place =
-            /^(location( \(city\))?|current location|country|state|country phone code|state or province)$/i.test(label);
+            /^(location( \(city\))?|current location|where are you currently located\?|(?:what is your )?current country of residence\??|country|state|country phone code|state or province)$/i.test(
+                label,
+            );
         const key = (s: string) => (place ? normalize(s) : s.trim().toLowerCase());
         const target = key(value);
         const source = workdaySource(element);
         const channel = (text: string) => key(text.replace(/^Job advertisement\s+-\s+/i, ""));
-        const city = /^(?:location(?: \(city\))?|current location)$/i.test(label);
+        const city = /^(?:location(?: \(city\))?|current location|where are you currently located\?)$/i.test(label);
         const lever = city && platform === "Lever" && element.name === "location";
         const bound = () =>
             element.parentElement?.querySelector<HTMLInputElement>("input[type=hidden][name=selectedLocation]")?.value;

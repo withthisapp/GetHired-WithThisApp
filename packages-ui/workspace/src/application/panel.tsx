@@ -48,6 +48,13 @@ export function usePanel(
     let target;
     if (application.form) {
         target = "form";
+    } else if (
+        login &&
+        page &&
+        /\.myworkday(?:jobs|site)\.com$/.test(new URL(page.url).hostname) &&
+        /\/job\/.+\/apply(?:\/applyManually)?\/?$/.test(new URL(page.url).pathname)
+    ) {
+        target = kind;
     } else if (kind === "ordinary") {
         target = application.posting?.id;
     } else {
@@ -106,7 +113,8 @@ export function PagePanel({
                 browser={browser}
                 page={view}
                 pageId={page.pageId}
-                title={application.materials?.report.title}
+                title={application.materials?.report.title ?? application.posting?.title}
+                preparing={application.preparing}
                 email={contactInfo.details?.email}
                 close={close}
             />

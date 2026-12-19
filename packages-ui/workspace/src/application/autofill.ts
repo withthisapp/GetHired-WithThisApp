@@ -26,8 +26,10 @@ export async function autofill(
         scan,
         seen,
         plan,
+        documents,
     }: {
         plan: FlowPlan;
+        documents?: boolean;
         scan: Scan;
         seen: Set<string>;
         draft: PanelDraft;
@@ -78,12 +80,22 @@ export async function autofill(
         if (!values.length) {
             return;
         }
-        const result = await request({ action: "batch", jobId: job?.id, values }, "Filling empty fields…");
+        const result = await request(
+            { action: "batch", jobId: job?.id, values },
+            source && !job && plan.prepare
+                ? "Filling contact details while preparing the resume…"
+                : "Filling empty fields…",
+        );
         if (result.kind === "progress") {
             filled += result.count;
             if (result.count === values.length) {
                 return;
             }
+        }
+        const failed = result.kind === "progress" && fields.find((field) => field.id === result.failed);
+        if (failed) {
+            reasons.push("Check on site · " + failed.label);
+            return;
         }
         issue ||=
             result.kind === "error"
@@ -141,7 +153,7 @@ export async function autofill(
         }
     }
 
-    const upload = pendingUpload(scan, seen);
+    const upload = pendingUpload(scan, seen, documents);
     // A declined or unavailable upload is also a completed decision for this step.
 
     if (upload) {
@@ -154,7 +166,7 @@ export async function autofill(
                       kind: "error",
                       message: "No matching resume content. Review your profile before attaching it.",
                   } as const)
-                : await request({ action: "upload", id: upload.id, jobId: job?.id }, "Attaching resume…");
+                : await request({ action: "upload", id: upload.id, jobId: job?.id, documents }, "Attaching resume…");
         attached = result.kind === "progress";
         if (!attached) {
             issue ||= result.kind === "error" ? result.message : "Attach your resume manually.";
@@ -199,15 +211,17 @@ export async function autofill(
     if (
         job &&
         !plan.local &&
-        details.letter &&
+        (details.letter || documents) &&
         details.letter !== "skip" &&
         letters.length === 1 &&
         !seen.has("letter:" + job.id)
     ) {
         seen.add("letter:" + job.id);
         const result = await request(
-            { action: "letter", jobId: job.id, id: letters[0]!.id },
-            "Sol is preparing your cover letter…",
+            { action: "letter", jobId: job.id, id: letters[0]!.id, documents },
+            details.letter === "preview"
+                ? "Drafting your cover letter for review…"
+                : "Preparing and attaching your cover letter…",
         );
         if (result.kind === "progress") {
             filled++;

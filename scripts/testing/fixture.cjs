@@ -51,6 +51,30 @@ app.whenReady().then(() => {
                 <input aria-label="Month" id="month" name="month" onchange="this.replaceWith(this.cloneNode())">
                 <input aria-label="Year" id="year" name="year" onchange="this.value='';this.replaceWith(this.cloneNode())"></div>
                 <label><input type="checkbox">I currently work here</label></div></div>`,
+            "https://jobs.lever.co/example/cache": `<title>Example - Cache Engineer</title><h1>Cache Engineer</h1>
+                <h2>About the job</h2><p>Build services and design Redis infrastructure with the cache platform team.</p>
+                <h2>Requirements</h2><ul><li>Experience with production Redis deployments and distributed caching.</li></ul>
+                <form><h2>Requirements</h2><p>Private note</p><input value="Do not send"></form>
+                <a href="/example/cache/apply">Apply for this job</a>`,
+            "https://jobs.lever.co/example/cache/apply": `<title>Cache application</title>
+                <form data-qa="application-form" onsubmit="document.title='Submitted';return false">
+                <input aria-label="City" required>
+                <input type="file" aria-label="Resume" accept=".pdf" required>
+                <input type="file" aria-label="Cover Letter" accept=".pdf">
+                <button type="submit">Submit application</button></form>`,
+            "https://jobs.lever.co/example/platform": `<title>Example - Platform Engineer</title><h1>Platform Engineer</h1>
+                <section id="job-details">Requirements: Redis and distributed systems experience. Build backend services
+                and developer tools and improve observability across a fleet of production systems.</section>
+                <a href="/example/platform/apply">Apply for this job</a>`,
+            "https://jobs.lever.co/example/platform/apply": `<title>Platform application</title>
+                <form data-qa="application-form" onsubmit="document.title='Submitted';return false">
+                <h2>Step 1 of 2</h2><input aria-label="City" required>
+                <input type="file" aria-label="Resume" accept=".pdf" required>
+                <input type="file" aria-label="Cover Letter" accept=".pdf">
+                <input aria-label="Portfolio URL" type="url">
+                <button type="button" onclick="this.form.querySelector('h2').textContent='Step 2 of 2';
+                    this.replaceWith(document.querySelector('template').content.cloneNode(true))">Next</button></form>
+                <template><button type="submit">Submit application</button></template>`,
             "https://jobs.lever.co/test/apply": `<form data-qa="application-form"><div class="application-question">
                 <div class="application-label">Full name</div><input name="name"></div></form>`,
             "https://jobs.ashbyhq.com/test/application": `<div class="ashby-application-form-container">
@@ -60,7 +84,7 @@ app.whenReady().then(() => {
                 </div></div>`,
         };
         if (forms[request.url]) {
-            return new Response(forms[request.url], { headers: { "content-type": "text/html" } });
+            return new Response(forms[request.url], { headers: { "content-type": "text/html; charset=utf-8" } });
         }
         const body = '<input id="answer"><a href="https://apply.example/form" target="_blank">Apply</a>';
         return new Response("<title>" + title + '</title><body data-agent="' + agent + '">' + body, {

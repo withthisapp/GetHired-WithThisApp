@@ -9,6 +9,7 @@ import type { HistoryKind } from "@get-hired/career-application";
 export type Operation =
     | { action: "focusMenu"; id: string }
     | { action: "upload"; id: string; pdf: string; letter?: true }
+    | { action: "reveal"; id: string }
     | { action: "next"; id: string }
     | { action: "scan"; learn?: boolean }
     | { action: "observe"; force: boolean }

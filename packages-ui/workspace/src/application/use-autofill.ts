@@ -33,7 +33,8 @@ export function useAutofill({
     const jobId = job?.id ?? expired?.id ?? posting?.id;
     const active = useRef<AbortController | undefined>(undefined);
     const [sources, explain] = useState<string[]>([]);
-    const [progress, report] = useState("");
+    const [progress, report] = useState<string | number>("");
+    const [stage, setStage] = useState("AI is working");
     const [log, setLog] = useState<string[]>([]);
     const [issue, warn] = useState("");
 
@@ -46,6 +47,8 @@ export function useAutofill({
         report,
     });
     const settings = scan?.settings;
+    const automaticJob = application.autoFillJob && !!scan?.platform && !scan.frame;
+    const documents = session?.documents ?? ((automaticJob || application.documents) && !scan?.frame);
     const cancel = useCallback(() => {
         if (active.current) {
             active.current.abort();
@@ -61,7 +64,7 @@ export function useAutofill({
         return cancel;
     }, [jobId, form, cancel]);
 
-    async function start(target: Field[], seen = new Set<string>(), remaining = 100) {
+    async function start(target: Field[], attach = documents, seen = new Set<string>(), remaining = 100) {
         if (active.current || busy || !details || answers.error || !answers.ready || !scan?.token || !fresh) {
             return;
         }
@@ -72,19 +75,30 @@ export function useAutofill({
         }
         const controller = (active.current = new AbortController());
         invalidate();
+        report("Checking the form…");
         setAutofilling(true);
         warn("");
+        setStage("Checking application…");
 
         try {
             const batch = await runBatch(
                 target,
-                { draft, details, answers: answers.items, update, application, scan, seen },
+                { draft, details, answers: answers.items, update, application, scan, seen, documents: attach },
                 {
                     run: (input) => assistant.run(input),
                     begin: application.tracking.begin,
                     jobId,
                     signal: controller.signal,
-                    report,
+                    report(message, action) {
+                        if (action === "analyze" || action === "refresh" || action === "letter" || action === "draft") {
+                            setStage("Generating materials");
+                        } else if (action === "batch" || action === "upload" || action === "add") {
+                            setStage("Filling application");
+                        } else {
+                            setStage("AI is working");
+                        }
+                        report(message);
+                    },
                     log: (lines) => void setLog((previous) => [...previous, ...lines].slice(-100)),
                 },
             );
@@ -97,9 +111,7 @@ export function useAutofill({
             }
             const { result } = batch;
             explain((previous) => [...previous, ...result.reasons].slice(-100));
-            const summary =
-                "Latest batch · " + result.filled + (result.filled === 1 ? " field filled." : " fields filled.");
-            report(summary + (result.attached ? " Resume attached." : "") + " Check the site before continuing.");
+            report(result.filled || "");
             warn(
                 result.issue ||
                     (batch.local ? "Local autofill only. Save or unlock your OpenAI API key for Luna and Sol." : ""),
@@ -112,6 +124,7 @@ export function useAutofill({
                 seen,
                 remaining - target.length,
                 (session?.filled ?? 0) + result.filled,
+                attach,
                 scan.frame,
             );
         } catch {
@@ -127,6 +140,11 @@ export function useAutofill({
             }
         }
     }
+    const automaticStart = !!(
+        application.canStart &&
+        (settings?.autoStart || application.fromPosting || automaticJob) &&
+        scan?.platform
+    );
     const begin = useEffectEvent(start);
     const stop = useEffectEvent(application.stopAutofill);
     useEffect(() => {
@@ -141,12 +159,12 @@ export function useAutofill({
         if (application.tracking.duplicate || !application.tracking.ready) {
             return;
         }
-        if (!session && !(application.canStart && (settings?.autoStart || application.fromPosting) && scan.platform)) {
+        if (!session && !automaticStart) {
             return;
         }
-        const target = pendingBatch(scan, session?.seen, job?.history);
+        const target = pendingBatch(scan, session?.seen, job?.history, documents);
         if (target) {
-            void begin(target, session?.seen, session?.remaining);
+            void begin(target, documents, session?.seen, session?.remaining);
         }
     }, [
         session,
@@ -158,22 +176,25 @@ export function useAutofill({
         details,
         answers.error,
         answers.ready,
-        application.canStart,
-        application.fromPosting,
+        automaticStart,
+        documents,
         application.tracking.duplicate,
         application.tracking.ready,
-        settings?.autoStart,
-        settings?.upload,
     ]);
 
-    useAdvance({
+    const advancing = useAdvance({
         session,
         scan,
         active,
         assistant,
         report,
         warn,
-        enabled: fresh && !!settings?.autoNext && !busy && !loading,
+        enabled:
+            fresh &&
+            (!!settings?.autoNext || automaticJob) &&
+            !busy &&
+            !loading &&
+            !scan?.fields.some((f) => draft.edits[f.id] !== undefined || draft.remember[f.id]),
     });
 
     async function applyEdits(edited: FieldReview["prepared"]) {
@@ -181,14 +202,22 @@ export function useAutofill({
             return;
         }
         const controller = (active.current = new AbortController());
+        setStage("Filling application");
+        report("Filling your answers…");
         setAutofilling(true);
         let filled = 0;
         try {
-            for (const { field, value, plan } of edited) {
+            for (const { field, value, plan, policy } of edited) {
                 if (controller.signal.aborted || plan.blocked) {
                     return;
                 }
-                const result = await run({ action: "fill", id: field.id, value, ...plan.save });
+                const result = await run({
+                    action: "fill",
+                    id: field.id,
+                    value,
+                    confirmed: policy.review ? true : undefined,
+                    ...plan.save,
+                });
                 if (result.kind !== "filled") {
                     application.stopAutofill();
                     break;
@@ -211,5 +240,22 @@ export function useAutofill({
         }
     }
 
-    return { scan, fresh, scanError, sources, progress, issue, log, jobId, applyEdits, start, cancel, report, warn };
+    return {
+        scan,
+        fresh,
+        scanError,
+        starting: automaticStart && !!pendingBatch(scan, undefined, job?.history, documents),
+        advancing,
+        stage,
+        sources,
+        progress,
+        issue,
+        log,
+        jobId,
+        applyEdits,
+        start,
+        cancel,
+        report,
+        warn,
+    };
 }

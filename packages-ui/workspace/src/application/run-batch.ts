@@ -44,7 +44,7 @@ export async function runBatch(
         begin: FormProps["application"]["tracking"]["begin"];
         jobId: string | undefined;
         signal: AbortSignal;
-        report(message: string): void;
+        report(message: string, action: Request["action"]): void;
         log(lines: string[]): void;
     },
 ) {
@@ -60,7 +60,7 @@ export async function runBatch(
 
     async function request(input: Request, status: string) {
         signal.throwIfAborted();
-        report(status);
+        report(status, input.action);
         const result = await run(input);
         if (result.kind === "matches" && !signal.aborted) {
             const lines = decisionLog(target, result);
@@ -69,7 +69,10 @@ export async function runBatch(
         signal.throwIfAborted();
         return result;
     }
-    const plan = await request({ action: "plan", token, job: !!jobId }, "Luna is checking this application step…");
+    const plan = await request(
+        { action: "plan", token, job: !!jobId, documents: inputs.documents },
+        "Luna is checking this application step…",
+    );
     if (plan.kind !== "plan" || plan.action !== "fill_fields") {
         return { paused: true as const, reason: pauseMessage(plan) };
     }

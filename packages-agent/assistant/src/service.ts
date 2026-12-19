@@ -176,13 +176,14 @@ export async function runAssistant(
         throw new AssistantError(stale);
     }
     const maxCharacters = Math.min(field.limit ?? 5000, 5000);
+    const question = field.help && field.kind === "textarea" ? [field.label, field.help].join("\n") : field.label;
     const result = page.answer
-        ? await page.answer(field.label, maxCharacters)
+        ? await page.answer(question, maxCharacters)
         : await writeWithEvidence(
               client,
               profile(),
               "draft",
-              JSON.stringify({ question: redact(field.label), maxCharacters, context: page.answerContext }),
+              JSON.stringify({ question: redact(question), maxCharacters, context: page.answerContext }),
           );
     if (result.kind === "answer") {
         page.recordDraft?.(field.label, result.text);

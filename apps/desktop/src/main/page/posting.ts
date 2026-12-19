@@ -7,48 +7,78 @@
 
 // Serialized for the isolated page world. Keep automatic detection distinct
 // from a manual request to read the selection or the rest of the page.
-export function readPosting() {
+export function readPosting(source?: DocumentFragment) {
+    const scope = source ?? document;
+    const pageTitle = source ? (source.querySelector("title")?.textContent ?? "") : document.title;
     // Automatic extraction never falls back to body text or the user's selection.
     const readable = (e: HTMLElement) =>
         !e.closest("form,[contenteditable],[hidden],[aria-hidden=true]") &&
         !e.querySelector("form,textarea,select,[contenteditable],input") &&
-        e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-    const visible = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector)).find(readable);
+        (!!source || e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    const visible = (selector: string) => Array.from(scope.querySelectorAll<HTMLElement>(selector)).find(readable);
     const sufficient = (value: string) =>
         value.length >= 160 ||
         (value.length >= 80 && /responsibilit|requirements|qualifications|experience|职责|要求/i.test(value));
-    const root =
-        Array.from(
-            document.querySelectorAll<HTMLElement>(
-                '[itemprop="description"], #job-details, .jobs-description__content, #jobDescriptionText, ' +
-                    '[data-automation-id="jobPostingDescription"], .job__description, .job-description, [data-testid="job-description"], ' +
-                    ".posting-page .section-wrapper:not(.accent-section), .job-ad-description, .ashby-job-posting-brief-description, " +
-                    '.ashby-job-posting-description, #overview .descriptionText, [data-qa="job-description"], .job__description-content, .job-post-description, #job-description, #jobDescription, [data-job-description]',
-            ),
-        ).find((e) => readable(e) && sufficient(e.innerText.trim())) ??
-        Array.from(document.querySelectorAll<HTMLElement>("article,section")).find(
-            (section) =>
-                /^(job description|about (the|this) role|职位描述|岗位描述)$/i.test(
-                    section.querySelector<HTMLElement>(":scope > h2, :scope > h3")?.innerText.trim() ?? "",
-                ) && readable(section),
-        );
+    // Some boards split the description across sibling sections next to the form.
+    // Read only visible job sections and stop at the next unrelated heading or control.
+    function sections() {
+        const headings = Array.from(scope.querySelectorAll<HTMLElement>("h2,h3,[role=heading]")).filter(readable);
+        const intro =
+            /^(job description|about (the|this) (job|role|position)|role overview|the opportunity|职位描述|岗位描述)$/i;
+        const related =
+            /^(key |your |minimum |preferred |basic )?(responsibilities|qualifications|requirements|what you[’']ll do|what we[’']re looking for|what you bring|任职要求|岗位职责)$/i;
+        const labels = headings.map((h) => h.innerText.trim().replace(/[:：]$/, ""));
+        if (labels.filter((label) => intro.test(label)).length > 1) {
+            return "";
+        }
+        const chunks: string[] = [];
+        for (const [index, h] of headings.entries()) {
+            const label = labels[index]!;
+            if (!intro.test(label) && !related.test(label)) {
+                continue;
+            }
+            const parts = [label];
+            for (let node = h.nextElementSibling; node instanceof HTMLElement; node = node.nextElementSibling) {
+                if (
+                    !node.matches("p,ul,ol,div") ||
+                    node.querySelector("h1,h2,h3,[role=heading],button,nav,aside,footer") ||
+                    !readable(node)
+                ) {
+                    break;
+                }
+                parts.push(node.innerText.trim());
+            }
+            if (parts.length > 1) {
+                chunks.push(parts.join("\n"));
+            }
+        }
+        return chunks.length > 1 || labels.some((label) => intro.test(label)) ? chunks.join("\n") : "";
+    }
+    const root = Array.from(
+        scope.querySelectorAll<HTMLElement>(
+            '[itemprop="description"], #job-details, .jobs-description__content, #jobDescriptionText, ' +
+                '[data-automation-id="jobPostingDescription"], .job__description, .job-description, [data-testid="job-description"], ' +
+                ".posting-page .section-wrapper:not(.accent-section), .job-ad-description, .ashby-job-posting-brief-description, " +
+                '.ashby-job-posting-description, #overview .descriptionText, [data-qa="job-description"], .job__description-content, .job-post-description, #job-description, #jobDescription, [data-job-description]',
+        ),
+    ).find((e) => readable(e) && sufficient(e.innerText.trim()));
     const heading =
         visible(
             '[itemprop="title"], .job-details-jobs-unified-top-card__job-title, ' +
                 '[data-automation-id="jobPostingHeader"], .ashby-job-posting-heading, .posting-headline h2',
         ) ?? visible("h1");
-    if (!root || !heading) {
+    if (!heading) {
         return null;
     }
     const title = heading.innerText.trim().replace(/\s+/g, " ").slice(0, 180);
     const host = location.hostname;
     let brand;
-    if (host.endsWith(".lever.co") && document.title.endsWith(" - " + title)) {
-        brand = document.title.slice(0, -title.length - 3);
-    } else if (host.endsWith(".ashbyhq.com") && document.title.startsWith(title + " @ ")) {
-        brand = document.title.slice(title.length + 3);
+    if (host.endsWith(".lever.co") && pageTitle.endsWith(" - " + title)) {
+        brand = pageTitle.slice(0, -title.length - 3);
+    } else if (host.endsWith(".ashbyhq.com") && pageTitle.startsWith(title + " @ ")) {
+        brand = pageTitle.slice(title.length + 3);
     } else if (host.endsWith(".greenhouse.io")) {
-        brand = document.title.split(title + " at ")[1];
+        brand = pageTitle.split(title + " at ")[1];
     } else if (host.endsWith(".myworkdayjobs.com")) {
         brand = host.split(".")[0];
     } else {
@@ -63,7 +93,13 @@ export function readPosting() {
             .slice(0, 300) ||
         brand?.trim().slice(0, 300) ||
         "";
-    const description = root.innerText
+    const section = Array.from(scope.querySelectorAll<HTMLElement>("article,section")).find(
+        (item) =>
+            /^(job description|about (the|this) role|职位描述|岗位描述)$/i.test(
+                item.querySelector<HTMLElement>(":scope > h2, :scope > h3")?.innerText.trim() ?? "",
+            ) && readable(item),
+    );
+    const description = (root?.innerText || sections() || section?.innerText || "")
         .trim()
         .replace(/[ \t]+/g, " ")
         .slice(0, 15000);
@@ -81,6 +117,56 @@ export function readPosting() {
         location: city,
         description: [title, employer, description].filter(Boolean).join("\n"),
     };
+}
+
+// Runs in the isolated application frame. Never navigate or import the public
+// page into the live document. Require a link back to this exact application.
+export async function readPublicPosting(route: string, expected: string, read: typeof readPosting) {
+    if (location.href !== expected || new URL(route).origin !== location.origin) {
+        return null;
+    }
+    const response = await fetch(route, {
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        mode: "same-origin",
+        signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok || response.url !== route || !response.headers.get("content-type")?.startsWith("text/html")) {
+        return null;
+    }
+    const reader = response.body?.getReader();
+    if (!reader) {
+        return null;
+    }
+    const decoder = new TextDecoder();
+    let html = "";
+    while (true) {
+        const { value, done } = await reader.read();
+        if (done) {
+            break;
+        }
+        html += decoder.decode(value, { stream: true });
+        if (html.length > 1500000) {
+            await reader.cancel();
+            return null;
+        }
+    }
+    const template = document.createElement("template");
+    template.innerHTML = html + decoder.decode();
+    const root = template.content;
+    root.querySelectorAll(
+        "script,style,noscript,svg,iframe,form,nav,footer,aside,[hidden],[inert],[aria-hidden=true],[contenteditable]",
+    ).forEach((e) => void e.remove());
+    const back = Array.from(root.querySelectorAll("a[href]")).some((a) => {
+        const href = a.getAttribute("href")!;
+        return URL.canParse(href, route) && new URL(href, route).href === location.origin + location.pathname;
+    });
+    if (!back || location.href !== expected) {
+        return null;
+    }
+    root.querySelectorAll("br,p,li,div").forEach((e) => void e.append("\n"));
+    return read(root);
 }
 
 export function readJobText() {

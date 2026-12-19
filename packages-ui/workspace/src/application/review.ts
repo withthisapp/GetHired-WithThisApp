@@ -8,6 +8,9 @@
 import { memoryVersion, type SavedAnswer } from "@get-hired/career-profile/answers";
 import {
     contextKind,
+    countryRecord,
+    countryName,
+    sponsorship,
     automaticMemory,
     memoryAdvice,
     memoryTarget,
@@ -96,6 +99,43 @@ function needsReview(
     );
 }
 
+// Broad locations such as "Canada or United States" have no single
+// jurisdiction. Offer a labelled, local choice for explicit review only.
+function reviewChoices(item: Suggestion, details?: Details | null, job?: Materials) {
+    const { field, policy } = item;
+    if (!details || policy.manual || item.value || item.saved || field.section || field.unverified) {
+        return [];
+    }
+    if (policy.contact === "workLocation" && details.city && details.region && field.kind === "text") {
+        return [{ label: "Use current city", value: [details.city, details.region].join(", ") }];
+    }
+    if (
+        !job ||
+        !policy.review ||
+        contextKind(field) !== "sponsor" ||
+        !/^will you (?:now or (?:at any time )?in the future )?require (?:employment )?visa sponsorship(?: now or in the future)?\?$/i.test(
+            field.label,
+        ) ||
+        !/\bnow or\b/i.test(field.label) ||
+        field.group ||
+        (field.help && !/^select[.… ]*$/i.test(field.help))
+    ) {
+        return [];
+    }
+    return (details.eligibility ?? []).flatMap((entry) => {
+        const country = countryName(entry.country);
+        if (!job.location?.toLowerCase().includes(country.toLowerCase())) {
+            return [];
+        }
+        const { row, issue } = countryRecord(details, country, job.employer);
+        if (issue || !row || row !== entry) {
+            return [];
+        }
+        const { value } = sponsorship(row);
+        return value ? [{ label: country + " · " + value, value }] : [];
+    });
+}
+
 export function reviewFields(
     scan: Scan | undefined,
     draft: PanelDraft,
@@ -123,7 +163,8 @@ export function reviewFields(
 
         const plan = memoryPlan(suggestion, draft, settings?.learn, answers, job, details);
         const ask = needsReview(suggestion, plan, edits[field.id] !== undefined, !!prompt, settings?.reuse);
-        return { ...suggestion, prompt, ask, plan };
+        const choices = edits[field.id] === undefined ? reviewChoices(suggestion, details, job) : [];
+        return { ...suggestion, prompt, ask, plan, choices };
     });
     const questions = prepared.filter((p) => p.ask);
     const pending = prepared.filter(
@@ -152,6 +193,7 @@ export function filterReview(
     prepared: FieldReview["prepared"],
     filter: string,
     { edits, remember }: Pick<PanelDraft, "edits" | "remember">,
+    confirmRequired = false,
 ) {
     const shown = prepared
         .filter((p) => {
@@ -174,8 +216,7 @@ export function filterReview(
         ({ field, policy, value, prompt }) =>
             (!prompt || Object.hasOwn(remember, field.id)) &&
             edits[field.id] !== undefined &&
-            !policy.review &&
-            policy.canFill(value),
+            policy.canFill(value, confirmRequired && !!field.required),
     );
 
     return { shown, edited };

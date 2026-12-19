@@ -78,6 +78,12 @@ in the toolbar. Choose the email option on the website first if it offers a
 choice of identity providers. For a recognized form, choose **Add account**,
 check the exact site and email, then save the account locally. Registration
 offers a password generator. Saving does not create a remote account.
+On a Workday application, the account panel opens when sign-in blocks
+the form. With a profile email and no matching password account, choose
+**Generate password & fill** to save new credentials on this device and
+fill the registration fields. Review the site and email first. The app
+leaves communication consent and registration to you. For a saved account,
+use the existing credentials instead.
 Choose **Fill registration**, review the website's terms and submit the
 registration yourself. Change a rejected password in **Settings → Accounts**.
 Complete codes, verification, third-party login and unsupported forms directly
@@ -163,17 +169,53 @@ and choose **Review form** or **Job & resume** manually. **Applied** reflects
 a confirmation on the page. Verify it on the site.
 
 The active tab opens the panel automatically for a recognized posting or
-application. A form takes priority over a posting behind it. Opening the panel alone does not start autofill with default settings. Close it to keep it hidden during page updates.
+application. A form takes priority over a posting behind it. Close the
+panel to keep it hidden during page updates.
 A new posting or an application dialog can open it again. Closing the panel
 preserves unsent edits, answer save choices, field matches and job text
 in memory for the same document and URL. Replaced controls are checked
 again. A new document, tab closure or restart can discard drafts. On narrow windows the panel covers the
 right edge of the site. Close it to reveal the full page.
 
-When **Start autofill** appears on a supported job posting, it can follow a
+**Fill applications when I open a job** is on by default, including for
+existing profiles without a saved choice. To turn it off, uncheck it in
+**Career profile → Resume preferences** and save. A saved off setting
+stays off. On Workday, Greenhouse, Lever and Ashby, the active panel can
+open a verified same-job application
+link or start on a recognized form with a matching job. It prepares
+materials, fills eligible fields, attaches both PDFs to separate empty
+inputs and advances completed numbered steps. **Draft for review** still
+pauses before attaching the cover letter. Only you can submit.
+
+Sites can receive personal information and files immediately. Model
+requests can incur charges. Close the panel or choose **Stop** to
+stop future writes. Going back leaves the posting open. Previously applied
+jobs, missing job context, embedded forms and ambiguous links can require
+manual review. The individual form settings remain available independently.
+
+For a manual start, choose **Fill and attach PDFs** on a supported posting or a form with a
+selected job. This starts autofill and authorizes resume and cover letter
+uploads for that application. The website may receive fields and files
+immediately. The assistant checks for separate, unambiguous empty PDF
+inputs. It generates a cover letter when it finds a suitable slot. A
+draft-for-review preference still requires confirmation. The shortcut
+leaves saved settings unchanged. **Start autofill** uses your usual
+upload preferences.
+
+The panel shows the current activity, required progress and attachment status.
+Required questions appear first. Enter several answers and choose **Confirm & fill**
+to apply the edited required answers together. Expand **Optional** for other
+questions or **Work authorization preferences** to manage reusable answers.
+**Show on site** locates the live control without clicking it. Complete
+acknowledgements and unsupported attachments there. Review the application
+and attachments on the site before submitting it yourself.
+
+Both start options on a supported job posting can follow a
 visible same-site link to that job's application. Workday's **Apply Manually**
 link can lead directly to a guest form. A header sign-in button alone does
-not require an account. If login or verification blocks the form, complete
+not require an account. With automatic application enabled and a model key
+available, Get Hired starts preparing the resume from the verified Workday
+posting before navigating to the account screen. If login or verification blocks the form, complete
 it on the site. Autofill does not choose a login method or create accounts.
 
 A selected job follows application and sign-in steps, including a new tab
@@ -183,6 +225,11 @@ has no application, the assistant can use one visible, direct HTTPS iframe
 for a same-origin application or a Workday, Greenhouse, Lever or Ashby form.
 Check the displayed frame host. Nested frames, multiple candidates, redirects,
 unrecognized controls and localized layouts can require manual entry.
+When you open a Lever or Ashby application directly without a known job,
+the assistant can read the matching public posting on the same origin.
+It sends no credentials or referrer, refuses redirects and checks that the
+posting links back to the exact form. Sites that require JavaScript or
+sign-in for this content may still need a manual selection.
 Check the job selection before filling and choose another package if needed.
 
 ### Resume preferences and automatic preparation
@@ -195,12 +242,14 @@ change **Page limit** and choose **Make one page the default** or
 Changing the limit alone affects the open draft. Existing job packages keep
 their original selection. Open **Edit tailored resume** to adjust one.
 
-**Prepare applications automatically** is off by default. Enabling it allows
+Background preparation under **More options → Prepare applications automatically** is off by default. Enabling it allows
 Get Hired to send detected job descriptions and confirmed evidence to OpenAI
 on loaded tabs, even when another tab is active or the panel is closed. Each new analysis can cost
 up to four requests. Detection checks the visible title and description on
 supported layouts on LinkedIn, Indeed, Greenhouse, Workday, Lever, Ashby and
-SmartRecruiters. It waits for a stable posting and skips forms. The automatic
+SmartRecruiters. It waits for a stable posting. The reader can combine
+visible overview, responsibilities and qualifications sections beside a
+form. The automatic
 reader excludes contact fields, field values and unrelated page text. Detection
 is heuristic. Check the job and use manual analysis for other layouts. The
 toolbar indicates preparation, readiness or a need for review.
@@ -304,6 +353,13 @@ can stay with the prepared job across steps. Unknown channels use your default
 or prompt you. Location search waits for a unique candidate and checks the
 selection after the site updates.
 
+For ordinary first and last name fields, a two-part full name can supply
+both values when the first part matches the saved preferred first name
+and neither component was saved separately. A US profile with a matching
+domestic phone format can supply the missing Greenhouse dialing code.
+**Use current city** offers the city and region for an intended work
+location. Confirm the choice before filling that field.
+
 ### Automatic answers
 
 In **My details → Automatic answers**, set only the answers you want to
@@ -327,6 +383,9 @@ the Yes or No answer. Setting one limit leaves the other unchanged.
   only when both periods are No. A separately supplied combined answer
   never supplies an individual period. Conflicts and expired rules stop
   reuse. An exact employer restriction takes priority over a general rule.
+  When a combined visa question leaves the country open, a posting that
+  names several countries can show country-labelled saved answers. Pick
+  the applicable one and confirm it for this application.
 - **Compensation** matches the job country, currency, pay type and period.
   CTC defaults to an annual amount. Use full amounts and specify the exact
   role and level for expected pay. Expiration is required. The app does
@@ -342,7 +401,8 @@ the Yes or No answer. Setting one limit leaves the other unchanged.
 - **Voluntary disclosures** start blank. Enter an exact answer to share
   it with matching supported fields. Clear the answer to stop sharing.
   Consent, certifications and restrictive agreements stay manual.
-- **Sol writing** defaults to skipping cover letters and optional additional
+- **Sol writing** defaults to skipping cover letters outside the combined
+  mode and the one-job PDF shortcut. It also skips optional additional
   information. Choose a draft for review or automatic PDF attachment for a
   single supported empty cover letter input. This choice is independent of
   resume upload. Sol uses the job and confirmed evidence. Files can reach
@@ -412,8 +472,8 @@ server-side acceptance.
 
 ### Application preferences
 
-**Answer questions** brings together remaining questions you can answer
-in the panel, with required items first. Luna can classify an ordinary
+With multiple fields left, **Needs your input** filters the list to
+questions you can answer in the panel, with required items first. Luna can classify an ordinary
 question as a fact, general or temporary preference, company preference or
 job-specific request. Luna also identifies conditional follow-ups, suggests
 a reuse scope and selects a review interval. Conditional questions require
@@ -485,8 +545,9 @@ disclosure responses. Use the dedicated automatic answers settings above.
 Saved answers and labels are stored in `application_answers` in
 `career.sqlite` without extra encryption. Only save information you want
 to keep in local profile backups. Matching does not send answer values
-to AI. **Match fields** and autofill can send the labels of up to 20 recently
-saved, eligible shared questions to match different wording. Company-specific, job-specific, conditional, expired,
+to AI. **Match fields** and autofill can send up to 20 eligible shared question labels.
+Local search prioritizes overlap with the current form before AI checks
+different wording. Company-specific, job-specific, conditional, expired,
 disputed and sensitive saved questions are excluded. Check suggested matches before
 submission. Classification can include group labels and short help text.
 For supported source and work arrangement menus, Luna can map displayed
@@ -494,17 +555,16 @@ options to public categories. The saved choice stays local.
 
 ### Autofill
 
-Check the selected job in **Review & fill** on a trusted application.
-The assistant can carry a detected posting into a form even if you left the
-job page before analysis. Choose **Start autofill** to analyze it, generate
-a tailored resume and fill eligible empty controls. A prepared job reuses
-its resume and cached answers. **View resume** opens the preview and export
-controls. Upload the document yourself or enable automatic PDF attachment.
+Open a supported posting to start. The assistant carries the detected job
+into the form and reuses its resume and cached answers when possible.
+**View resume** opens the preview and export controls. In manual mode,
+check the selected job in **Review & fill** and choose **Start autofill**.
 
-Under **Career profile → Resume preferences → Application autofill**, save
-any combination of five independent options. Learning and reuse default to
-on. Explicitly disabled settings stay off. Automatic start, upload and
-navigation default to off.
+**Career profile → Resume preferences → More options** contains independent
+settings. Learning and reuse default to on. Individual start, upload and
+navigation switches default to off. The default combined mode allows all
+three for recognized jobs on the four boards. Turning it off leaves those
+independent settings in effect.
 
 - Start autofill when the active panel recognizes a Workday, Greenhouse,
   Lever or Ashby application. This can start paid model requests. Generic
@@ -513,8 +573,10 @@ navigation default to off.
   Without a selected job the assistant uses a new resume from the profile
   and current defaults. A failed job analysis does not upload a substitute.
 - Continue after a two-second pause on a clearly numbered intermediate step
-  with a single supported next button and no outstanding detected fields.
-  Review, ambiguous and submit controls require manual action.
+  with a single supported next button. Empty optional profile links such as
+  a portfolio URL can be skipped. Pending edits, invalid controls and other
+  unanswered fields prevent automatic navigation. Review, ambiguous and
+  submit controls require manual action.
 - Remember ordinary panel answers and supported site edits locally.
 - Reuse matching saved answers that do not require confirmation.
 
@@ -526,7 +588,7 @@ With the form panel open, autofill follows recognized steps in the same tab
 on the same origin for this job, considering up to 100 fields per run.
 Moving between the main page and an embedded form or changing the frame
 host pauses autofill. Check the destination before starting it again.
-Choose **Stop autofill** or close the panel to stop future writes. Job and
+Choose **Stop** or close the panel to stop future writes. Job and
 answer tasks already started can finish in Background tasks. If no job is
 available, autofill uses your profile without job context.
 You can also choose a saved job or paste a description in **Job & resume**.
@@ -572,7 +634,7 @@ all answers and submit the application yourself.
   reads history and computes total experience locally. It never substitutes
   total tenure for experience with a particular technology. Only Sol drafts
   open career answers. Unknown facts remain questions for the applicant.
-  The **Luna decisions** list shows recent field decisions without answers.
+  Under **Autofill details**, **Luna decisions** shows recent field decisions without answers.
   Up to 256 confident classifications remain in memory for 15 minutes.
   Changed field metadata, menu choices or eligible saved questions invalidate
   reuse. Every write requires a fresh control and a local policy check.

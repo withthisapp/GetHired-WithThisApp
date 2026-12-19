@@ -15,7 +15,7 @@ import type { CareerAPI } from "@get-hired/career-profile";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { AssistantHeader, RequestStatus } from "./application/assistant-header.tsx";
 import { ContactPanel } from "./application/contact-panel.tsx";
-import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffectEvent, useEffect, useRef, useState } from "react";
 import { useAssistant } from "./application/use-assistant.ts";
 import { TrackingCard } from "./application/tracking-card.tsx";
 import { JobDescription } from "./application/job-description.tsx";
@@ -86,6 +86,15 @@ export default function AssistantPanel({
         setTab(primary);
         scroll.current?.scrollTo(0, 0);
     }, [primary, kind]);
+    const shouldOpen = application.autoOpen && tracking.ready && !busy && !loading && !error && tab === "Job & resume";
+    const beginApplication = useEffectEvent(() => openApplication());
+    useEffect(() => {
+        if (!shouldOpen) {
+            return;
+        }
+        const timer = setTimeout(() => void beginApplication().catch(reportError), 500);
+        return () => void clearTimeout(timer);
+    }, [shouldOpen, jobId]);
     function changeTab(name: string) {
         scroll.current?.scrollTo(0, 0);
         if (name !== "Form") {
@@ -120,38 +129,6 @@ export default function AssistantPanel({
                 className="ga-scroll"
                 ref={scroll}
             >
-                <TrackingCard
-                    tracking={tracking}
-                    viewRecord={application.viewRecord}
-                    stopAutofill={application.stopAutofill}
-                    busy={busy}
-                />
-                {application.entry && posting && !application.form && !tracking.duplicate && tab === "Job & resume" && (
-                    <div className="ga-card">
-                        <strong>Open application and autofill</strong>
-                        <small>
-                            Luna checks the application link and form. OpenAI may receive the title, job, eligible
-                            labels and confirmed experience. Review and submit yourself.
-                        </small>
-                        <SudoButton
-                            type="button"
-                            size="small"
-                            isDisabled={busy || loading || !tracking.ready}
-                            onClick={() => void openApplication().catch(reportError)}
-                        >
-                            Start autofill
-                        </SudoButton>
-                    </div>
-                )}
-                {tab === "Assistant" && (
-                    <p>
-                        No job or application detected. Choose Review form to check the fields yourself, or open Job
-                        &amp; resume to prepare a resume.
-                    </p>
-                )}
-                {tab === "Applied" && (
-                    <p>This site appears to confirm your application. Check the confirmation on the page.</p>
-                )}
                 {tab === "Form" && (
                     <ApplicationForm
                         application={application}
@@ -170,7 +147,66 @@ export default function AssistantPanel({
                         openDetails={() => void changeTab("My details")}
                     />
                 )}
-                <div hidden={tab !== "Job & resume"}>
+                {tab === "Job & resume" &&
+                    (!application.entry || application.autoOpen) &&
+                    !tracking.duplicate &&
+                    !application.form &&
+                    posting &&
+                    !busy &&
+                    !application.preparing &&
+                    !application.error &&
+                    !error && (
+                        <div
+                            className="ga-activity"
+                            role="status"
+                        >
+                            <div>
+                                <strong>
+                                    {application.autoOpen ? "Opening application…" : "Open the form on the site"}
+                                </strong>
+                                {application.autoOpen && <small>Autofill and PDF uploads are on.</small>}
+                            </div>
+                        </div>
+                    )}
+                {!application.autoOpen && tab !== "My details" && (
+                    <TrackingCard
+                        tracking={tracking}
+                        viewRecord={application.viewRecord}
+                        stopAutofill={application.stopAutofill}
+                        busy={busy}
+                    />
+                )}
+                {application.entry &&
+                    posting &&
+                    !application.autoOpen &&
+                    !application.form &&
+                    !tracking.duplicate &&
+                    tab === "Job & resume" && (
+                        <div className="ga-card">
+                            <div className="ga-start">
+                                <SudoButton
+                                    type="button"
+                                    size="small"
+                                    isDisabled={busy || loading || !tracking.ready}
+                                    onClick={() => void openApplication(true).catch(reportError)}
+                                >
+                                    Fill and attach PDFs
+                                </SudoButton>
+                                <button
+                                    type="button"
+                                    className="ga-link"
+                                    disabled={busy || loading || !tracking.ready}
+                                    onClick={() => void openApplication().catch(reportError)}
+                                >
+                                    Start autofill
+                                </button>
+                            </div>
+                            <small>Uses OpenAI. Sites may save answers and PDFs immediately.</small>
+                        </div>
+                    )}
+                {tab === "Assistant" && <p>Open a job or application to begin.</p>}
+                {tab === "Applied" && <p>Check the submission confirmation on the site.</p>}
+                <div hidden={tab !== "Job & resume" || application.autoOpen}>
                     <Suspense fallback={<p role="status">Opening job materials…</p>}>
                         {job && showMaterials && (
                             <Resume

@@ -13,7 +13,7 @@ import { redact, type FlowPlan, type Request, type Result } from "@get-hired/age
 import { flowInput, planApplication, AssistantError, stale } from "@get-hired/agent-assistant/service";
 import type { Preparation } from "../preparation.ts";
 import type { Pool } from "../pool.ts";
-import { identify } from "../postings.ts";
+import { applicationSite, identify, postingFor } from "../postings.ts";
 import { inspectPage } from "../page.ts";
 
 export function sourceChannel(url: string, referrer = "") {
@@ -142,6 +142,14 @@ export function createNavigation(
             if (link.platform === "Workday" && !link.manual) {
                 guestLinks.set(page, { jobId: request.jobId, url: link.url });
             }
+            // The job description disappears at Workday's account gate. Start the
+            // shared job task while the applicant signs in, before leaving the JD.
+            if (link.platform === "Workday" && !continuation && !plan.local && store.preferences().applyOnOpen) {
+                const job = postingFor(host, fresh.posting, url);
+                if (job?.id === request.jobId && !store.posting(job.id)) {
+                    void preparation.prepare(job).catch(() => {});
+                }
+            }
             void page.loadURL(fresh.url).catch(() => {});
             return { kind: "progress", count: 1 };
         }
@@ -150,7 +158,9 @@ export function createNavigation(
         check();
         const next = request.action === "next";
         const prefs = store.preferences();
-        if (!scan || (next ? !prefs.autoNext || scan.next !== request.id : scan.token !== request.token)) {
+        const canAdvance = (settings: typeof prefs) =>
+            settings.autoNext || (settings.applyOnOpen && applicationSite(url) && !!scan?.platform && !scan.frame);
+        if (!scan || (next ? !canAdvance(prefs) || scan.next !== request.id : scan.token !== request.token)) {
             throw new AssistantError(stale);
         }
         const input = flowInput(next ? "next_step" : "fill_fields", {
@@ -162,12 +172,16 @@ export function createNavigation(
             fields: scan.fields,
             history: !!scan.add.length || scan.fields.some((f: Field) => !!f.section),
             job: !next && request.job,
-            upload: !next && !!scan.resume && prefs.upload,
+            upload: !next && !!scan.resume && (prefs.upload || (request.job && request.documents)),
         });
         const plan = await decide(input, scan.step);
         check();
         if (next) {
-            if (plan.action !== "next_step" || !store.preferences().autoNext || !(await inspectPage(page, request))) {
+            if (
+                plan.action !== "next_step" ||
+                !canAdvance(store.preferences()) ||
+                !(await inspectPage(page, request))
+            ) {
                 throw new AssistantError("Review this step and continue manually.");
             }
             return { kind: "progress", count: 1 };

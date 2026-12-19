@@ -22,7 +22,7 @@ import { applicationRoute } from "@get-hired/career-application/route";
 import type { Preparation } from "../preparation.ts";
 import type { createTracker } from "../tracker.ts";
 import { inspectPage } from "../page.ts";
-import { detect } from "../postings.ts";
+import { applicationSite, detect, recoverPosting } from "../postings.ts";
 import { learnSiteChanges } from "./memory.ts";
 import { sourceChannel } from "./navigation.ts";
 type Store = ReturnType<typeof openCareerStore>;
@@ -38,6 +38,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
 
     const metadata = new WeakMap<WebContents, Map<string, FieldDecision>>();
     const postings = new WeakMap<WebContents, Posting>();
+    const lookups = new WeakMap<WebContents, { document: string; url: string; result: Promise<Posting | undefined> }>();
     const sources = new WeakMap<WebContents, { url: string; source: string }>();
 
     interface Context {
@@ -59,21 +60,46 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         check();
         const route = applicationRoute(url);
         const previous = postings.get(page);
+        const accountGate =
+            (observed?.kind === "sign-in" || observed?.kind === "register" || observed?.kind === "verify") &&
+            /\/apply(?:\/applyManually)?\/?$/.test(new URL(url).pathname);
         if (posting && route) {
             postings.set(page, posting);
         } else if (!route || observed?.kind === "submitted") {
             postings.delete(page);
-        } else if (observed?.kind === "application" || observed?.kind === "step") {
+        } else if (accountGate || observed?.kind === "application" || observed?.kind === "step") {
             if (previous && applicationRoute(previous.url) === route) {
                 posting = previous;
             } else if (new URL(url).pathname.replace(/\/+$/, "") !== new URL(route).pathname) {
                 posting = store.postingForForm(route);
+                if (!posting && observed.kind === "application" && !observed.frame) {
+                    let lookup = lookups.get(page);
+                    if (lookup?.document !== observed.document || lookup.url !== url) {
+                        lookup = {
+                            document: observed.document,
+                            url,
+                            result: recoverPosting(page, route, url).catch(() => undefined),
+                        };
+                        lookups.set(page, lookup);
+                    }
+                    posting = await lookup.result;
+                    check();
+                    if (preparation.snapshot(page)?.document !== observed.document) {
+                        throw new AssistantError(stale);
+                    }
+                    if (posting) {
+                        postings.set(page, posting);
+                    }
+                }
             }
         }
         return {
             kind: "context",
             posting,
             entry: observed?.entry,
+            // Never authorize an inherited job selection or an unrelated embedded frame.
+            automaticJobId:
+                !observed?.frame && applicationSite(url) && store.preferences().applyOnOpen ? posting?.id : undefined,
             automatic,
             jobs: store.applications(),
             revision: store.revision(),

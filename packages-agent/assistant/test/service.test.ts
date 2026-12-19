@@ -350,7 +350,13 @@ test("unrelated fields and unit-incompatible memories do not change the question
     await matchFields(
         client,
         [{ ...field, id: "other", label: "LinkedIn Profile" }, target],
-        [{ id: "years", question: "Years of industry experience" }, saved],
+        [
+            ...Array.from({ length: 24 }, (_, i) => ({
+                id: "years" + i,
+                question: "Years of industry experience " + i,
+            })),
+            saved,
+        ],
     );
     assert.equal(inputs.length, 2);
     assert.equal(inputs[0], inputs[1]);
@@ -564,6 +570,10 @@ test("application defaults separate phone, residence, work intent and country-sp
         suggestField({ ...field, label, ...extra }, undefined, undefined, {}, [], undefined, details);
     assert.equal(read("Country", { phoneCountry: true }).value, "Canada +1");
     assert.equal(read("Country").value, "United States");
+    assert.equal(read("What is your current country of residence?").value, "United States");
+    assert.equal(read("Where are you currently located?").value, "Chicago, Illinois, United States");
+    assert.equal(read("LinkedIn Profile").policy.allowMatch, false);
+    assert.equal(read("GitHub URL").policy.contact, "github");
     assert.equal(read("Location (City)").value, "Chicago, Illinois, United States");
     const work = { ...field, label: "From where do you intend to work?" };
     assert.equal(read(work.label).value, "Seattle");

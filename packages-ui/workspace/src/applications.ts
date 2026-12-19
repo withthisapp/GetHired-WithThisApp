@@ -53,7 +53,7 @@ export function useApplications(
     browser: Pick<BrowserAPI, "observe" | "task" | "show">,
     tabs?: TabInfo[],
 ) {
-    const { context, selected, accept, clearSelection, paused, opening } = useJobContext(
+    const { context, selected, accept, clearSelection, paused, opening, opened } = useJobContext(
         assistant,
         page,
         browser,
@@ -72,6 +72,7 @@ export function useApplications(
         seen: Set<string>;
         remaining: number;
         filled: number;
+        documents: boolean;
     }>();
     const id = context.materials?.id ?? context.expired?.id ?? context.posting?.id;
     const item = id ? tasks.items.find((t) => t.jobId === id) : undefined;
@@ -108,6 +109,7 @@ export function useApplications(
             setAutofill(undefined);
         }
     }, [autofill, same, kind, form, id, origin, tab, intent, login, opening]);
+    const automaticJob = !!id && context.automaticJobId === id && tab !== undefined && !paused.current.has(tab);
     const label = toolbarLabel(kind, preparing, !!context.materials && !!context.posting, !!error, !!context.posting);
     return {
         ...context,
@@ -124,7 +126,16 @@ export function useApplications(
         detach,
         form,
         fromPosting,
-        async openApplication() {
+        autoOpen:
+            automaticJob &&
+            !!context.entry &&
+            kind === "ordinary" &&
+            !tracking.duplicate &&
+            !error &&
+            opened.current.get(tab) !== id,
+        autoFillJob: automaticJob && form,
+        documents: !!(fromPosting && intent.documents),
+        async openApplication(documents = false) {
             if (!context.posting || !context.entry || !page || tab === undefined || !origin || tracking.duplicate) {
                 return;
             }
@@ -132,8 +143,10 @@ export function useApplications(
                 tab,
                 origin,
                 jobId: context.posting.id,
+                documents,
                 path: new URL(page.url).pathname.replace(/\/$/, ""),
             };
+            opened.current.set(tab, target.jobId);
             opening.current = target;
             paused.current.delete(tab);
             const result = await assistant.run({ action: "open", jobId: target.jobId });
@@ -152,16 +165,26 @@ export function useApplications(
             !error &&
             (!selected.current.id || id === selected.current.id),
         autofill: same && form && (id ?? "") === autofill.jobId ? autofill : undefined,
-        startAutofill(jobId: string, visited: Set<string>, remaining: number, filled: number, frame?: string) {
+        startAutofill(
+            jobId: string,
+            visited: Set<string>,
+            remaining: number,
+            filled: number,
+            documents: boolean,
+            frame?: string,
+        ) {
             opening.current = undefined;
             if (form && tab !== undefined && origin) {
                 paused.current.delete(tab);
-                setAutofill({ tab, origin, jobId, seen: visited, remaining, filled, frame });
+                setAutofill({ tab, origin, jobId, seen: visited, remaining, filled, documents, frame });
             }
         },
         stopAutofill() {
             opening.current = undefined;
-            if (form && tab !== undefined) {
+            if (tab !== undefined && (form || automaticJob)) {
+                if (id) {
+                    opened.current.set(tab, id);
+                }
                 paused.current.add(tab);
             }
             setAutofill(undefined);
@@ -183,10 +206,12 @@ export type FormSession = Pick<
     | "posting"
     | "form"
     | "canStart"
+    | "autoFillJob"
     | "fromPosting"
+    | "documents"
     | "autofill"
     | "startAutofill"
     | "stopAutofill"
     | "accept"
-> & { tracking: Pick<ApplicationState["tracking"], "ready" | "duplicate" | "begin"> };
+> & { tracking: Pick<ApplicationState["tracking"], "ready" | "duplicate" | "begin" | "error"> };
 export type AssistantPanelState = Omit<ApplicationState, "label" | "login">;

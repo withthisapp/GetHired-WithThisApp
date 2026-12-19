@@ -44,9 +44,9 @@ export function pendingRows(scan: Scan, seen?: ReadonlySet<string>, history: His
     });
 }
 
-export function pendingUpload(scan: Scan, seen?: ReadonlySet<string>) {
+export function pendingUpload(scan: Scan, seen?: ReadonlySet<string>, documents = false) {
     const key = JSON.stringify([scan.step, "resume"]);
-    if (!scan.resume || !scan.settings?.upload || seen?.has(key)) {
+    if (!scan.resume || (!documents && !scan.settings?.upload) || seen?.has(key)) {
         return undefined;
     }
     return { key, id: scan.resume };
@@ -59,13 +59,14 @@ export function emptyResume(job: Materials) {
 
 // An empty array still starts a batch for row additions, uploads or a new step.
 // An absent batch means the observer should wait for another scan.
-export function pendingBatch(scan: Scan, seen?: ReadonlySet<string>, history?: Scan["history"]) {
+export function pendingBatch(scan: Scan, seen?: ReadonlySet<string>, history?: Scan["history"], documents = false) {
     const target = scan.fields.filter((field) => !seen?.has(fieldKey(field, scan.step)));
     const add = pendingRows(scan, seen, history);
-    const attach = pendingUpload(scan, seen);
+    const attach = pendingUpload(scan, seen, documents);
     // Workday mounts its file input after changing the heading. Do not
     // plan an empty batch against the temporary, incomplete document.
     const newStep =
         seen && scan.platform && scan.platform !== "Workday" && !seen.has(JSON.stringify(["step", scan.step]));
-    return target.length || add.length || attach || newStep ? target : undefined;
+    const completeStep = !seen && documents && scan.next;
+    return target.length || add.length || attach || newStep || completeStep ? target : undefined;
 }

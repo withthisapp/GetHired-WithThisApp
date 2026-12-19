@@ -249,13 +249,15 @@ test("job history includes omitted employers and expires with its evidence", (t)
     const store = openCareerStore(":memory:");
     t.after(store.close);
     assert.equal(store.preferences().prepare, false);
-    const { learn, reuse, ...legacy } = store.preferences();
-    assert.ok(learn && reuse);
+    const { learn, reuse, applyOnOpen, ...legacy } = store.preferences();
+    assert.ok(learn && reuse && applyOnOpen);
     store.savePreferences(legacy);
     assert.ok(store.preferences().learn && store.preferences().reuse);
-    store.savePreferences({ ...legacy, learn: false, reuse: false });
+    assert.equal(store.preferences().applyOnOpen, true);
+    store.savePreferences({ ...legacy, applyOnOpen: false, learn: false, reuse: false });
     assert.equal(store.preferences().learn, false);
     assert.equal(store.preferences().reuse, false);
+    assert.equal(store.preferences().applyOnOpen, false);
     store.savePreferences({ ...store.preferences(), pages: 1 });
     for (const organization of ["A", "B"]) {
         assert.ok(

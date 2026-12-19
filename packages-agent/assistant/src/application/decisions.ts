@@ -83,7 +83,7 @@ export async function decideFields(
         kind,
         section,
         group: group && redact(group),
-        help: help && redact(help).slice(0, 200),
+        help: help && redact(help).slice(0, 400),
         required,
     }));
     const alternatives = questions.map((a) => ({ label: redact(a.question).slice(0, 240) }));
@@ -117,7 +117,7 @@ export async function decideFields(
             if (candidate) {
                 return "Choose the proposed source only for the same meaning.";
             }
-            return "Choose question for open career questions including motivation. Choose fact for skill-specific quantities. Choose temporaryPreference for notice.";
+            return "Choose question for open career questions including motivation. A short Why [employer]? with instructions about interest in the role is a motivation question for sol_generation. Choose fact for skill-specific quantities. Choose temporaryPreference for notice.";
         };
         return {
             name: field,

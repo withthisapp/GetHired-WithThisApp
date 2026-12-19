@@ -130,6 +130,33 @@ export async function inspectControls(
             continue;
         }
 
+        // Styled acknowledgements can use an invisible input with a visible label.
+        // Keep these on the site, including declarations too long for field matching.
+        if (
+            runtime.applying &&
+            element instanceof HTMLInputElement &&
+            element.type === "checkbox" &&
+            meta.required &&
+            !element.closest("[hidden],[inert],[aria-hidden=true]") &&
+            (visible(element) || Array.from(element.labels ?? []).some(visible)) &&
+            (!visible(element) || raw.length > 500)
+        ) {
+            if (element.checked && !element.matches("[aria-invalid=true]")) {
+                count(true);
+            } else if (fields.length < 100) {
+                const label = clean(raw) || "Required acknowledgement";
+                fields.push({
+                    id: identify(element, JSON.stringify(["acknowledgement", raw])),
+                    label: label.length > 90 ? label.slice(0, 90).replace(/\s+\S*$/, "") + "…" : label,
+                    kind: "checkbox",
+                    required: true,
+                    siteOnly: true,
+                    options: [],
+                    autocomplete: "",
+                });
+            }
+            continue;
+        }
         const control = describe(element, raw, meta);
         if (!control) {
             continue;

@@ -14,15 +14,17 @@ import "./assistant.css";
 function useAccounts(browser: BrowserAPI) {
     const [sites, setSites] = useState<Record<string, string>>({});
     const [accounts, set] = useState<SiteAccount[]>([]);
+    const [loaded, ready] = useState(false);
     const [busy, wait] = useState(false);
     const [result, show] = useState<AccountResult>({});
     const run = useCallback(
-        async (command: AccountCommand) => {
+        async (command: AccountCommand): Promise<AccountResult> => {
             wait(true);
             try {
                 const reply = await browser.accounts(command);
                 if (reply.accounts) {
                     set(reply.accounts);
+                    ready(true);
                 }
                 if (reply.sites) {
                     setSites(reply.sites);
@@ -52,7 +54,7 @@ function useAccounts(browser: BrowserAPI) {
     ) : (
         result.message && <p role="status">{result.message}</p>
     );
-    return { accounts, run, busy, notice, sites };
+    return { accounts, run, busy, notice, sites, loaded };
 }
 
 function generate() {
@@ -321,6 +323,7 @@ export function LoginPanel({
     email,
     close,
     title,
+    preparing,
 }: {
     browser: BrowserAPI;
     page: PageContext;
@@ -328,8 +331,9 @@ export function LoginPanel({
     email?: string | undefined;
     close: () => void;
     title?: string | undefined;
+    preparing: boolean;
 }) {
-    const { accounts, busy, notice, run } = useAccounts(browser);
+    const { accounts, busy, notice, run, loaded } = useAccounts(browser);
     const [editing, edit] = useState(false);
     const matches = accounts.filter(
         (a) => a.scope === page.scope && (page.method === "email" || a.method === page.method),
@@ -366,13 +370,43 @@ export function LoginPanel({
         }
         return (
             <>
-                {!matches.length && (
-                    <p>
-                        No matching account saved.{" "}
-                        {register
-                            ? "Save your registration details here before filling."
-                            : "Add an existing account or choose Create account on the website."}
-                    </p>
+                {loaded && !matches.length && register && email && page.method === "password" && (
+                    <>
+                        <p>{email}</p>
+                        <SudoButton
+                            type="button"
+                            size="small"
+                            isDisabled={busy}
+                            onClick={() => {
+                                void (async () => {
+                                    const saved = await run({
+                                        action: "save",
+                                        scope: page.scope,
+                                        email,
+                                        password: generate(),
+                                    });
+                                    const account = saved.accounts?.find(
+                                        (a) =>
+                                            a.scope === page.scope &&
+                                            a.email === email.trim() &&
+                                            !accounts.some((prior) => prior.id === a.id),
+                                    );
+                                    if (account) {
+                                        await run({
+                                            action: "fill",
+                                            id: account.id,
+                                            pageId,
+                                            kind: "register",
+                                            document: page.document,
+                                        });
+                                    }
+                                })().catch(reportError);
+                            }}
+                        >
+                            Generate password &amp; fill
+                        </SudoButton>
+                        <small>Saved on this device. Review terms and register on the site.</small>
+                    </>
                 )}
                 {matches.map((a) => {
                     const getPasswordHint = () => {
@@ -428,12 +462,11 @@ export function LoginPanel({
                     className="ga-link"
                     onClick={() => void edit(true)}
                 >
-                    Add account
+                    {register ? "Enter credentials manually" : "Add account"}
                 </button>
                 {!register && matches.some((a) => a.method === "password") && (
                     <p>Enabling automatic sign-in can submit this login now. It runs once per site per app session.</p>
                 )}
-                <p>You can also continue directly on the site. Manage saved accounts in Settings.</p>
             </>
         );
     };
@@ -457,7 +490,8 @@ export function LoginPanel({
             </div>
             <div className="ga-scroll">
                 <strong>{page.scope.slice(8)}</strong>
-                {title && <p>Applying for {title}</p>}
+                {title && <p>{title}</p>}
+                {preparing && <p role="status">Preparing your resume…</p>}
                 {page.automatic && <p role="status">{page.automatic}</p>}
                 {notice}
                 {getSignInForm()}

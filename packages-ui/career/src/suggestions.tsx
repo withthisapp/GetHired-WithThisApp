@@ -9,6 +9,8 @@ import type { CareerAPI, CareerProfile, Details } from "@get-hired/career-profil
 import {
     classic,
     sectionNames,
+    combinedHeading,
+    visibleSections,
     withTemplate,
     type FitSuggestions,
     type ResumeVersion,
@@ -122,7 +124,8 @@ export function Suggestions({
         );
     }
     const template = result && result.template !== design.template;
-    const order = result && result.order.join() !== design.order.join();
+    const order = result && visibleSections(result.order, version.compactSkills);
+    const changedOrder = order && order.join() !== visibleSections(design.order, version.compactSkills).join();
     const getFitStatus = () => {
         if (draft) {
             if (after === undefined) {
@@ -183,8 +186,16 @@ export function Suggestions({
                             "template",
                             "Use " + result.template + " with its default font, size, spacing and margins",
                         )}
-                    {order &&
-                        option("order", "Reorder sections · " + result.order.map((s) => sectionNames[s]).join(" → "))}
+                    {changedOrder &&
+                        option(
+                            "order",
+                            "Reorder sections · " +
+                                order
+                                    .map((s) =>
+                                        version.compactSkills && s === "skills" ? combinedHeading : sectionNames[s],
+                                    )
+                                    .join(" → "),
+                        )}
                     {result.edits.map(({ id, text, reason }) => (
                         <div
                             className="rv-edit"
@@ -200,7 +211,7 @@ export function Suggestions({
                             <small>{reason}</small>
                         </div>
                     ))}
-                    {!template && !order && !result.edits.length ? (
+                    {!template && !changedOrder && !result.edits.length ? (
                         <p>No changes suggested.</p>
                     ) : (
                         <div className="rv-apply">

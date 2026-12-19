@@ -5,6 +5,7 @@
  * @description Step Summary
  */
 
+import { Check } from "lucide-react";
 import { emptyResume } from "./batch.ts";
 import { SudoButton } from "@sudoui-react/button/styled";
 import type { FormProps } from "./state.ts";
@@ -14,11 +15,27 @@ import type { FieldReview } from "./review.ts";
 type SummaryProps = Pick<FormProps, "busy" | "loading" | "autofilling" | "run"> & {
     status: Pick<
         ReturnType<typeof useAutofill>,
-        "scan" | "fresh" | "sources" | "progress" | "issue" | "log" | "jobId" | "cancel" | "start" | "report" | "warn"
+        | "scan"
+        | "scanError"
+        | "advancing"
+        | "starting"
+        | "stage"
+        | "fresh"
+        | "sources"
+        | "progress"
+        | "issue"
+        | "log"
+        | "jobId"
+        | "cancel"
+        | "start"
+        | "report"
+        | "warn"
     >;
     application: Pick<FormProps["application"], "materials" | "autofill" | "form" | "stopAutofill" | "tracking">;
-    review: Pick<FieldReview, "prepared" | "values">;
+    review: Pick<FieldReview, "prepared">;
+    skipLetter: boolean;
     profileReady: boolean;
+    profileError: string;
 };
 export function StepSummary({
     status,
@@ -29,23 +46,22 @@ export function StepSummary({
     autofilling,
     run,
     profileReady,
+    skipLetter,
+    profileError,
 }: SummaryProps) {
     const { scan, fresh, sources, progress, issue, log, jobId, start, cancel, report, warn } = status;
-    const { prepared, values } = review;
+    const { prepared } = review;
     const { materials: job, autofill: session, form } = application;
     const empty = job && emptyResume(job);
     const fields = scan?.fields ?? [];
     const adding = scan?.add ?? [];
     const settings = scan?.settings;
     const complete = scan?.completed ?? 0;
-    const requiredDone = scan?.requiredComplete ?? 0;
+    const compact = !!session?.documents && !!scan?.platform;
+    const total = complete + fields.length;
     const required = fields.filter((f) => f.required).length;
-    const manual = prepared.filter((p) => p.policy.manual).length;
     const available = !!fields.length || !!adding.length || !!scan?.resume || !!scan?.resumeAttached || !!complete;
 
-    if (!available && !session && !progress && !issue) {
-        return null;
-    }
     const resume = scan?.resume;
     const getResumeStatus = () => {
         if (scan?.resumeAttached) {
@@ -54,22 +70,7 @@ export function StepSummary({
         if (empty) {
             return "No matching resume content";
         }
-        if (job) {
-            return "Resume prepared";
-        }
-        return "Resume not prepared";
-    };
-    const getResumeTitle = () => {
-        if (empty) {
-            return "Review profile resume";
-        }
-        if (job) {
-            return "Resume ready";
-        }
-        if (jobId) {
-            return "Prepare resume and fill";
-        }
-        return "Fill with your profile";
+        return scan?.resumeRequired ? "Resume required" : "Resume pending";
     };
     const getStartLabel = () => {
         if (application.tracking.duplicate) {
@@ -80,135 +81,232 @@ export function StepSummary({
         }
         return "Autofill this step";
     };
+    const blocked = busy || loading || !fresh || !application.tracking.ready || !profileReady;
+    const canAttach = form && jobId && !application.tracking.duplicate;
+    const nextField = fields.find((field) => field.required) ?? fields.find((field) => field.unverified) ?? fields[0];
+    const ready =
+        scan?.final &&
+        !scan.blocked &&
+        !required &&
+        !resume &&
+        !fields.some((f) => f.unverified || (f.letter && !skipLetter));
+    function activity() {
+        if (profileError) {
+            return ["Check My details", profileError];
+        }
+        if (status.scanError) {
+            return ["Form unavailable", "Reopen to retry."];
+        }
+        if (autofilling) {
+            return [status.stage, progress];
+        }
+        if (status.advancing) {
+            return ["Step complete", "Continuing to the next step…"];
+        }
+        if (fresh && ready && !fields.length && !application.tracking.error && !application.tracking.duplicate) {
+            return ["Ready for review", "Submit on the site."];
+        }
+        if (issue && !required) {
+            return ["Check the site", issue];
+        }
+        if (application.tracking.error) {
+            return ["Check application history", application.tracking.error];
+        }
+        if (loading || !scan || !profileReady || !application.tracking.ready || (!fresh && !session)) {
+            return ["Checking application…"];
+        }
+        if (application.tracking.duplicate) {
+            return ["Check the previous application"];
+        }
+        if (status.starting) {
+            return ["Starting autofill…"];
+        }
+        if (!session && available && (fields.length || resume || adding.length)) {
+            return jobId ? ["Ready to fill"] : ["Choose a job or fill from your profile"];
+        }
+        if (resume && (scan.resumeRequired || !required)) {
+            return ["Waiting for you", "Check the resume upload on the site."];
+        }
+        if (compact && ready) {
+            return ["Ready for review", "Submit on the site."];
+        }
+        if (scan.blocked && !required && !nextField?.unverified) {
+            return ["Check the site", "Check missing or invalid answers and uploads."];
+        }
+        if (compact && required && prepared.filter((p) => p.field.required).every((p) => p.policy.manual)) {
+            return ["Complete on site", required === 1 ? "1 required item" : required + " required items"];
+        }
+        if (compact && required) {
+            return ["Information needed", required === 1 ? "1 required answer" : required + " required answers"];
+        }
+        if (nextField?.unverified) {
+            return ["Check the site", nextField.label];
+        }
+        if (nextField) {
+            const onSite = prepared.find((p) => p.field.id === nextField.id)?.policy.manual;
+            return [
+                required ? "Information needed" : "Optional fields left",
+                (onSite ? "Check on site · " : "Review below · ") + nextField.label,
+            ];
+        }
+        if (ready) {
+            return ["Ready for review", "Submit on the site."];
+        }
+        return ["Continue on the site"];
+    }
+    const [title, detail] = activity();
+    const batchCount =
+        typeof progress === "number" ? progress + (progress === 1 ? " field filled" : " fields filled") : "";
+    const done = (scan?.requiredComplete ?? 0) + Number(!!scan?.resumeRequired && !!scan.resumeAttached);
+    const expected = done + required + Number(!!scan?.resumeRequired && !!resume);
     return (
-        <div className="ga-card ga-materials">
-            {(scan?.platform || scan?.frame) && (
-                <small>{[scan.platform, scan.frame].filter(Boolean).join(" · ")}</small>
-            )}
-            {!!(complete + fields.length) && (
-                <>
-                    <div className="ga-row">
-                        <strong>This step</strong>
-                        <span>
-                            {complete} / {complete + fields.length} complete
-                        </span>
-                    </div>
-                    {session && (
-                        <small>
-                            {session.filled} filled by autofill across steps · {values.length} ready now
-                        </small>
-                    )}
-                    <progress
-                        aria-label="Fields complete"
-                        max={complete + fields.length}
-                        value={complete}
-                    />
-                    <small>
-                        {requiredDone} / {requiredDone + required} required complete · {required} required left ·{" "}
-                        {fields.length - required} optional left
-                    </small>
-                    <small>
-                        {manual} on site · {prepared.filter((p) => p.policy.review).length} to confirm ·{" "}
-                        {fields.filter((f) => f.unverified).length} unverified
-                    </small>
-                </>
-            )}
-            {(job || scan?.resume || scan?.resumeAttached) && (
-                <small>
-                    {getResumeStatus()}
-                    {scan?.resume && (scan.resumeRequired ? " · Attachment required" : " · Not attached")}
-                    {job && " · Sol answers for job: " + job.answers.length}
-                </small>
-            )}
-            {resume && settings?.upload && (
-                <button
-                    type="button"
-                    className="ga-link"
-                    disabled={busy || loading || !fresh || (!!jobId && !job)}
-                    onClick={() => {
-                        warn("");
-                        void run({
-                            action: "upload",
-                            id: resume,
-                            jobId: job?.id,
-                            profile: empty ? true : undefined,
-                        });
-                    }}
+        <>
+            <div className="ga-activity">
+                <div
+                    role={profileError ? "alert" : "status"}
+                    aria-atomic="true"
                 >
-                    {job && !empty ? "Attach tailored resume PDF" : "Attach profile resume PDF"}
-                </button>
-            )}
-            {scan?.resume && !settings?.upload && (
-                <small>Attach your resume on the site or enable PDF upload in Resume preferences.</small>
-            )}
-            {!!sources.length && (
-                <details>
-                    <summary>Profile matches ({sources.length})</summary>
-                    {sources.map((text, index) => (
-                        <p key={index}>{text}</p>
-                    ))}
-                </details>
-            )}
-            {!!log.length && (
-                <details>
-                    <summary>Luna decisions ({log.length})</summary>
-                    {log.map((entry, index) => (
-                        <p key={index}>{entry}</p>
-                    ))}
-                </details>
-            )}
-            {progress && <p role="status">{progress}</p>}
-            {issue && (
-                <p
-                    role="alert"
-                    className="ga-error"
-                >
-                    {issue}
-                </p>
-            )}
-            {session || autofilling ? (
-                <>
-                    {session && <small>Autofill is on. Review all answers and submit on the site yourself.</small>}
+                    <strong>{title}</strong>
+                    {detail && <small>{detail}</small>}
+                </div>
+                {((session && !ready) || autofilling) && (
                     <button
                         type="button"
                         className="ga-link"
+                        aria-label="Stop autofill"
                         onClick={() => {
                             cancel();
                             application.stopAutofill();
+                            warn("");
                             report("Autofill stopped. Check any fields already filled.");
                         }}
                     >
-                        Stop autofill
+                        Stop
                     </button>
-                </>
-            ) : (
-                (!!fields.length || !!adding.length || (!!resume && settings?.upload)) && (
-                    <>
-                        <strong>{getResumeTitle()}</strong>
-                        <p>
-                            {!jobId && "No job detected. Select a job for tailored answers. "}
-                            {form
-                                ? "Fill up to 100 fields across steps while this panel stays open."
-                                : "Fill empty fields on this step."}{" "}
-                            Review before submitting. Sites may save changes immediately. Applications keeps your
-                            attached resume and supported answers locally.
-                        </p>
-                        <small>
-                            Luna checks each new step and supported job conditions using labels, instructions and
-                            posting context. Profile answers stay local until filled. Sol uses the job and confirmed
-                            experience for resumes and answers. Only you can submit.
-                        </small>
-                        <SudoButton
+                )}
+            </div>
+            {!autofilling && (available || session || progress || issue) && (
+                <div className="ga-step">
+                    {!session &&
+                        !status.starting &&
+                        (!!fields.length || !!adding.length || (!!resume && (settings?.upload || jobId))) && (
+                            <>
+                                <div className="ga-start">
+                                    <SudoButton
+                                        type="button"
+                                        size="small"
+                                        isDisabled={blocked}
+                                        onClick={() => void start(fields, !!canAttach)}
+                                    >
+                                        {canAttach ? "Fill and attach PDFs" : getStartLabel()}
+                                    </SudoButton>
+                                    {canAttach && (
+                                        <button
+                                            type="button"
+                                            className="ga-link"
+                                            disabled={blocked}
+                                            onClick={() => void start(fields, false)}
+                                        >
+                                            {getStartLabel()}
+                                        </button>
+                                    )}
+                                </div>
+                                <small>
+                                    Uses OpenAI. Sites may save {canAttach ? "answers and PDFs" : "answers"}{" "}
+                                    immediately.
+                                </small>
+                            </>
+                        )}
+                    {fresh && (compact ? !!expected : !!total) && (
+                        <div className="ga-meter">
+                            <progress
+                                aria-label="Fields complete"
+                                max={compact ? expected : total}
+                                value={compact ? done : complete}
+                            />
+                            <span>
+                                {compact
+                                    ? done + " / " + expected + " required"
+                                    : batchCount || complete + " / " + total + " complete"}
+                            </span>
+                        </div>
+                    )}
+                    {issue && !!required && <small role="alert">{issue}</small>}
+                    {scan?.frame && <small>{[scan.platform, scan.frame].filter(Boolean).join(" · ")}</small>}
+                    <div
+                        className="ga-files"
+                        hidden={!fresh}
+                    >
+                        {(resume || scan?.resumeAttached) && (
+                            <span>
+                                {scan.resumeAttached && (
+                                    <Check
+                                        size={15}
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {getResumeStatus()}
+                            </span>
+                        )}
+                        {(scan?.letterAttached ||
+                            fields.some((field) => field.letter && (!skipLetter || field.required))) && (
+                            <span>
+                                {scan?.letterAttached && (
+                                    <Check
+                                        size={15}
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {scan?.letterAttached ? "Cover letter attached" : "Cover letter pending"}
+                            </span>
+                        )}
+                    </div>
+                    {resume && (settings?.upload || session?.documents) && !status.starting && (
+                        <button
                             type="button"
-                            size="small"
-                            isDisabled={busy || loading || !fresh || !application.tracking.ready || !profileReady}
-                            onClick={() => void start(fields)}
+                            className="ga-link"
+                            disabled={busy || loading || !fresh || (!!jobId && !job)}
+                            onClick={() => {
+                                warn("");
+                                void run({
+                                    action: "upload",
+                                    id: resume,
+                                    jobId: job?.id,
+                                    documents: session?.documents,
+                                    profile: empty ? true : undefined,
+                                });
+                            }}
                         >
-                            {getStartLabel()}
-                        </SudoButton>
-                    </>
-                )
+                            {job && !empty ? "Attach tailored resume PDF" : "Attach profile resume PDF"}
+                        </button>
+                    )}
+                    {scan?.resume && !settings?.upload && !session?.documents && !canAttach && (
+                        <small>Attach your resume on the site.</small>
+                    )}
+                    {!!progress && !ready && (!batchCount || !total) && <small>{batchCount || progress}</small>}
+                    {(!!sources.length || !!log.length) && (
+                        <details>
+                            <summary>Autofill details</summary>
+                            {!!sources.length && (
+                                <details>
+                                    <summary>Profile matches ({sources.length})</summary>
+                                    {sources.map((text, index) => (
+                                        <p key={index}>{text}</p>
+                                    ))}
+                                </details>
+                            )}
+                            {!!log.length && (
+                                <details>
+                                    <summary>Luna decisions ({log.length})</summary>
+                                    {log.map((entry, index) => (
+                                        <p key={index}>{entry}</p>
+                                    ))}
+                                </details>
+                            )}
+                        </details>
+                    )}
+                </div>
             )}
-        </div>
+        </>
     );
 }

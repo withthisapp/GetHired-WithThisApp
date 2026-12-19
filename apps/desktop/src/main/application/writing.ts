@@ -137,6 +137,7 @@ export function fieldTools(
         snapshot: () => CareerProfile,
     ) {
         let count = 0;
+        let failed;
         for (const value of values) {
             check();
             if (value.profile) {
@@ -150,11 +151,14 @@ export function fieldTools(
                     (live.decision?.context && live.decision.context.job !== job?.id) ||
                     savedForField(live, store.answers(), job?.id, known.get(live.id), job)
                 ) {
+                    failed ??= value.id;
                     continue;
                 }
                 const rule = profileSuggestion(live, store.readDetails(), job);
                 if (rule?.value && rule.value === value.value && (await write(live, rule.value))) {
                     count++;
+                } else {
+                    failed ??= value.id;
                 }
                 continue;
             }
@@ -180,9 +184,11 @@ export function fieldTools(
             ).catch(() => undefined);
             if (result?.kind === "filled") {
                 count++;
+            } else {
+                failed ??= value.id;
             }
         }
-        return count;
+        return { count, failed };
     }
     return { tools, write, fillBatch };
 }

@@ -19,14 +19,12 @@
     flex-wrap: wrap;
     margin-top: 10px;
 }
-.ga .ga-ask {
-    align-items: baseline;
-    flex-wrap: wrap;
-}
 .ga progress {
     width: 100%;
     height: 8px;
-    accent-color: var(--pass);
+    accent-color: var(--primary-background);
+    border-radius: 4px;
+    overflow: hidden;
 }
 .ga-review {
     margin: 12px 0;
@@ -49,12 +47,14 @@
     justify-content: space-between;
 }
 .ga-header {
-    padding: 19px 18px 15px;
+    padding: 14px 16px 8px;
 }
 .ga h2 {
     font-size: 19px;
     font-weight: 650;
     letter-spacing: -0.4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .ga h2 svg,
 .ga .ga-note {
@@ -66,7 +66,7 @@
     margin: 22px 0 8px;
 }
 .ga-actions {
-    margin: 0 16px 8px;
+    margin: 0 16px 4px;
     border-bottom: 1px solid var(--border);
     gap: 16px;
 }
@@ -74,7 +74,10 @@
     color: var(--primary-background);
     font-size: 13px;
     font-weight: 560;
-    padding: 4px 0 12px;
+    padding: 4px 0 9px;
+}
+.ga-confirm button {
+    width: 100%;
 }
 .ga-actions button:hover {
     text-decoration: underline;
@@ -153,6 +156,65 @@
 .gh-account-editor .ga-row {
     margin-top: 12px;
 }
+.ga-step {
+    margin: 10px 0 12px;
+}
+.ga-meter,
+.ga-start,
+.ga-files,
+.ga-files span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ga-start,
+.ga-files {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+}
+.ga .ga-start :is(button[data-slot="button"], .ga-link) {
+    margin: 0;
+}
+.ga-meter {
+    margin: 10px 0 8px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+}
+.ga-meter progress {
+    flex: 1;
+    min-width: 0;
+}
+.ga-files span {
+    gap: 3px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+.ga-files span:has(svg) {
+    color: var(--pass);
+}
+.ga-document,
+.ga-tracking {
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+.ga-activity {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--control-radius);
+    background: color-mix(in srgb, var(--pass) 7%, var(--background));
+    font-size: 14px;
+}
+.ga-activity .ga-link {
+    flex: none;
+    margin: 0;
+}
 .gh-account-editor .ga-row .ga-link {
     margin-top: 0;
 }
@@ -161,6 +223,7 @@
 }
 .ga-scroll {
     overflow: auto;
+    scroll-padding-top: 110px;
     min-height: 0;
     padding: 8px 16px 30px;
 }
@@ -185,6 +248,24 @@
     border: 1px solid var(--border);
     background: var(--card-background);
     border-radius: 12px;
+}
+.ga-confirm {
+    padding-bottom: 12px;
+}
+.ga-compact .ga-card {
+    margin: 0;
+    padding: 12px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+}
+.ga-compact .ga-document {
+    margin-top: 6px;
+    padding: 10px 0 4px;
+}
+.ga-compact .ga-card > .ga-link {
+    margin-top: 5px;
 }
 .ga-match {
     background: color-mix(in srgb, var(--pass) 5%, transparent);
@@ -258,7 +339,7 @@
     font-size: 13px;
 }
 .ga-job {
-    padding: 0 16px 12px;
+    padding: 0 16px 8px;
     font-size: 14px;
 }
 .ga-job strong {

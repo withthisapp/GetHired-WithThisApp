@@ -80,6 +80,7 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
         }
     }
     const ids = (world.fieldIds ??= new WeakMap());
+    let target: Element | undefined;
     function identify(element: Element, fingerprint: string) {
         fingerprint = identityStep + fingerprint;
         let identity = ids.get(element);
@@ -87,9 +88,12 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
             identity = { id: crypto.randomUUID(), fingerprint };
             ids.set(element, identity);
         }
+        if (operation.action === "reveal" && identity.id === operation.id) {
+            target = element;
+        }
         return identity.id;
     }
     const rejected = (world.rejected ??= new WeakSet());
 
-    return { world, ids, identify, rejected, learning, prior, learned };
+    return { revealTarget: () => target, world, ids, identify, rejected, learning, prior, learned };
 }

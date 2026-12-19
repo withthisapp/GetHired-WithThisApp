@@ -14,6 +14,7 @@ import {
     privacy,
     profileSuggestion,
     rulePrompt,
+    suggestField,
     type Application,
     type Field,
 } from "../src/index.ts";
@@ -158,4 +159,16 @@ test("Workday questionnaire rules bind the fact, place and live menu instead of 
         assert.equal(profileSuggestion(days, weekly, other), undefined);
     }
     assert.equal(rulePrompt({ ...field, label: "Join the talent pool?" }, teach, {}), undefined);
+});
+
+test("only split a confirmed two-part contact name, never an ambiguous or legal name", () => {
+    const details = { fullName: "Alex Lee", preferredName: "Alex" };
+    const value = (label: string, source: Details = details) =>
+        suggestField({ ...question(label), decision: undefined }, undefined, undefined, {}, [], undefined, source)
+            .value;
+    assert.equal(value("First Name"), "Alex");
+    assert.equal(value("Last Name"), "Lee");
+    assert.equal(value("Last Name", { ...details, fullName: "Alex de Lee" }), "");
+    assert.equal(value("First Name", { ...details, fullName: "Lee Alex" }), "");
+    assert.equal(value("Legal First Name"), "");
 });

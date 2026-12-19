@@ -15,6 +15,7 @@ import { createJobObserver, type Opening, type Selection } from "./job-observer.
 
 interface Context {
     entry?: boolean | undefined;
+    automaticJobId?: string | undefined;
     jobs: JobSummary[];
     page?: PageContext;
     posting?: Posting | undefined;
@@ -34,6 +35,8 @@ export function useJobContext(
     const [state, set] = useState<Context & { key: string }>({ key: "", jobs: [] });
     const linked = useRef(new Map<number, Posting>());
     const paused = useRef(new Set<number>());
+    // Remember the last posting so Back does not immediately reopen the application.
+    const opened = useRef(new Map<number, string>());
 
     const opening = useRef<Opening | undefined>(undefined);
     const applying = useRef(new Set<number>());
@@ -58,6 +61,7 @@ export function useJobContext(
                 linked.current.delete(id);
                 applying.current.delete(id);
                 paused.current.delete(id);
+                opened.current.delete(id);
             }
         }
         seen.current = open;
@@ -126,6 +130,11 @@ export function useJobContext(
             selected,
             accept,
             update(next, reset) {
+                const prior = opened.current.get(tab);
+                if (next.automaticJobId && prior && prior !== next.automaticJobId) {
+                    opened.current.delete(tab);
+                    paused.current.delete(tab);
+                }
                 set((prev) => ({
                     ...prev,
                     ...next,
@@ -161,5 +170,5 @@ export function useJobContext(
             jobs: forget ? prev.jobs.filter((j) => j.id !== (prev.materials?.id ?? prev.expired?.id)) : prev.jobs,
         }));
     }
-    return { context, selected, accept, clearSelection, paused, opening };
+    return { context, selected, accept, clearSelection, paused, opening, opened };
 }

@@ -71,6 +71,7 @@ export const preferenceSchema = z.strictObject({
     paper: designSchema.shape.paper,
     optimize: z.boolean(),
     prepare: z.boolean(),
+    applyOnOpen: z.boolean().default(true),
     autoStart: z.boolean().optional(),
     autoNext: z.boolean().optional(),
     upload: z.boolean().optional(),

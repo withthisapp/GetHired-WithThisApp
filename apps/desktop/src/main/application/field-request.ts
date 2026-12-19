@@ -47,7 +47,7 @@ export async function runFieldRequest(
         pinRevision(job?.report.selection.revision ?? store.revision());
         let count = 0;
         if (request.action === "batch") {
-            count = await fillBatch(request.values, job, client, snapshot);
+            return { kind: "progress", ...(await fillBatch(request.values, job, client, snapshot)) };
         } else {
             const available = snapshot().experiences.filter((e) => e.kind === request.section).length;
             count = await addRows(client, tools, request, available, () =>
