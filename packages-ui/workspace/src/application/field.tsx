@@ -103,6 +103,16 @@ export function Suggestion({
     const select = field.kind === "select";
     const scope = save.remember;
     const issue = saved && memoryIssue(saved);
+    const showOnSite = (
+        <button
+            type="button"
+            className="ga-link"
+            disabled={busy}
+            onClick={() => void run({ action: "reveal", id: field.id })}
+        >
+            Show on site
+        </button>
+    );
     const memory = (
         <AnswerMemory
             item={item}
@@ -146,14 +156,7 @@ export function Suggestion({
                 compact={compact}
             />
             {manual ? (
-                <button
-                    type="button"
-                    className="ga-link"
-                    disabled={busy}
-                    onClick={() => void run({ action: "reveal", id: field.id })}
-                >
-                    Show on site
-                </button>
+                showOnSite
             ) : (
                 <>
                     <FieldHelp
@@ -209,16 +212,7 @@ export function Suggestion({
                                 Suggest option
                             </button>
                         )}
-                        {((compact && field.custom) || field.unverified) && (
-                            <button
-                                type="button"
-                                className="ga-link"
-                                disabled={busy}
-                                onClick={() => void run({ action: "reveal", id: field.id })}
-                            >
-                                Show on site
-                            </button>
-                        )}
+                        {((compact && field.custom) || field.unverified) && showOnSite}
                         {canDraft && !select && !value && (
                             <button
                                 type="button"

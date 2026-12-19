@@ -118,7 +118,7 @@ export type Result =
     | { kind: "answer"; text: string; sources: Source[] }
     | { kind: "categories"; choices: Record<string, string> }
     | { kind: "option"; value: string }
-    | { kind: "revealed" }
+    | { kind: "revealed"; focused: boolean }
     | { kind: "filled"; saveFailed?: boolean }
     | { kind: "error"; message: string };
 export interface AssistantAPI {

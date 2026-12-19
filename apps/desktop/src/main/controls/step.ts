@@ -214,26 +214,36 @@ export function inspectStep(
     }
     if (operation.action === "reveal") {
         const field = fields.find((item) => item.id === operation.id);
-        if (!field) {
-            return false;
-        }
         const target = runtime.revealTarget();
-        if (!target?.isConnected) {
-            return false;
+        if (!field || !target?.isConnected) {
+            return "unavailable";
         }
         const label = target instanceof HTMLInputElement && Array.from(target.labels ?? []).find(visible);
         const anchor = label || target.closest(runtime.wrapperSelector) || target;
-        anchor.scrollIntoView({ block: "center" });
-        if (
-            field.unverified &&
-            target instanceof HTMLElement &&
-            visible(target) &&
-            !target.matches('input[type="file"]')
-        ) {
-            target.focus({ preventScroll: true });
+        if (!visible(anchor)) {
+            return "unavailable";
         }
+        anchor.scrollIntoView({ block: "center" });
         anchor.animate([{ outline: "3px solid #188464" }, { outline: "3px solid transparent" }], 1800);
-        return true;
+        if (!field.unverified || !(target instanceof HTMLElement) || target.matches('input[type="file"]')) {
+            return "revealed";
+        }
+        // A grouped question is identified by its wrapper, not a particular answer.
+        const control = target.matches(
+            "fieldset,[role=group],[role=radiogroup],.ashby-application-form-input-yesno,.ashby-application-form-field-entry",
+        )
+            ? Array.from(
+                  target.querySelectorAll<HTMLElement>("input[type=radio],button[type=button],[role=radio][tabindex]"),
+              ).find(available)
+            : target;
+        if (!control || !available(control) || control.matches('input[type="file"]')) {
+            return "revealed";
+        }
+        control.focus({ preventScroll: true });
+        if (!document.contains(target)) {
+            return "unavailable";
+        }
+        return document.activeElement === control ? "focused" : "revealed";
     }
     if (operation.action !== "scan") {
         return false;

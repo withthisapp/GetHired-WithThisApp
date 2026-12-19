@@ -176,6 +176,8 @@ export function useAssistant({
                     }
                     break;
                 case "revealed":
+                    setNote(result.focused ? "Field focused on the site." : "Field highlighted on the site.");
+                    break;
                 case "categories":
                 case "context":
                 case "fields":

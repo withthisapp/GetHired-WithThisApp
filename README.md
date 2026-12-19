@@ -207,7 +207,9 @@ Required questions appear first. Enter several answers and choose **Confirm & fi
 to apply the edited required answers together. Expand **Optional** for other
 questions or **Work authorization preferences** to manage reusable answers.
 **Show on site** locates the live control without clicking it. For an unverified
-answer it also focuses the visible control, except for file inputs. Complete
+answer it tries to focus the live control or an available choice in its group.
+The panel reports whether focus moved or only the field was highlighted.
+File inputs are never focused by this action. Complete
 acknowledgements and unsupported attachments there. Review the application
 and attachments on the site before submitting it yourself.
 

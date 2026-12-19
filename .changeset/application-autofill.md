@@ -26,4 +26,4 @@ Preview, export and attach locally typeset LaTeX resumes. Choose Classic, Modern
 
 Review core resume evidence, supported requirements and quoted outcomes. Save Workday questionnaire answers after a successful fill and manage scoped reuse in My details.
 
-Use Show on site to locate an unverified field in either review layout and focus the live control without filling it.
+Use Show on site to locate an unverified field in either review layout and see whether the field was highlighted or focused. Supported grouped questions focus an available choice without selecting it.

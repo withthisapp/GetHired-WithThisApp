@@ -564,6 +564,21 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
     assert.ok(progress.fields.find((f) => f.label === "State")?.unverified);
     await panel.locator(".ga-card").filter({ hasText: "Selection not verified" }).getByText("Show on site").click();
     await waitForControl(current, "document.activeElement.getAttribute('aria-label')", "State");
+    await panel.getByText("Field focused on the site.").waitFor();
+    await replace(
+        '<h2>Job application</h2><fieldset aria-label="Travel required">' +
+            '<button type="button" aria-pressed="false" onclick="this.dataset.clicked=1">Yes</button>' +
+            '<button type="button" aria-pressed="false">No</button></fieldset>',
+    );
+    const grouped = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+    assert.ok(grouped.kind === "fields");
+    const travel = grouped.fields.find((f) => f.label === "Travel required");
+    assert.ok(travel && !travel.siteOnly);
+    await shell.evaluate((id) => window.assistant.run({ action: "fill", id, value: "No" }), travel.id);
+    const shown = await shell.evaluate((id) => window.assistant.run({ action: "reveal", id }), travel.id);
+    assert.ok(shown.kind === "revealed" && shown.focused);
+    assert.equal(await current("document.activeElement === document.querySelector('fieldset button')"), true);
+    assert.equal(await current("document.querySelector('fieldset button').hasAttribute('data-clicked')"), false);
     const ordinary =
         '<h2>Job application</h2><input aria-label="Number of completed integrations" onchange="this.remove()">' +
         '<input aria-label="Phone extension"><input aria-label="Expected salary">';
@@ -738,6 +753,7 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
         await panel.getByText("2 required items").waitFor();
         await panel.getByText("Transcript", { exact: true }).waitFor();
         await panel.locator(".ga-card").filter({ hasText: "I acknowledge" }).getByText("Show on site").click();
+        await panel.getByText("Field highlighted on the site.").waitFor();
         assert.equal(await current("document.querySelector('#terms').checked"), false);
         assert.equal(await current("document.querySelector('input[aria-label=Transcript]').files.length"), 0);
         await current("document.querySelector('#terms').parentElement.remove()");

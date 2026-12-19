@@ -94,10 +94,10 @@ export function createAssistant(
             if (request.action === "reveal") {
                 const found = await inspectPage(page, request);
                 check();
-                if (!found) {
+                if (found !== "focused" && found !== "revealed") {
                     throw new AssistantError(stale);
                 }
-                return { kind: "revealed" };
+                return { kind: "revealed", focused: found === "focused" };
             }
             if (request.action === "scan") {
                 return await inspection.fields({ page, store, url, check }, snapshot);
