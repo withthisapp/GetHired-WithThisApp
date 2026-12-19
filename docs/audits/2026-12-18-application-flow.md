@@ -37,17 +37,16 @@ Inspected the current Get Hired desktop worktree on macOS. Read public jobs and 
 - **Behavior and impact** Users have to scroll past unrelated controls to find the field named by the assistant.
 - **Remediation** Put the current question and its action immediately under status. Collapse rule editing and optional questions. At the same window size verify the first answer is visible and keyboard accessible with and without a country suggestion.
 
-## Decision notes
+## Follow-up verification
 
-### DECISION-001 - Skip clearly optional fields on intermediate steps
-
-The [step gate](../../apps/desktop/src/main/controls/step.ts#L104) requires an empty field list and [checks empty controls](../../apps/desktop/src/main/controls/step.ts#L184). In the numbered fixture, a blank optional portfolio URL left a valid form on step one with no next action in the scan. A manual Next reached step two. Consider allowing a blank, explicitly optional portfolio field through the gate when the user has no saved answer or draft. Preserve all navigation, error, consent and submission checks. Leave ambiguous requirements for review.
-
-## Hardening opportunities
-
-### HARDENING-001 - Name the failed field and offer a direct route to it
-
-A location lookup could not resolve in the offline Lever replay. A [generic batch warning](../../packages-ui/workspace/src/application/autofill.ts#L95) displaced the [next required field](../../packages-ui/workspace/src/application/step-summary.tsx#L106). Retain the unverified field label and let the user focus its live control. Continue independent safe work. Verify against a rejected suggestion and an accepted suggestion before concluding anything about the live lookup.
+The [step gate](../../apps/desktop/src/main/controls/step.ts) permits clearly
+optional blank profile links while preserving required fields, pending edits
+and manual submission. The [review panel](../../packages-ui/workspace/src/application/field.tsx)
+offers Show on site for unverified fields in both layouts. It checks the
+current control identity before scrolling and focusing. File inputs remain
+manual. The isolated [desktop scenario](../../scripts/testing/forms.ts)
+verified focus on a rejected State selection. Authenticated Workday steps
+remain outside this fixture.
 
 ## Initial verification record
 
