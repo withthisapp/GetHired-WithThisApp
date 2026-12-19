@@ -6,7 +6,18 @@
  */
 
 import { strict as assert } from "node:assert";
+import { setTimeout as delay } from "node:timers/promises";
 import type { Session } from "./smoke.ts";
+
+async function waitForControl(current: Session["current"], expression: string, expected: string) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+        if ((await current(expression)) === expected) {
+            return;
+        }
+        await delay(40);
+    }
+    assert.equal(await current(expression), expected);
+}
 
 export async function checkFields({ app, shell, current, storage, panel }: Session) {
     await current(`
@@ -160,8 +171,7 @@ export async function checkFields({ app, shell, current, storage, panel }: Sessi
     await city.fill("Chicago");
     assert.equal(await current('document.querySelector("#answer").value'), "");
     await panel.getByRole("button", { name: "Fill field" }).click();
-    await panel.getByText("Field filled.", { exact: false }).waitFor();
-    assert.equal(await current('document.querySelector("#answer").value'), "Chicago");
+    await waitForControl(current, 'document.querySelector("#answer").value', "Chicago");
     if (storage) {
         const select = panel.getByLabel("Application package");
         await select.selectOption({ index: 1 });
@@ -419,7 +429,7 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
     const salary = panel.getByLabel("Expected salary", { exact: true });
     await salary.fill("Discuss");
     await panel.getByText("Confirm & fill").click();
-    await panel.getByText(/Field filled\. Check/).waitFor();
+    await waitForControl(current, `document.querySelector('input[aria-label="Expected salary"]').value`, "Discuss");
     assert.equal((await shell.evaluate(() => window.career.answers()))?.length, 1);
     await replace("<h2>Application submitted</h2>");
     await action("Applied").waitFor();
@@ -552,6 +562,8 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
     const progress = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
     assert.ok(progress.kind === "fields" && progress.completed === 2 && progress.requiredComplete === 1);
     assert.ok(progress.fields.find((f) => f.label === "State")?.unverified);
+    await panel.locator(".ga-card").filter({ hasText: "Selection not verified" }).getByText("Show on site").click();
+    await waitForControl(current, "document.activeElement.getAttribute('aria-label')", "State");
     const ordinary =
         '<h2>Job application</h2><input aria-label="Number of completed integrations" onchange="this.remove()">' +
         '<input aria-label="Phone extension"><input aria-label="Expected salary">';

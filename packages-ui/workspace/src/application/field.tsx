@@ -209,7 +209,7 @@ export function Suggestion({
                                 Suggest option
                             </button>
                         )}
-                        {compact && (field.custom || field.unverified) && (
+                        {((compact && field.custom) || field.unverified) && (
                             <button
                                 type="button"
                                 className="ga-link"

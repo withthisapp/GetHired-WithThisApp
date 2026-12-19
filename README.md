@@ -206,7 +206,8 @@ The panel shows the current activity, required progress and attachment status.
 Required questions appear first. Enter several answers and choose **Confirm & fill**
 to apply the edited required answers together. Expand **Optional** for other
 questions or **Work authorization preferences** to manage reusable answers.
-**Show on site** locates the live control without clicking it. Complete
+**Show on site** locates the live control without clicking it. For an unverified
+answer it also focuses the visible control, except for file inputs. Complete
 acknowledgements and unsupported attachments there. Review the application
 and attachments on the site before submitting it yourself.
 

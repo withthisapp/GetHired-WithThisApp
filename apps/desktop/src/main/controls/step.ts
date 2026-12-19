@@ -213,7 +213,8 @@ export function inspectStep(
         }
     }
     if (operation.action === "reveal") {
-        if (!fields.some((field) => field.id === operation.id)) {
+        const field = fields.find((item) => item.id === operation.id);
+        if (!field) {
             return false;
         }
         const target = runtime.revealTarget();
@@ -223,6 +224,14 @@ export function inspectStep(
         const label = target instanceof HTMLInputElement && Array.from(target.labels ?? []).find(visible);
         const anchor = label || target.closest(runtime.wrapperSelector) || target;
         anchor.scrollIntoView({ block: "center" });
+        if (
+            field.unverified &&
+            target instanceof HTMLElement &&
+            visible(target) &&
+            !target.matches('input[type="file"]')
+        ) {
+            target.focus({ preventScroll: true });
+        }
         anchor.animate([{ outline: "3px solid #188464" }, { outline: "3px solid transparent" }], 1800);
         return true;
     }

@@ -25,3 +25,5 @@ Choose a default one- or two-page limit in the resume editor. New job analyses u
 Preview, export and attach locally typeset LaTeX resumes. Choose Classic, Modern or Compact, check the PDF text and download the editable LaTeX project with its fonts.
 
 Review core resume evidence, supported requirements and quoted outcomes. Save Workday questionnaire answers after a successful fill and manage scoped reuse in My details.
+
+Use Show on site to locate an unverified field in either review layout and focus the live control without filling it.
