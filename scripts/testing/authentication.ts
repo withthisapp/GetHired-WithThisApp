@@ -20,8 +20,8 @@ export async function checkSignIn({ app, shell, current, action, replace, storag
     await action("Create account").click();
     if (storage) {
         const auth = shell.getByRole("region", { name: "Sign-in assistant" });
-        await auth.getByText("Applying for Engineer").waitFor();
-        await auth.getByText("Add account").click();
+        await auth.getByText("Engineer", { exact: true }).waitFor();
+        await auth.getByText("Enter credentials manually").click();
         await auth.getByLabel("Account email").fill("candidate@example.test");
         await auth.getByText("Generate password").click();
         await auth.getByText("Save account").click();
