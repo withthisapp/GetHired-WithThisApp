@@ -60,6 +60,7 @@ export default function Resumes({
                     </div>
                     {tab === "Design" && (
                         <Appearance
+                            compact={!!draft.compactSkills}
                             value={design}
                             apply={(nextDesign) => void change({ design: nextDesign })}
                         />

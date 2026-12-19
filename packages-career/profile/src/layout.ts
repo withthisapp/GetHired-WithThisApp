@@ -5,7 +5,7 @@
  * @description Layout
  */
 
-import { sectionNames, type Design, type ResumeDocument } from "./document.ts";
+import { combinedHeading, visibleSections, sectionNames, type Design, type ResumeDocument } from "./document.ts";
 
 export type Line = {
     style: "name" | "headline" | "contact" | "section" | "title" | "sub" | "bullet" | "body";
@@ -31,7 +31,7 @@ function date(value: string, format: Design["dates"]) {
     });
 }
 
-export function lines({ name, headline, contact, entries, skills, design }: ResumeDocument) {
+export function lines({ name, headline, contact, entries, skills, compactSkills, design }: ResumeDocument) {
     const rows: Line[] = [];
     if (name) {
         rows.push({ style: "name", text: name, keep: true });
@@ -42,21 +42,23 @@ export function lines({ name, headline, contact, entries, skills, design }: Resu
     if (contact.length) {
         rows.push({ style: "contact", text: join(contact, "  |  ") });
     }
-    for (const kind of design.order) {
-        const items = entries.filter((e) => e.kind === kind);
-        if (kind === "skills" ? !skills.size : !items.length) {
+    for (const kind of visibleSections(design.order, compactSkills)) {
+        const listSkills = kind === "skills" && skills.size > 0;
+        const entryKind = compactSkills && kind === "skills" ? "certification" : kind;
+        const items = entries.filter((e) => e.kind === entryKind);
+        if (!listSkills && !items.length) {
             continue;
         }
-        rows.push({ style: "section", text: sectionNames[kind], keep: true });
-        if (kind === "skills") {
+        const heading = listSkills && items.length ? combinedHeading : sectionNames[listSkills ? "skills" : entryKind];
+        rows.push({ style: "section", text: heading, keep: true });
+        if (listSkills) {
             for (const [label, values] of skills) {
                 rows.push({ style: "body", label, text: values.join(", ") });
             }
-            continue;
         }
         for (const e of items) {
             const dates = join([date(e.start, design.dates), date(e.end, design.dates)], " – ");
-            if (kind === "certification") {
+            if (entryKind === "certification") {
                 rows.push({ style: "body", text: join([e.title, e.organization]), link: e.url, right: dates });
                 continue;
             }

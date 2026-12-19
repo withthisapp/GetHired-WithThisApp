@@ -5,9 +5,26 @@
  * @description Appearance
  */
 
-import { sectionNames, withTemplate, type Design } from "@get-hired/career-profile/resume";
+import {
+    combinedHeading,
+    visibleSections,
+    sectionNames,
+    withTemplate,
+    type Design,
+} from "@get-hired/career-profile/resume";
 import { ArrowDown, ArrowUp } from "lucide-react";
-export function Appearance({ value, apply }: { value: Design; apply: (design: Design) => void }) {
+export function Appearance({
+    value,
+    apply,
+    compact,
+}: {
+    value: Design;
+    apply: (design: Design) => void;
+    compact: boolean;
+}) {
+    const sections = visibleSections(value.order, compact);
+    const sectionLabel = (key: Design["order"][number]) =>
+        compact && key === "skills" ? combinedHeading : sectionNames[key];
     function update(patch: Partial<Design>) {
         apply({ ...value, ...patch });
     }
@@ -92,21 +109,24 @@ export function Appearance({ value, apply }: { value: Design; apply: (design: De
             <small>Reduce spacing, margins and type size only as needed. The preview shows the applied settings.</small>
             <h2>Section order</h2>
             <div>
-                {value.order.map((key, i) => (
+                {sections.map((key, i) => (
                     <div
                         className="rv-pick"
                         key={key}
                     >
-                        <span>{sectionNames[key]}</span>
+                        <span>{sectionLabel(key)}</span>
                         {[-1, 1].map((step) => (
                             <button
                                 key={step}
                                 type="button"
-                                disabled={!value.order[i + step]}
-                                aria-label={(step < 0 ? "Move up " : "Move down ") + sectionNames[key]}
+                                disabled={!sections[i + step]}
+                                aria-label={(step < 0 ? "Move up " : "Move down ") + sectionLabel(key)}
                                 onClick={() => {
                                     const order = [...value.order];
-                                    [order[i], order[i + step]] = [order[i + step]!, order[i]!];
+                                    const neighbor = sections[i + step]!;
+                                    const index = order.indexOf(key);
+                                    const target = order.indexOf(neighbor);
+                                    [order[index], order[target]] = [neighbor, key];
                                     update({ order });
                                 }}
                             >

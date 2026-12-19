@@ -13,6 +13,7 @@ import type { CareerProfile } from "@get-hired/career-profile";
 import {
     compose,
     newVersion,
+    resumeLimits,
     type Preferences,
     type FitRequest,
     type FitSuggestions,
@@ -40,6 +41,14 @@ const analysis = z.strictObject({
 });
 const answer = z.strictObject({ text: z.string(), sources: refs });
 
+function mentions(lower: string, name: string) {
+    const literal = name
+        .trim()
+        .toLowerCase()
+        .replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+    return !!literal && new RegExp("(?<![\\p{L}\\p{N}+#])" + literal + "(?![\\p{L}\\p{N}+#])", "u").test(lower);
+}
+
 function matchingSkills(profile: CareerProfile, text: string) {
     const lower = text.toLowerCase();
     return new Set(
@@ -47,10 +56,7 @@ function matchingSkills(profile: CareerProfile, text: string) {
             .filter(
                 (t) =>
                     t.type !== "unclassified" &&
-                    [t.name, ...t.aliases, t.name.split(/\s+[（(]/)[0]!].some((n) => {
-                        const literal = n.toLowerCase().replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-                        return new RegExp("(?<![\\p{L}\\p{N}+#])" + literal + "(?![\\p{L}\\p{N}+#])", "u").test(lower);
-                    }),
+                    [t.name, ...t.aliases, t.name.split(/\s+[（(]/)[0]!].some((n) => mentions(lower, n)),
             )
             .map((t) => t.id),
     );
@@ -121,17 +127,43 @@ async function rank(agent: AgentTask, task: string, evidence: Source[], verifyPo
 
 // The model ranks approved IDs. Resolve owners, skills and order locally, using
 // the same selection contract as a hand-edited version.
-function tailor(profile: CareerProfile, title: string, task: string, bullets: Source[], preferences?: Preferences) {
+export function tailor(
+    profile: CareerProfile,
+    title: string,
+    task: string,
+    bullets: Source[],
+    preferences?: Preferences,
+) {
     const selection = newVersion(profile, preferences);
     selection.name = title.trim().slice(0, 120) || "Tailored resume";
     selection.highlights = bullets.map((b) => b.id);
     const picked = profile.facts.filter((f) => selection.highlights.includes(f.id));
     const owners = new Set(picked.map((f) => f.experienceId));
-    const entries = profile.experiences.filter(
-        (e) => owners.has(e.id) || e.kind === "education" || e.kind === "certification",
-    );
-    selection.entries = entries.map((e) => e.id);
+    const limits = resumeLimits(selection.pages);
+    // A highlight is evidence for this job. Employment history also provides chronology.
+    const work = profile.experiences
+        .filter((e) => e.kind === "work")
+        .sort((a, b) => b.end.localeCompare(a.end) || b.start.localeCompare(a.start))
+        .filter((e, index) => index < limits.roles || owners.has(e.id));
     const skills = matchingSkills(profile, task);
+    const lower = task.toLowerCase();
+    const certificates = profile.experiences
+        .filter((e) => e.kind === "certification")
+        .map((entry) => {
+            const exact = mentions(lower, entry.title);
+            const relevant = [...matchingSkills(profile, entry.title)].some((id) => skills.has(id));
+            return { entry, exact, relevant };
+        })
+        .filter((c) => c.exact || c.relevant)
+        .sort((a, b) => Number(b.exact) - Number(a.exact) || b.entry.start.localeCompare(a.entry.start))
+        .slice(0, limits.certificates)
+        .map((c) => c.entry);
+    const entries = [
+        ...work,
+        ...profile.experiences.filter((e) => (e.kind === "project" && owners.has(e.id)) || e.kind === "education"),
+        ...certificates,
+    ];
+    selection.entries = entries.map((e) => e.id);
     // Put requested skills first, then skills in the evidence order shown in the PDF.
     for (const bullet of bullets) {
         const fact = picked.find((f) => f.id === bullet.id);
@@ -141,7 +173,9 @@ function tailor(profile: CareerProfile, title: string, task: string, bullets: So
             }
         }
     }
-    selection.skills = [...skills].filter((id) => profile.tags.some((t) => t.id === id && t.type !== "unclassified"));
+    selection.skills = [...skills]
+        .filter((id) => profile.tags.some((t) => t.id === id && t.type !== "unclassified"))
+        .slice(0, limits.skills);
     const groups: string[] = [];
     for (const kind of ["work", "project"]) {
         const rows = entries
@@ -309,7 +343,7 @@ export async function writeWithEvidence(
             "Identify the job title and up to 12 distinct requirements in priority order. Start with core deliverables and explicit must-haves. " +
             "Quote each verbatim in text. Mark required vs preferred. Cite IDs only if their statement directly substantiates the requirement. " +
             "Do not infer seniority, years, outcomes, scale or a specific technology from adjacent work. Ask a short concrete question for each gap. " +
-            `Select up to ${limit} distinct work or project bullets for ${length} tailored resume. Do not aim to fill the limit. ` +
+            `Select up to ${limit} distinct work or project bullets for ${length} tailored resume. Cover multiple relevant employers before repeating a role. Prefer work history over similar project evidence. ` +
             "Use fit=core for direct evidence of the actual work or primary technical domain. A storage service is core for a storage role. " +
             "Use supporting for a distinct secondary requirement, e.g. caching or monitoring. Omit generic collaboration, meetings, and unrelated stacks unless explicitly central to this job. " +
             "Rank by job relevance, then demonstrated impact. For outcome copy the shortest exact contiguous excerpt showing a measured result or explicit effect, or return an empty string. " +
@@ -326,8 +360,29 @@ export async function writeWithEvidence(
     if (!requirements.length) {
         throw new AssistantError("No requirements found. Review the job description and try again.");
     }
-    const selected = resolve(job.bullets.map((b) => b.id));
-    const prioritized = prioritize(selected, job.bullets, requirements, limit);
+    const choices = [...job.bullets];
+    // A cited work example can fill a gap even if Sol left it off the shortlist.
+    for (const { sources: citations } of requirements) {
+        for (const { id } of citations) {
+            if (!choices.some((choice) => choice.id === id)) {
+                choices.push({ id, fit: "supporting", outcome: "" });
+            }
+        }
+    }
+    const selected = resolve(choices.map((b) => b.id));
+    const ranked = prioritize(selected, choices, requirements, selected.length);
+    const work = new Set(profile.experiences.filter((e) => e.kind === "work").map((e) => e.id));
+    const covered = new Set<string>();
+    const first = ranked.filter(({ source }) => {
+        const owner = profile.facts.find((f) => f.id === source.id)?.experienceId;
+        if (!owner || !work.has(owner) || covered.has(owner)) {
+            return false;
+        }
+        covered.add(owner);
+        return true;
+    });
+    const keep = [...first, ...ranked.filter((row) => !first.includes(row))].slice(0, limit);
+    const prioritized = ranked.filter((row) => keep.includes(row));
     const bullets = prioritized.map((item) => item.source);
     const draft = await agent.local("generate_resume", () => tailor(profile, job.title, task, bullets, preferences));
     return {

@@ -17,7 +17,13 @@ export const sectionNames = {
     skills: "Technical Skills",
     certification: "Certifications",
 };
+export const combinedHeading = "Technical Skills and Certifications";
 export type Section = keyof typeof sectionNames;
+
+// Keep the stored five-section order so switching back restores the original positions.
+export function visibleSections(sections: Section[], compact = false) {
+    return sections.filter((section) => !compact || section !== "certification");
+}
 const order = Object.keys(sectionNames) as Section[];
 export const designSchema = z.strictObject({
     template: z.enum(["Classic", "Modern", "Compact"]),
@@ -103,6 +109,7 @@ export const versionSchema = z.strictObject({
         .max(500)
         .refine((a) => new Set(a.map((x) => x.id)).size === a.length)
         .optional(),
+    compactSkills: z.boolean().optional(),
     showCourses: z.boolean().optional(),
     showSummaries: z.boolean().optional(),
     entries: ids,
@@ -119,7 +126,18 @@ export function applyPreferences(v: ResumeVersion, preferences: Preferences): Re
     return { ...v, pages, design: { ...withTemplate(classic, template), paper, auto: optimize } };
 }
 
+export function resumeLimits(pages: ResumeVersion["pages"]) {
+    if (pages === 1) {
+        return { roles: 3, skills: 8, certificates: 1 };
+    }
+    if (pages === 2) {
+        return { roles: 6, skills: 14, certificates: 2 };
+    }
+    return { roles: 4, skills: 10, certificates: 2 };
+}
+
 export function newVersion(profile: CareerProfile, preferences = defaults): ResumeVersion {
+    const limits = resumeLimits(preferences.pages);
     const entries = resumeSections.flatMap((kind) => {
         const getSectionLimit = () => {
             if (kind === "work") {
@@ -128,7 +146,7 @@ export function newVersion(profile: CareerProfile, preferences = defaults): Resu
             if (kind === "project") {
                 return 3;
             }
-            return 4;
+            return kind === "certification" ? limits.certificates : 4;
         };
         return profile.experiences.filter((e) => e.kind === kind).slice(0, getSectionLimit());
     });
@@ -144,7 +162,11 @@ export function newVersion(profile: CareerProfile, preferences = defaults): Resu
             pages: 2,
             entries: entries.map((e) => e.id),
             highlights: highlights.map((f) => f.id),
-            skills: profile.tags.filter((t) => t.category && t.type !== "unclassified").map((t) => t.id),
+            compactSkills: true,
+            skills: profile.tags
+                .filter((t) => t.category && t.type !== "unclassified")
+                .slice(0, limits.skills)
+                .map((t) => t.id),
             header: [
                 "fullName",
                 "firstName",
@@ -208,6 +230,7 @@ export interface ResumeDocument {
     contact: string[];
     entries: (Omit<Experience, "sourceId" | "workId"> & { bullets: string[]; bulletIds: string[] })[];
     skills: Map<string, string[]>;
+    compactSkills?: boolean | undefined;
     pages: ResumeVersion["pages"];
     design: Design;
 }
@@ -235,14 +258,15 @@ export function compose(version: ResumeVersion, profile: CareerProfile, details:
     const skills = new Map<string, string[]>();
     for (const id of v.skills) {
         const tag = profile.tags.find((t) => t.id === id)!;
-        const category =
-            tag.category ||
-            {
-                technology: "Technologies",
-                skill: "Skills",
-                competency: "Competencies",
-                unclassified: "Other",
-            }[tag.type];
+        const category = v.compactSkills
+            ? ""
+            : tag.category ||
+              {
+                  technology: "Technologies",
+                  skill: "Skills",
+                  competency: "Competencies",
+                  unclassified: "Other",
+              }[tag.type];
         skills.set(category, [...(skills.get(category) ?? []), tag.name]);
     }
     return {
@@ -251,6 +275,7 @@ export function compose(version: ResumeVersion, profile: CareerProfile, details:
         contact,
         entries,
         skills,
+        compactSkills: v.compactSkills,
         pages: v.pages,
         design: v.design ?? classic,
     };

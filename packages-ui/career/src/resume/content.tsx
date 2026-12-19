@@ -7,7 +7,14 @@
 
 import { contacts, entryLabels, type CareerProfile, type Contact } from "@get-hired/career-profile";
 import { confirmed } from "@get-hired/career-profile/evidence";
-import { classic, newVersion, type Preferences, type ResumeVersion } from "@get-hired/career-profile/resume";
+import {
+    classic,
+    combinedHeading,
+    visibleSections,
+    newVersion,
+    type Preferences,
+    type ResumeVersion,
+} from "@get-hired/career-profile/resume";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { entrySelection } from "./selection.ts";
 
@@ -88,6 +95,10 @@ export function ResumeContent({
     change(patch: Partial<ResumeVersion>): void;
 }) {
     const design = version.design ?? classic;
+    const certificates = ordered(
+        profile.experiences.filter((e) => e.kind === "certification"),
+        version.entries,
+    );
     const facts = profile.facts.filter(confirmed);
     const wording = new Map(version.rewrites?.map((edit) => [edit.id, edit.text]));
 
@@ -110,6 +121,7 @@ export function ResumeContent({
                         entries: initialVersion.entries,
                         highlights: initialVersion.highlights,
                         skills: initialVersion.skills,
+                        compactSkills: initialVersion.compactSkills,
                     });
                 }}
             >
@@ -160,11 +172,27 @@ export function ResumeContent({
                     />
                 ))}
             </details>
-            {design.order.map((kind) => {
+            {visibleSections(design.order, version.compactSkills).map((kind) => {
                 if (kind === "skills") {
                     return (
                         <details key={kind}>
-                            <summary>Technical skills · {version.skills.length}</summary>
+                            <summary>
+                                {version.compactSkills ? combinedHeading : "Technical skills"} ·{" "}
+                                {version.skills.length +
+                                    (version.compactSkills
+                                        ? certificates.filter((c) => version.entries.includes(c.id)).length
+                                        : 0)}
+                            </summary>
+                            <div className="rv-pick">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={!!version.compactSkills}
+                                        onChange={(e) => void change({ compactSkills: e.target.checked })}
+                                    />
+                                    Combine skills and certifications in one section
+                                </label>
+                            </div>
                             {ordered(
                                 profile.tags.filter((t) => t.type !== "unclassified"),
                                 version.skills,
@@ -177,6 +205,21 @@ export function ResumeContent({
                                     change={(skills) => void change({ skills })}
                                 />
                             ))}
+                            {version.compactSkills && !!certificates.length && (
+                                <>
+                                    <strong>Certifications</strong>
+                                    {certificates.map((c) => (
+                                        <SelectionItem
+                                            key={c.id}
+                                            id={c.id}
+                                            text={[c.title, c.organization].filter(Boolean).join(" · ")}
+                                            selected={version.entries}
+                                            peers={certificates.map((item) => item.id)}
+                                            change={(entries) => void change({ entries })}
+                                        />
+                                    ))}
+                                </>
+                            )}
                         </details>
                     );
                 }

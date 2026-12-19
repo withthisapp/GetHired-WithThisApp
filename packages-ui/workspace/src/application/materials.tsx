@@ -32,7 +32,6 @@ export default function Resume({
     const shown = (r: Report["requirements"][number]) => r.sources.some((s) => selected.has(s.id));
     const required = report.requirements.filter((r) => r.required);
     const design = selection.design;
-    const work = history.filter((e) => e.kind === "work").length;
     return (
         <>
             <div className="ga-card ga-materials">
@@ -52,8 +51,7 @@ export default function Resume({
                 </small>
                 {!!required.length && (
                     <small>
-                        Selected highlights support {required.filter(shown).length} of {required.length} required
-                        criteria.
+                        {required.filter(shown).length} / {required.length} requirements covered
                     </small>
                 )}
                 {!!report.highlights?.length && (
@@ -147,23 +145,24 @@ export default function Resume({
                 )}
                 {copied && <small role="status">{copied}</small>}
             </div>
-            <h3>Application history</h3>
-            <p>
-                {work} {work === 1 ? "job" : "jobs"} from your full profile. Review descriptions before filling.
-            </p>
-            {history.map((e, i) => (
-                <details
-                    className="ga-entry"
-                    key={i}
-                >
-                    <summary>
-                        {e.organization || e.title} · {e.kind}
-                    </summary>
-                    <strong>{e.title}</strong>
-                    <small>{[e.start, e.end].filter(Boolean).join(" – ")}</small>
-                    <p className="ga-copy">{e.description || "No description available."}</p>
+            {!!history.length && (
+                <details>
+                    <summary>Profile history ({history.length})</summary>
+                    {history.map((e, i) => (
+                        <details
+                            className="ga-entry"
+                            key={i}
+                        >
+                            <summary>
+                                {e.organization || e.title} · {e.kind}
+                            </summary>
+                            <strong>{e.title}</strong>
+                            <small>{[e.start, e.end].filter(Boolean).join(" – ")}</small>
+                            <p className="ga-copy">{e.description || "No description available."}</p>
+                        </details>
+                    ))}
                 </details>
-            ))}
+            )}
             {!!job.skills.length && (
                 <details>
                     <summary>Relevant skills</summary>
@@ -181,34 +180,36 @@ export default function Resume({
                     ))}
                 </details>
             )}
-            <h3>Requirements</h3>
-            {report.requirements.map((r, i) => {
-                const getEvidenceLabel = () => {
-                    if (shown(r)) {
-                        return "In resume";
-                    }
-                    if (r.sources.length) {
-                        return "Evidence outside resume";
-                    }
-                    return "Needs evidence";
-                };
-                return (
-                    <div
-                        key={i}
-                        className="ga-card"
-                    >
-                        <small>
-                            {r.required ? "Required" : "Preferred"} · {getEvidenceLabel()}
-                        </small>
-                        <strong>{r.text}</strong>
-                        {r.sources.length ? (
-                            <Sources items={r.sources} />
-                        ) : (
-                            <p>{r.question || "Add a confirmed bullet if you have this experience."}</p>
-                        )}
-                    </div>
-                );
-            })}
+            <details>
+                <summary>Requirements ({report.requirements.length})</summary>
+                {report.requirements.map((r, i) => {
+                    const getEvidenceLabel = () => {
+                        if (shown(r)) {
+                            return "In resume";
+                        }
+                        if (r.sources.length) {
+                            return "Evidence outside resume";
+                        }
+                        return "Needs evidence";
+                    };
+                    return (
+                        <div
+                            key={i}
+                            className="ga-card"
+                        >
+                            <small>
+                                {r.required ? "Required" : "Preferred"} · {getEvidenceLabel()}
+                            </small>
+                            <strong>{r.text}</strong>
+                            {r.sources.length ? (
+                                <Sources items={r.sources} />
+                            ) : (
+                                <p>{r.question || "Add a confirmed bullet if you have this experience."}</p>
+                            )}
+                        </div>
+                    );
+                })}
+            </details>
         </>
     );
 }

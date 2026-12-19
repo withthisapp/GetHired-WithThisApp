@@ -619,8 +619,13 @@ scale or results, update and confirm the source in Career profile.
 Use **Preview** or **Save PDF** directly from the job. Under **Resume text**,
 **Copy draft** copies work and project sections using the original bullet
 text. Choose **Edit tailored resume** to open an unsaved version with those
-highlights and their owners. The app adds education and certificates and
-selects skills locally using the job text, aliases and accepted tags.
+highlights and their owners. Work appears in reverse chronological order.
+The app keeps the most recent three jobs for one page, four for Auto or
+six for two pages, plus any other roles with selected highlights. The
+app can show a role without a matching highlight. It favors distinct
+roles when selecting evidence. Certificates must match the posting by
+title or share a recognized skill with it. An exact title comes first.
+Skills come from the job text, aliases and accepted tags.
 Review the selection before saving or exporting. No profile edits are made.
 
 The main process calls the [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
@@ -842,9 +847,16 @@ Deleting an experience deletes its bullets.
 
 Open **Resumes** from the sidebar. Switching sidebar destinations keeps
 the current draft open during the session. Save changes before restarting. A new version starts with up to six jobs,
-three projects, four education entries and four certificates in profile
-order, up to two confirmed highlights per job or project, and grouped
-skills. Select other highlights, summaries and coursework as needed.
+three projects and four education entries in profile order, with up
+to two confirmed highlights per job or project. New resumes and job
+analyses use one **Technical Skills and Certifications** section. The
+skills list comes first. Each credential retains its issuer, dates and
+link when available. If only one type is selected, the heading names
+just that type. One page starts with up to eight skills and one
+certificate, Auto with ten and two, and two pages with fourteen and
+two. Turn off **Combine skills and certifications in one section** to
+group skills by category and move certificates separately.
+Select other highlights, summaries and coursework as needed.
 Choose contact fields from **My details** and use the arrows to change order
 within sections. Use **Save version** or **Save a copy** to keep a selection.
 
