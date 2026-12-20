@@ -4,3 +4,20 @@
   bump: minor
   digests:
     desktop-browser: 9040e7fe04cd318c8546412328f37df21921dc37052dd57da7a4cc6fa08ba155
+0.2.0:
+  previousVersion: 0.1.0
+  build: 2
+  bump: minor
+  digests:
+    adaptive-autofill: 75e37848b8411b8603d9a6255a76178e48c7ee68b3154315b752cd0bb887d044
+    application-autofill: f7333cf917dea587da265463ee33e2c92142f386f8b4bae3318d5474de380f92
+    application-materials: 83f728c1dfbd09c35cf99feb76a1381c294146a5cadf23423601792223c0357a
+    application-session: 4067c1ef476bfbee34f0ca2fbd1c070577f62b6840b65fcb13d8804c98fa6f92
+    control-benchmark: 3bd797c355d50b47895bff528a18377336ccfbb3720477695ed9e3f1653c4034
+    desktop-environment: 5084df82f0cae12b0ea85bda564d0a6f9572bbce8849ce15db783c1fb56ad899
+    desktop-updates: 81445f560629ecf972a68b4c35e3f9c1f049dd9f821d2b22777820fac9b6052b
+    form-control-engine: cb842869629a26b5ddcc4966445def0ad8b34f33e9ec79fad79168c0c0585948
+    keep-current-application: e4936d98cf195350279d1d39e1142257f944aff01c552d03543be103bd43b335
+    keep-resume-highlights: 89af3a69b64e95d50b593285171c84f2ac9d8dc223b06278d49076aa955cabf9
+    profile-chat: d7e365d1e410d0568d4a6b1ad5d9f3560431280421b1d674f8750d1dbdc1c30e
+    structured-resumes: 413f6e16665e0fff35973d35c542253daf245cf78710a2682886905ca40a6931
