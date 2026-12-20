@@ -13,6 +13,7 @@ import { redact, type Request, type Result } from "@get-hired/agent-assistant";
 import { AssistantError, stale } from "@get-hired/agent-assistant/service";
 import { restorableURL } from "@get-hired/browser-navigation/url";
 import { detect, identify } from "../postings.ts";
+import { currentCoverLetter } from "./work.ts";
 
 type Store = ReturnType<typeof openCareerStore>;
 type PreparationRequest = Extract<Request, { action: "analyze" }> | { action: "refresh" | "prepare"; jobId: string };
@@ -51,7 +52,7 @@ export async function preparationTarget(
 
 export function materials(
     job: Application | undefined,
-    store: Pick<Store, "revision">,
+    store: Pick<Store, "revision" | "preferences">,
     snapshot: () => CareerProfile,
     check: () => void,
 ): Result {
@@ -65,6 +66,7 @@ export function materials(
         report: job.report,
         materials: {
             ...job,
+            coverLetter: currentCoverLetter(job, store.preferences().answerContext),
             history: applicationHistory(currentProfile, job),
             skills: currentProfile.tags.filter((t) => job.report.selection.skills.includes(t.id)).map((t) => t.name),
         },

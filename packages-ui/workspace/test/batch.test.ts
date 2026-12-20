@@ -10,7 +10,43 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fieldKey, pendingBatch, pendingRows } from "../src/application/batch.ts";
 import { runBatch } from "../src/application/run-batch.ts";
+import { applicationScope, continues, createFormRun } from "../src/application/session.ts";
 import type { Scan } from "../src/application/state.ts";
+
+test("generic forms keep the job across equivalent links and unnumbered steps, never across known jobs", () => {
+    const page = { journey: 1, url: "https://jobs.example/form?jobId=A" };
+    const start = applicationScope(page);
+    const step = (path: string) => applicationScope({ ...page, url: new URL(path, page.url).href });
+    assert.ok(continues(start, step("/apply?source=search&job_id=A")));
+    assert.ok(continues(start, step("/profile")));
+    assert.ok(!continues(start, step("/form?jobId=B")));
+    assert.ok(!continues(start, step("/apply?PostingID=B")));
+    assert.ok(!continues(start, step("https://other.example/form")));
+    assert.ok(!continues(start, applicationScope({ ...page, journey: 2 })));
+    assert.ok(!continues(start, applicationScope(page, "other materials")));
+});
+
+test("Stop aborts the active operation and its late completion cannot release a replacement", async () => {
+    const changes: boolean[] = [];
+    const busy = (value: boolean) => void changes.push(value);
+    let cancelled = 0;
+    const run = createFormRun({ cancel: () => void cancelled++ });
+    const first = run.execute(async (signal) => {
+        await Promise.resolve();
+        assert.ok(signal.aborted);
+    }, busy);
+    run.cancel();
+    run.cancel();
+    const second = run.execute(async (signal) => {
+        await first;
+        assert.ok(run.busy);
+        assert.ok(!signal.aborted);
+        await run.execute(async () => assert.fail("overlapping write"), busy);
+    }, busy);
+    await second;
+    assert.equal(cancelled, 1);
+    assert.deepEqual(changes, [true, false, true, false]);
+});
 
 test("a remounted control does not trigger another request, but a changed choice does", () => {
     const field = {

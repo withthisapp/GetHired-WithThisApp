@@ -114,4 +114,4 @@ export interface Posting extends JobSummary {
     url?: string | undefined;
     location?: string | undefined;
 }
-export type Materials = Application & { history: HistoryEntry[]; skills: string[] };
+export type Materials = Application & { history: HistoryEntry[]; skills: string[]; coverLetter?: string | undefined };

@@ -6,7 +6,7 @@
  */
 
 import type { AssistantAPI, Result } from "@get-hired/agent-assistant";
-import { applicationRoute } from "@get-hired/career-application/route";
+import { applicationRoute, conflictingJob } from "@get-hired/career-application/route";
 import type { JobSummary, Posting } from "@get-hired/career-application";
 import type { PageContext } from "@get-hired/browser-core";
 
@@ -62,7 +62,8 @@ export function createJobObserver({
     accept,
     fail,
 }: Observation) {
-    const host = new URL(url).hostname;
+    const address = new URL(url);
+    const host = address.hostname;
     const route = applicationRoute(url);
     let latest: PageContext | undefined;
     let previous: { id: string; revision: number; page: PageContext } | undefined;
@@ -108,7 +109,7 @@ export function createJobObserver({
         const { jobs, revision } = result;
         const last = linked.get(tab);
         const previousRoute = applicationRoute(last?.url);
-        if (route && previousRoute && previousRoute !== route) {
+        if ((route && previousRoute && previousRoute !== route) || conflictingJob(address, last?.url)) {
             linked.delete(tab);
         }
         const source = linked.get(tab);

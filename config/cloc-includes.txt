@@ -264,6 +264,7 @@ packages-ui/workspace/src/application/review-list.tsx
 packages-ui/workspace/src/application/review.ts
 packages-ui/workspace/src/application/rule-answer.tsx
 packages-ui/workspace/src/application/run-batch.ts
+packages-ui/workspace/src/application/session.ts
 packages-ui/workspace/src/application/sources.tsx
 packages-ui/workspace/src/application/state.ts
 packages-ui/workspace/src/application/step-summary.tsx

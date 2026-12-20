@@ -20,12 +20,14 @@ export function Preview({
     version,
     profile,
     details,
+    locked,
     change,
 }: {
     career: Pick<CareerAPI, "renderResume" | "suggestFit" | "cancelFit">;
     version: ResumeVersion;
     profile: CareerProfile;
     details?: Details | null | undefined;
+    locked: boolean;
     change: (patch: Partial<ResumeVersion>) => void;
 }) {
     const area = useRef<HTMLDivElement>(null);
@@ -181,6 +183,7 @@ export function Preview({
                         profile={profile}
                         plan={plan}
                         details={details}
+                        locked={locked}
                         change={change}
                     />
                 )}
@@ -216,6 +219,7 @@ export function Preview({
                             <button
                                 className="cp-link"
                                 type="button"
+                                disabled={locked}
                                 onClick={() => void change({ design: { ...design, auto: true } })}
                             >
                                 Optimize layout
@@ -225,6 +229,7 @@ export function Preview({
                             <button
                                 className="cp-link"
                                 type="button"
+                                disabled={locked}
                                 onClick={() => void change({ pages: 2 })}
                             >
                                 Use two pages

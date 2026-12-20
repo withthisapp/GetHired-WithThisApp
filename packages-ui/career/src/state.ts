@@ -13,6 +13,7 @@ const storageKey = "assistant-contact-v1";
 
 export function useDetails(career: CareerAPI) {
     const [details, setDetails] = useState<Details | null>();
+    const generation = useRef(0);
     const [warning, setWarning] = useState("");
     const load = useCallback(async () => {
         setDetails(undefined);
@@ -37,7 +38,8 @@ export function useDetails(career: CareerAPI) {
         void load();
     }, [load]);
     async function save(values: Details) {
-        if (!(await career.saveDetails(values))) {
+        const current = ++generation.current;
+        if (!(await career.saveDetails(values)) || current !== generation.current) {
             return false;
         }
         setDetails(values);

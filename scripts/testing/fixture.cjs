@@ -29,6 +29,8 @@ app.whenReady().then(() => {
         const agent = encodeURIComponent(request.headers.get("user-agent") ?? "");
         const title = new URL(request.url).hostname === "www.linkedin.com" ? "Job search" : "Employer application";
         const forms = {
+            "https://session.example/form?jobId=A": `<title>Session jobs</title>
+                <h2>Apply for this job</h2><input aria-label="City">`,
             "https://boards.greenhouse.io/embed/application": `<form id="application_form">
                 <h2>Step 1 of 2</h2><input aria-label="City" required>
                 <input type="file" aria-label="Resume" accept=".pdf">

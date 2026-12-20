@@ -8,8 +8,9 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Report, TrackerCommand, TrackerResult, TrackSource } from "@get-hired/career-application";
+import { differentJobs, postingIdentity } from "@get-hired/career-application/route";
 import type { Transaction } from "./transaction.ts";
-import { identity, findPosting } from "./tracker/postings.ts";
+import { exactPosting, similarPosting } from "./tracker/postings.ts";
 import { records } from "./tracker/records.ts";
 import { snapshots } from "./tracker/snapshots.ts";
 
@@ -17,43 +18,43 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
     const { read, detail, status, event, list } = records(db);
     const { attach, answer, saveReport } = snapshots(db, transaction, { detail, event });
     function open(command: Extract<TrackerCommand, { source: TrackSource }>, report?: Report): TrackerResult {
-        const { url, external } = identity(command.source.url);
+        const { url, external } = postingIdentity(command.source.url);
         const source = { ...command.source, url };
-        const continuing =
+        const exact = exactPosting(db, source, external);
+        const pending =
             command.action === "begin" &&
             command.continuing &&
             db
                 .prepare(
-                    "SELECT posting FROM application_records WHERE id=? AND status IN ('Applying','Saved') AND applied IS NULL",
+                    `SELECT r.id, r.posting, p.external FROM application_records r JOIN job_postings p ON p.id=r.posting
+                    WHERE r.id=? AND r.status IN ('Applying','Saved') AND r.applied IS NULL`,
                 )
                 .get(command.continuing);
-        const found = continuing
-            ? { posting: String(continuing.posting), similar: false }
-            : findPosting(db, source, external);
-        const last = continuing
-            ? { id: command.continuing }
-            : found &&
-              db
-                  .prepare(
-                      "SELECT id FROM application_records WHERE posting=? ORDER BY created DESC,rowid DESC LIMIT 1",
-                  )
-                  .get(found.posting);
+        const continuing =
+            pending && (!exact || pending.posting === exact) && !differentJobs(String(pending.external), external)
+                ? pending
+                : undefined;
+        // Similarity is a review hint. Only a check needs to scan the posting history.
+        const candidate = exact ?? (command.action === "check" ? similarPosting(db, source) : undefined);
+        const last =
+            continuing ??
+            (candidate
+                ? db
+                      .prepare(
+                          "SELECT id FROM application_records WHERE posting=? ORDER BY created DESC,rowid DESC LIMIT 1",
+                      )
+                      .get(candidate)
+                : undefined);
         const match = last && read(String(last.id));
-        if (command.action === "check" || (match && !found?.similar && command.action === "save")) {
-            return { match, similar: found?.similar };
+        if (command.action === "check" || (match && command.action === "save")) {
+            return { match, similar: match && !exact };
         }
         const begin = command.action === "begin";
-        const posting = found && !found.similar ? found.posting : randomUUID();
-        if (
-            begin &&
-            match &&
-            !found?.similar &&
-            !command.again &&
-            (match.applied || !["Saved", "Applying"].includes(match.status))
-        ) {
+        const posting = continuing ? String(continuing.posting) : (exact ?? randomUUID());
+        if (begin && match && !command.again && (match.applied || !["Saved", "Applying"].includes(match.status))) {
             return { match, error: "This job is already tracked. Choose Apply again for a new attempt." };
         }
-        const reuse = !!match && !found?.similar && begin && !command.again && !match.applied;
+        const reuse = !!match && begin && !command.again && !match.applied;
         const id = reuse ? match.id : randomUUID();
         if (!reuse) {
             const now = Date.now();

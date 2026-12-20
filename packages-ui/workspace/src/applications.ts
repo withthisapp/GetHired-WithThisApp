@@ -10,7 +10,8 @@ import { useJobContext } from "./application/job-context.ts";
 
 import type { BrowserAPI, PageContext, PageState, TabInfo, TaskState } from "@get-hired/browser-core";
 import { useTracking } from "./tracking.ts";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useApplicationSession } from "./application/session.ts";
 
 function toolbarLabel(
     kind: PageContext["kind"] | undefined,
@@ -60,28 +61,19 @@ export function useApplications(
         tabs,
     );
     const tab = page?.journey;
+    const id = context.materials?.id ?? context.expired?.id ?? context.posting?.id;
+    const kind = context.page?.kind;
+    const session = useApplicationSession(assistant, page, kind, id, tabs);
+    const { form, autofill } = session;
     function detach(forget = false) {
-        setAutofill(undefined);
+        session.stop();
         clearSelection(forget);
     }
-    const [autofill, setAutofill] = useState<{
-        tab: number;
-        origin: string;
-        frame?: string | undefined;
-        jobId: string;
-        seen: Set<string>;
-        remaining: number;
-        filled: number;
-        documents: boolean;
-    }>();
-    const id = context.materials?.id ?? context.expired?.id ?? context.posting?.id;
     const item = id ? tasks.items.find((t) => t.jobId === id) : undefined;
     const preparing = item?.status === "queued" || item?.status === "running";
     const error = !context.materials && item?.status === "failed" ? item.message : context.error;
-    const kind = context.page?.kind;
-    const origin = page?.url.startsWith("https:") ? new URL(page.url).origin : "";
-    const form = kind === "application" || kind === "step";
-    const tracking = useTracking(assistant, page, kind, context.expired ?? context.posting, context.materials, tabs);
+    const origin = session.scope?.origin;
+    const tracking = useTracking(assistant, page, kind, context.expired ?? context.posting, context.materials, session);
     const intent = opening.current;
     const fromPosting =
         intent &&
@@ -93,7 +85,6 @@ export function useApplications(
             (suffix) => new URL(page.url).pathname === intent.path + suffix,
         );
     const login = kind === "sign-in" || kind === "register" || kind === "verify";
-    const same = autofill && tab === autofill.tab && origin === autofill.origin;
     useEffect(() => {
         if (
             intent &&
@@ -105,10 +96,7 @@ export function useApplications(
         ) {
             opening.current = undefined;
         }
-        if (autofill && (!same || (kind && !form) || (id && id !== autofill.jobId))) {
-            setAutofill(undefined);
-        }
-    }, [autofill, same, kind, form, id, origin, tab, intent, login, opening]);
+    }, [kind, id, origin, tab, intent, login, opening]);
     const automaticJob = !!id && context.automaticJobId === id && tab !== undefined && !paused.current.has(tab);
     const label = toolbarLabel(kind, preparing, !!context.materials && !!context.posting, !!error, !!context.posting);
     return {
@@ -164,22 +152,18 @@ export function useApplications(
             !autofill &&
             !error &&
             (!selected.current.id || id === selected.current.id),
-        autofill: same && form && (id ?? "") === autofill.jobId ? autofill : undefined,
-        startAutofill(
-            jobId: string,
-            visited: Set<string>,
-            remaining: number,
-            filled: number,
-            documents: boolean,
-            frame?: string,
-        ) {
+        autofill,
+        formRun: session.run,
+        autofillStats: session.stats,
+        recordAdvance: session.recordAdvance,
+        startAutofill(...args: Parameters<typeof session.resume>) {
             opening.current = undefined;
             if (form && tab !== undefined && origin) {
                 paused.current.delete(tab);
-                setAutofill({ tab, origin, jobId, seen: visited, remaining, filled, documents, frame });
+                session.resume(...args);
             }
         },
-        stopAutofill() {
+        stopAutofill(...args: Parameters<typeof session.stop>) {
             opening.current = undefined;
             if (tab !== undefined && (form || automaticJob)) {
                 if (id) {
@@ -187,7 +171,7 @@ export function useApplications(
                 }
                 paused.current.add(tab);
             }
-            setAutofill(undefined);
+            session.stop(...args);
         },
         cancel: () => {
             if (item) {
@@ -210,6 +194,9 @@ export type FormSession = Pick<
     | "fromPosting"
     | "documents"
     | "autofill"
+    | "autofillStats"
+    | "recordAdvance"
+    | "formRun"
     | "startAutofill"
     | "stopAutofill"
     | "accept"

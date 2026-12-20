@@ -62,6 +62,40 @@ test("a Workday guest application matches the original posting even when opened 
     assert.equal(found.similar, false);
 });
 
+test("a continuation follows an unidentified step but cannot redirect a different job's receipt", (t) => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const { run } = store.tracker;
+    const form = { url: "https://example.com/apply", title: "Careers", employer: "", location: "", description: "" };
+    const other = { ...form, url: form.url + "?jobId=B" };
+    const saved = run({ action: "save", source: other }).match!;
+    const a = run({ ...start, source: { ...form, url: form.url + "?jobId=A" } }).match!;
+    const step = run({ ...start, source: form, continuing: a.id, step: "Questions" }).match!;
+    assert.equal(step.id, a.id);
+    assert.equal(step.url, a.url);
+    const before = run({ action: "detail", id: a.id }).item;
+    const b = run({ ...start, source: other, continuing: a.id, step: "Contact" }).match!;
+    assert.equal(b.id, saved.id);
+    assert.equal(run({ action: "confirm", id: b.id, pageId: 1 }).item?.status, "Applied");
+    const c = run({ ...start, source: { ...form, url: form.url + "?jobId=C" }, continuing: a.id }).match!;
+    assert.notEqual(c.id, a.id);
+    assert.equal(c.url, form.url + "?jobId=C");
+    assert.deepEqual(run({ action: "detail", id: a.id }).item, before);
+});
+
+test("an exact saved link takes precedence over a stale continuation without platform IDs", (t) => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const { run } = store.tracker;
+    const a = { ...source, jobId: undefined, url: "https://example.com/jobs/first" };
+    const b = { ...a, url: "https://example.com/jobs/second" };
+    const saved = run({ action: "save", source: b }).match!;
+    const prior = run({ ...start, source: a }).match!;
+    const current = run({ ...start, source: { ...b, url: b.url + "?utm_source=search" }, continuing: prior.id });
+    assert.equal(current.match?.id, saved.id);
+    assert.equal(current.match?.status, "Applying");
+});
+
 test("a submitted snapshot survives cache invalidation, deletion and restart without protected answers", (t) => {
     const dir = mkdtempSync(join(tmpdir(), "gh-tracker-"));
     const path = join(dir, "career.sqlite");

@@ -28,3 +28,61 @@ export function applicationRoute(link?: string) {
 
     return undefined;
 }
+
+export function postingIdentity(link: string) {
+    if (!link) {
+        return { url: "", external: "" };
+    }
+    const u = new URL(link);
+    if (u.protocol !== "https:" || u.username || u.password) {
+        throw new Error("Invalid job link");
+    }
+    u.hash = "";
+    for (const name of [...u.searchParams.keys()]) {
+        if (!/^(job_?id|gh_jid|currentJobId|jk|vjk|requisitionId|postingId|id)$/i.test(name)) {
+            u.searchParams.delete(name);
+        }
+    }
+    u.searchParams.sort();
+    u.pathname = u.pathname.replace(/\/+$/, "");
+    return { url: u.href, external: externalJob(u) };
+}
+
+// A form step may omit the posting ID. Only two known, different IDs disprove a continuation.
+export function differentJobs(left: string, right: string) {
+    return !!left && !!right && left !== right;
+}
+
+// A posting on a job board can lead to an application on a different site.
+export function conflictingJob(page: URL, link?: string) {
+    if (!link || !URL.canParse(link)) {
+        return false;
+    }
+    const posting = new URL(link);
+    return posting.origin === page.origin && differentJobs(externalJob(posting), externalJob(page));
+}
+
+export function externalJob(u: URL) {
+    const host = u.hostname;
+    const path = u.pathname.replace(/\/+$/, "");
+    const q = u.searchParams;
+    let id;
+    if (/(^|\.)linkedin\.com$/.test(host)) {
+        id = q.get("currentJobId") ?? path.match(/\/jobs\/view\/(?:.*-)?(\d+)$/)?.[1];
+    } else if (/(^|\.)indeed\.com$/.test(host)) {
+        id = q.get("jk") ?? q.get("vjk");
+    } else if (/(^|\.)greenhouse\.io$/.test(host)) {
+        id = q.get("gh_jid") ?? path.match(/\/jobs\/(\d+)/)?.[1];
+    } else if (/(^|\.)(lever\.co|ashbyhq\.com)$/.test(host)) {
+        id = path.match(/^\/[^/]+\/([^/]+)/)?.[1];
+    } else if (/(^|\.)(myworkdayjobs|myworkdaysite)\.com$/.test(host)) {
+        id = path.match(/_([^/]+)(?:\/apply(?:\/[^/]+)?)?$/)?.[1];
+    } else {
+        id =
+            q.get("jobId") ??
+            q.get("requisitionId") ??
+            q.get("gh_jid") ??
+            [...q].find(([name]) => /^(job_?id|requisitionId|postingId|gh_jid|currentJobId)$/i.test(name))?.[1];
+    }
+    return id ? host.replace(/^www\./, "") + "/" + id : "";
+}

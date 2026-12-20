@@ -46,7 +46,7 @@ export function ApplicationForm(props: FormProps) {
     const reviewItems = filterReview(prepared, compact ? "all" : filter, draft, compact);
     const { shown } = reviewItems;
     const edited = compact ? reviewItems.edited.filter((item) => item.field.required) : reviewItems.edited;
-    const letter = job?.answers.findLast((a) => a.question === "Cover Letter");
+    const letter = job?.coverLetter;
     const slot = fields.find((f) => f.letter);
     const required = fields.filter((f) => f.required).length;
     const remaining = shown.filter(({ field }) => !letter || field !== slot || details?.letter === "skip");
@@ -230,24 +230,24 @@ export function ApplicationForm(props: FormProps) {
                 ) : (
                     list(shown)
                 )}
-                {letter && job && (details?.letter || session?.documents) && details?.letter !== "skip" && (
+                {letter && (details?.letter || session?.documents) && details?.letter !== "skip" && (
                     <details
                         className={slot ? "ga-card" : "ga-document"}
                         open={!!slot}
                     >
                         <summary>{slot ? "Review cover letter" : "View cover letter"}</summary>
-                        <p style={{ whiteSpace: "pre-wrap" }}>{letter.text}</p>
+                        <p style={{ whiteSpace: "pre-wrap" }}>{letter}</p>
                         {slot && (
                             <SudoButton
                                 type="button"
                                 size="small"
-                                isDisabled={busy}
+                                isDisabled={busy || !fresh}
                                 onClick={() =>
                                     void run({
                                         action: "letter",
                                         id: slot.id,
                                         jobId: job.id,
-                                        reviewed: letter.text,
+                                        reviewed: letter,
                                         documents: session?.documents,
                                     })
                                 }

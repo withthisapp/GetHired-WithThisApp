@@ -15,6 +15,7 @@ import type { openCareerStore } from "@get-hired/career-storage";
 import { inspectPage } from "../page.ts";
 import type { Preparation } from "../preparation.ts";
 import { renderLetter, renderResume } from "../resume.ts";
+import { coverLetter, currentCoverLetter } from "./work.ts";
 
 type Attachment = Extract<Request, { action: "letter" | "upload" }>;
 
@@ -44,23 +45,25 @@ export async function attachDocument(
     if (request.action === "letter") {
         const letterMode = () => store.readDetails().letter ?? (documents ? "attach" : "skip");
         const mode = letterMode();
-        const current = async () => {
+        const current = async (expected?: string) => {
             const slots = (await inspect())?.fields.filter((f: Field) => f.letter);
             check();
+            const job = store.application(request.jobId);
             return (
                 slots?.length === 1 &&
                 slots[0].id === request.id &&
                 letterMode() === mode &&
                 (!record?.jobId || record.jobId === request.jobId) &&
-                store.application(request.jobId)?.report.selection.revision === store.revision()
+                job?.report.selection.revision === store.revision() &&
+                (expected === undefined || currentCoverLetter(job, store.preferences().answerContext) === expected)
             );
         };
-        if (mode === "skip" || !(await current())) {
+        if (mode === "skip" || !(await current(request.reviewed))) {
             throw new AssistantError(stale);
         }
-        const draft = await preparation.answer(request.jobId, "Cover Letter", 2400);
+        const draft = await preparation.answer(request.jobId, coverLetter.question, coverLetter.maxCharacters);
         check();
-        if (draft.kind !== "answer" || draft.text.length > 2400) {
+        if (draft.kind !== "answer" || draft.text.length > coverLetter.maxCharacters) {
             throw new AssistantError("Review the cover letter before attaching.");
         }
         if (mode === "preview" && request.reviewed === undefined) {
@@ -74,7 +77,7 @@ export async function attachDocument(
             draft.text,
             details.fullName || [details.firstName, details.lastName].filter(Boolean).join(" "),
         );
-        if (!(await current())) {
+        if (!(await current(draft.text))) {
             throw new AssistantError(stale);
         }
         if (
@@ -88,7 +91,7 @@ export async function attachDocument(
             throw new AssistantError("Could not verify the cover letter. Check the attachment on the site.");
         }
         if (record?.jobId === request.jobId) {
-            store.tracker.answer(record.id, { question: "Cover Letter", draft: draft.text });
+            store.tracker.answer(record.id, { question: coverLetter.question, draft: draft.text });
         }
         return { kind: "progress", count: 1 };
     }

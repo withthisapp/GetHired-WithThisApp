@@ -279,7 +279,9 @@ page for that attempt on the same origin and frame host, the tracker marks it
 status manually if the assistant cannot verify the result.
 
 An exact platform identifier or normalized job link can bring back an
-existing application. Choose **View application** to review it. Choose
+existing application. A different known job identifier or a different exact
+match takes precedence over a pending attempt in the same tab.
+Choose **View application** to review it. Choose
 **Apply again** on a form to create another attempt for a previously
 submitted or closed application. Similar employer, title, location and
 description matches are hints only. Missing identifiers, redirects and
@@ -411,7 +413,9 @@ the Yes or No answer. Setting one limit leaves the other unchanged.
   mode and the one-job PDF shortcut. It also skips optional additional
   information. Choose a draft for review or automatic PDF attachment for a
   single supported empty cover letter input. This choice is independent of
-  resume upload. Sol uses the job and confirmed evidence. Files can reach
+  resume upload. The preview uses the draft for the current job and writing
+  preferences. If those change, review the new draft before attaching it.
+  Sol uses the job and confirmed evidence. Files can reach
   employers as soon as they are attached.
 
 For a prepared job, Luna can check public eligibility, compensation,
@@ -592,6 +596,8 @@ for changes to this context and the field character limit.
 
 With the form panel open, autofill follows recognized steps in the same tab
 on the same origin for this job, considering up to 100 fields per run.
+Steps can omit the job identifier. A different known identifier ends the
+run even if neither job has saved materials.
 Moving between the main page and an embedded form or changing the frame
 host pauses autofill. Check the destination before starting it again.
 Choose **Stop** or close the panel to stop future writes. Job and
@@ -927,6 +933,8 @@ group skills by category and move certificates separately.
 Select other highlights, summaries and coursework as needed.
 Choose contact fields from **My details** and use the arrows to change order
 within sections. Use **Save version** or **Save a copy** to keep a selection.
+While saving, you can zoom the preview. Layout changes and suggestions
+become available again when the save finishes or fails.
 
 The live preview shows the PDF compiled locally by Tectonic. It refreshes after
 you pause editing. Zoom in to check text or choose
@@ -1135,6 +1143,10 @@ again. Sign-in follows a separate site-specific opt-in.
   from [automatic writes](packages-ui/workspace/src/application/autofill.ts).
   Both use the same field policies. The [job observer](packages-ui/workspace/src/application/job-observer.ts)
   tracks the selected job across page changes and profile revisions.
+  The [application session](packages-ui/workspace/src/application/session.ts)
+  owns cancellation, autofill progress and per-tab attempt bindings. It uses
+  the same [job identifiers](packages-career/application/src/route.ts) as
+  the desktop tracker and SQLite posting lookup.
   The [batch selector](packages-ui/workspace/src/application/batch.ts)
   checks pending fields, history rows and attachments. The [batch runner](packages-ui/workspace/src/application/run-batch.ts)
   checks the plan and cancellation signal before writing. The

@@ -83,6 +83,7 @@ export default function Resumes({
                         version={draft}
                         profile={profile}
                         details={details}
+                        locked={busy}
                         change={change}
                     />
                 )}

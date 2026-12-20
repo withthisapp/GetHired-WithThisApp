@@ -14,6 +14,21 @@ import type { UsageEvent } from "@get-hired/agent-settings";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { Pool, Ticket } from "../pool.ts";
 
+export const coverLetter = { question: "Cover Letter", maxCharacters: 2400 } as const;
+
+function lookupAnswer(job: Application, question: string, maxCharacters: number, answerContext?: string) {
+    const context = redact(answerContext?.trim() ?? "");
+    const label = question.trim().replace(/\s+/g, " ");
+    const keyHash = createHash("sha256")
+        .update(JSON.stringify([label, maxCharacters, context]))
+        .digest("hex");
+    return { context, label, keyHash, prior: job.answers.find((a) => a.key === keyHash) };
+}
+
+export function currentCoverLetter(job: Application, answerContext?: string) {
+    return lookupAnswer(job, coverLetter.question, coverLetter.maxCharacters, answerContext).prior?.text;
+}
+
 // A draft belongs to the job for cancellation, but only reports drive tab status.
 function pendingJobs<T>(pool: Pool) {
     const pending = new Map<string, { jobId: string; controller: AbortController; task: Promise<T> }>();
@@ -122,12 +137,12 @@ export function createApplicationWork(
         if (!job) {
             throw new AssistantError("Review the current job again.");
         }
-        const context = redact(store.preferences().answerContext?.trim() ?? "");
-        const label = question.trim().replace(/\s+/g, " ");
-        const keyHash = createHash("sha256")
-            .update(JSON.stringify([label, maxCharacters, context]))
-            .digest("hex");
-        const prior = job.answers.find((a) => a.key === keyHash);
+        const { context, label, keyHash, prior } = lookupAnswer(
+            job,
+            question,
+            maxCharacters,
+            store.preferences().answerContext,
+        );
         if (prior) {
             return { kind: "answer", text: prior.text, sources: prior.sources };
         }

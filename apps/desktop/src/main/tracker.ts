@@ -10,6 +10,7 @@ import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { restorableURL } from "@get-hired/browser-navigation/url";
 import { trackerCommand, type TrackerResult } from "@get-hired/career-application";
+import { conflictingJob, differentJobs, externalJob } from "@get-hired/career-application/route";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { Preparation } from "./preparation.ts";
 
@@ -21,17 +22,28 @@ export function createTracker(
 ) {
     const bindings = new WeakMap<
         WebContents,
-        { id: string; origin: string; document: string; jobId?: string | undefined; frame?: string | undefined }
+        {
+            id: string;
+            origin: string;
+            external: string;
+            document: string;
+            jobId?: string | undefined;
+            frame?: string | undefined;
+        }
     >();
     function current(page: WebContents) {
-        const bound = bindings.get(page);
         const snapshot = preparation.snapshot(page);
+        const bound = bindings.get(page);
+        if (!bound || !snapshot) {
+            return;
+        }
+        const url = new URL(page.getURL());
         if (
-            bound &&
-            snapshot &&
             ["application", "step"].includes(snapshot.kind) &&
             bound.document === snapshot.document &&
-            bound.origin === new URL(page.getURL()).origin &&
+            bound.origin === url.origin &&
+            bound.frame === snapshot.frame &&
+            !differentJobs(bound.external, externalJob(url)) &&
             (!snapshot.posting || bound.jobId === snapshot.posting.id)
         ) {
             return bound;
@@ -74,13 +86,16 @@ export function createTracker(
                 if (!page || page.id !== command.pageId || !view) {
                     return { error: "Check the active page." };
                 }
-                const origin = new URL(page.getURL()).origin;
+                const url = new URL(page.getURL());
+                const { origin } = url;
+                const external = externalJob(url);
+                const bound = bindings.get(page);
                 if (command.action === "confirm") {
-                    const bound = bindings.get(page);
                     if (
                         view.kind !== "submitted" ||
                         bound?.id !== command.id ||
                         bound.origin !== origin ||
+                        differentJobs(bound.external, external) ||
                         bound.frame !== view.frame
                     ) {
                         return { error: "Check the confirmation and mark this application manually." };
@@ -92,12 +107,16 @@ export function createTracker(
                     return { error: "Check the active form." };
                 }
                 const jobId = command.source.jobId;
+                if (conflictingJob(url, command.source.url)) {
+                    return { error: "Check the active job before continuing." };
+                }
                 const result = store.tracker.run(command, jobId ? store.application(jobId)?.report : undefined);
                 if (result.match && !result.error) {
                     bindings.set(page, {
                         id: result.match.id,
                         jobId,
                         origin,
+                        external: external || (bound?.id === result.match.id ? bound.external : ""),
                         document: view.document,
                         frame: view.frame,
                     });

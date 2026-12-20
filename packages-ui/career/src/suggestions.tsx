@@ -51,6 +51,7 @@ export function Suggestions({
     profile,
     plan,
     details,
+    locked,
     change,
 }: {
     career: Pick<CareerAPI, "renderResume" | "suggestFit" | "cancelFit">;
@@ -58,6 +59,7 @@ export function Suggestions({
     profile: CareerProfile;
     plan: Plan;
     details: Details;
+    locked: boolean;
     change: (patch: Partial<ResumeVersion>) => void;
 }) {
     const [job, setJob] = useState("");
@@ -220,7 +222,7 @@ export function Suggestions({
                             </span>
                             <SudoButton
                                 type="button"
-                                isDisabled={!draft || after === undefined}
+                                isDisabled={locked || !draft || after === undefined}
                                 onClick={() => draft && void change(draft)}
                             >
                                 Apply selected

@@ -128,7 +128,11 @@ export async function checkFields({ app, shell, current, storage, panel }: Sessi
                 if (name === "review_matches") {
                     args = { accept: ["f0"] };
                 } else if (name === "draft_answer") {
-                    args = { text: "I designed a cache with a teammate.", sources: [input.evidence[0].id] };
+                    const text =
+                        JSON.parse(input.task).context === "Emphasize teamwork."
+                            ? "A teammate and I designed a cache."
+                            : "I designed a cache with a teammate.";
+                    args = { text, sources: [input.evidence[0].id] };
                 } else {
                     args = {
                         title: "Engineer",
@@ -180,7 +184,8 @@ export async function checkFields({ app, shell, current, storage, panel }: Sessi
     await assistant.click();
 }
 
-export async function checkApplication({ shell, app, current, panel, storage, action, replace, open }: Session) {
+export async function checkApplication(session: Session) {
+    const { shell, app, current, panel, storage, action, replace, open } = session;
     await action("Verification needed").click();
     await replace(
         "<header><button>Sign In</button></header><h2>My Information · Step 1 of 5</h2>" +
@@ -339,20 +344,47 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
         assert.ok(files.kind === "fields" && files.resume);
         const letter = files.fields.find((f) => f.letter);
         assert.ok(letter);
-        const attach = (id: string) =>
-            shell.evaluate(
-                ({ jobId: testJobId, id: testId }) =>
-                    window.assistant.run({ action: "letter", jobId: testJobId, id: testId }),
-                { jobId, id },
-            );
+        const attach = (id: string, reviewed?: string) =>
+            shell.evaluate((request) => window.assistant.run({ action: "letter", ...request }), {
+                jobId,
+                id,
+                reviewed,
+            });
         assert.equal((await attach(letter.id)).kind, "error");
+        assert.ok(
+            await shell.evaluate(async () =>
+                window.career.saveDetails({ ...(await window.career.readDetails()), letter: "preview" }),
+            ),
+        );
+        const tone = (answerContext: string) =>
+            shell.evaluate(
+                async (context) =>
+                    window.career.savePreferences({ ...(await window.career.preferences()), answerContext: context }),
+                answerContext,
+            );
+        const concise = await attach(letter.id);
+        assert.ok(concise.kind === "answer");
+        assert.ok(await tone("Emphasize teamwork."));
+        const teamwork = await attach(letter.id);
+        assert.ok(teamwork.kind === "answer" && teamwork.text !== concise.text);
+        assert.ok(await tone("Keep it concise."));
+        const reused = await attach(letter.id);
+        assert.ok(reused.kind === "answer" && reused.text === concise.text);
+        assert.deepEqual(
+            reused.sources.map((source) => source.id),
+            concise.sources.map((source) => source.id),
+        );
+        const restored = await shell.evaluate((id) => window.assistant.run({ action: "load", jobId: id }), jobId);
+        assert.ok(restored.kind === "report" && restored.materials?.coverLetter === concise.text);
+        assert.equal(restored.materials.answers.filter((a) => a.question === "Cover Letter").length, 2);
+        assert.equal((await attach(letter.id, teamwork.text)).kind, "error");
+        assert.equal((await attach(files.resume)).kind, "error");
+        assert.equal((await attach(letter.id, reused.text)).kind, "progress");
         assert.ok(
             await shell.evaluate(async () =>
                 window.career.saveDetails({ ...(await window.career.readDetails()), letter: "attach" }),
             ),
         );
-        assert.equal((await attach(files.resume)).kind, "error");
-        assert.equal((await attach(letter.id)).kind, "progress");
         assert.deepEqual(
             await current("Array.from(document.querySelectorAll('input[type=file]'),e=>e.files[0]?.name || '')"),
             ["Cover Letter.pdf", ""],
@@ -768,4 +800,40 @@ export async function checkApplication({ shell, app, current, panel, storage, ac
             "Verified automatic job opening, filling, both PDFs, numbered navigation, manual submission and Back.",
         );
     }
+    await checkJobSwitch(session);
+}
+
+async function checkJobSwitch({ shell, current, panel, replace, open }: Session) {
+    const first = "https://session.example/form?jobId=A";
+    const second = "https://session.example/form?jobId=B";
+    const saved = await shell.evaluate(
+        (url) =>
+            window.assistant.track({
+                action: "save",
+                source: { url, title: "Job B", employer: "", location: "", description: "" },
+            }),
+        second,
+    );
+    assert.ok(saved.match && saved.match.status === "Saved");
+    await shell.evaluate((url) => void window.browser.tab({ action: "new", url }), first);
+    const start = panel.getByText("Start autofill", { exact: true });
+    await start.click();
+    await panel.getByText(/1 field filled/).waitFor();
+    assert.equal(await current("document.querySelector('input').value"), "Chicago");
+    await current(`history.pushState({}, "", "/form?jobId=B"); document.querySelector("input").value = ""`);
+    await panel.getByText("History · Saved").waitFor();
+    await start.waitFor();
+    assert.equal(await current("document.querySelector('input').value"), "");
+    await start.click();
+    await panel.getByText(/1 field filled/).waitFor();
+    await replace("<h2>Application submitted</h2>");
+    await shell.waitForFunction(async (id) => {
+        const result = await window.assistant.track({ action: "list" });
+        return result.records?.some((row) => row.id === id && row.status === "Applied");
+    }, saved.match.id);
+    const history = await shell.evaluate(() => window.assistant.track({ action: "list" }));
+    assert.equal(history.records?.find((row) => row.url === first)?.status, "Applying");
+    assert.equal(history.records.filter((row) => row.url === second).length, 1);
+    await open("Close Session jobs");
+    console.log("Verified separate autofill starts and receipt tracking for same-site generic jobs.");
 }

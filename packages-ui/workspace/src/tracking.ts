@@ -6,7 +6,9 @@
  */
 
 import type { AssistantAPI } from "@get-hired/agent-assistant";
-import type { PageState, PageKind, TabInfo } from "@get-hired/browser-core";
+import type { PageState, PageKind } from "@get-hired/browser-core";
+import type { ApplicationSession } from "./application/session.ts";
+import { conflictingJob } from "@get-hired/career-application/route";
 import type { TrackSource, TrackerResult, Posting, Materials } from "@get-hired/career-application";
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 
@@ -16,18 +18,16 @@ export function useTracking(
     kind: PageKind | undefined,
     posting: Posting | undefined,
     job: Materials | undefined,
-    tabs?: TabInfo[],
+    session: ApplicationSession,
 ) {
     const journey = page?.journey;
     const pageId = page?.pageId;
-    const form = kind === "application" || kind === "step";
-    const pending = useRef(
-        new Map<number, { id: string; jobId?: string | undefined; origin: string; frame?: string | undefined }>(),
-    );
+    const { form } = session;
     const [state, set] = useState<TrackerResult & { key: string }>({ key: "" });
     const sourceJob = job && (!posting || job.id !== posting.id) ? job : posting;
+    const conflict = form && !!page && conflictingJob(new URL(page.url), sourceJob?.url);
     const source: TrackSource | undefined =
-        page && kind && (form || (sourceJob && kind === "ordinary"))
+        page && kind && !conflict && (form || (sourceJob && kind === "ordinary"))
             ? {
                   jobId: sourceJob?.id,
                   employer: sourceJob?.employer ?? "",
@@ -40,44 +40,43 @@ export function useTracking(
                   description: sourceJob?.description ?? "",
               }
             : undefined;
-    const key = JSON.stringify([journey, pageId, source?.jobId, source?.url, kind === "submitted"]);
+    const key = JSON.stringify([
+        journey,
+        pageId,
+        session.scope?.external,
+        source?.jobId,
+        source?.url,
+        kind === "submitted",
+    ]);
     const active = state.key === key ? state : undefined;
     const match = active?.match;
     const duplicate =
         !!match && !active.similar && (match.applied !== null || !["Applying", "Saved"].includes(match.status));
     const [selected, select] = useState<string>();
     const generation = useRef(0);
-    useEffect(() => {
-        if (!tabs) {
-            return;
-        }
-        for (const id of pending.current.keys()) {
-            if (!tabs.some((t) => t.journey === id)) {
-                pending.current.delete(id);
-            }
-        }
-    }, [tabs]);
-    async function request(task: Promise<TrackerResult>) {
+    async function request(task: Promise<TrackerResult>, checking = false) {
         const token = ++generation.current;
         const result = await task.catch((): TrackerResult => ({ error: "Application history unavailable." }));
         if (generation.current === token) {
+            if (checking && result.match && !result.similar) {
+                session.reconcile(result.match.id);
+            }
             set({ ...result, key });
+            return result;
         }
-        return result;
+        return undefined;
     }
     const synchronize = useEffectEvent(() => {
         if (journey === undefined || pageId === undefined) {
             return;
         }
-        const current = pending.current.get(journey);
-        if (kind === "submitted" && current) {
-            pending.current.delete(journey);
-            void request(assistant.track({ action: "confirm", id: current.id, pageId }));
-        } else if (source) {
-            if (current && current.jobId !== source.jobId) {
-                pending.current.delete(journey);
+        if (kind === "submitted") {
+            const id = session.takeAttempt();
+            if (id) {
+                void request(assistant.track({ action: "confirm", id, pageId }));
             }
-            void request(assistant.track({ action: "check", source }));
+        } else if (source) {
+            void request(assistant.track({ action: "check", source }), true);
         }
     });
     useEffect(() => {
@@ -91,16 +90,8 @@ export function useTracking(
         if (!source || !page || !form) {
             return;
         }
-        const origin = new URL(page.url).origin;
-        const prior = pending.current.get(page.journey);
-        let continuing;
-        if (prior && prior.jobId === source.jobId && prior.origin === origin && prior.frame === frame) {
-            continuing = prior.id;
-        } else if (!active?.similar && match?.status === "Saved") {
-            continuing = match.id;
-        } else {
-            continuing = undefined;
-        }
+        const exact = active?.similar ? undefined : match;
+        const continuing = session.continuing(frame, exact?.id) ?? (exact?.status === "Saved" ? exact.id : undefined);
         const result = await request(
             assistant.track({
                 action: "begin",
@@ -112,20 +103,20 @@ export function useTracking(
                 again: duplicate,
             }),
         );
-        if (result.error || !result.match) {
+        if (result?.error || !result?.match) {
             throw new Error("Unable to track application");
         }
-        pending.current.set(page.journey, { id: result.match.id, jobId: source.jobId, origin, frame });
+        session.bind(result.match.id, frame);
     }
     return {
         match,
         similar: active?.similar,
-        error: active?.error,
+        error: conflict ? "Choose the matching job or clear the selected package." : active?.error,
         duplicate,
         begin,
         selected,
         select,
-        ready: !source || (!!active && !active.error),
+        ready: !conflict && (!source || (!!active && !active.error)),
         available: !!source,
         save() {
             if (source) {
@@ -136,9 +127,7 @@ export function useTracking(
             if (!match || active.similar) {
                 return;
             }
-            if (journey !== undefined) {
-                pending.current.delete(journey);
-            }
+            session.takeAttempt();
             void request(assistant.track({ action: "edit", id: match.id, status: "Applied" }));
         },
     };
