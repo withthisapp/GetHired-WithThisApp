@@ -1391,6 +1391,12 @@ The browser, career and UI packages ship with the desktop version.
   against form submission. After `make build`, run just those scenarios
   with `node scripts/testing/smoke.ts --controls`.
   It needs a graphical desktop. Real site checks are separate.
+- `make benchmark` replays [captured recruitment controls](scripts/testing/benchmark/README.md)
+  in an isolated Electron profile. Compare local autofill with simulated Luna
+  decisions by platform, control kind and form sample. The default run needs
+  no API key. See `test-results/control-benchmark.json` for per-field results,
+  per-request decisions, verified gains and losses against local autofill,
+  request counts and summary rates.
 
 ## Maintenance
 
@@ -1471,8 +1477,8 @@ build and verification as CI. Keep the ZIPs, update manifests and block
 maps alongside the installers. Windows uninstall preserves application data.
 
 - [Desktop CI](.github/workflows/ci.yml) runs on branch pushes and pull
-  requests. It runs `make validate` and then the isolated Electron smoke
-  scenarios against the built app on macOS.
+  requests. It runs `make validate`, the isolated Electron smoke scenarios
+  and the offline control benchmark against the built app on macOS.
 - [Desktop packages](.github/workflows/package.yml) builds test installers
   on demand without release credentials. It verifies each manifest, launches
   the host app on macOS and Windows, and extracts the AppImage on Linux.

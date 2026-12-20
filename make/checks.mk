@@ -1,5 +1,5 @@
-.PHONY: compile test smoke validate lint format lint-fix lint-css check-boundaries check-workflows
-compile test smoke validate lint format:
+.PHONY: compile test smoke benchmark validate lint format lint-fix lint-css check-boundaries check-workflows
+compile test smoke benchmark validate lint format:
 	pnpm run $@
 
 lint-fix:

@@ -323,6 +323,15 @@ scripts/release/transition.ts
 scripts/release/version.ts
 scripts/testing/artifacts.ts
 scripts/testing/authentication.ts
+scripts/testing/benchmark/baseline.json
+scripts/testing/benchmark/capture.ts
+scripts/testing/benchmark/replay.ts
+scripts/testing/benchmark/report.test.ts
+scripts/testing/benchmark/report.ts
+scripts/testing/benchmark/runner.ts
+scripts/testing/benchmark/samples.ts
+scripts/testing/benchmark/snapshots.json
+scripts/testing/benchmark/transport.ts
 scripts/testing/controls.ts
 scripts/testing/fixture.cjs
 scripts/testing/forms.ts

@@ -15,6 +15,7 @@ import { _electron, type ElectronApplication, type Page } from "playwright";
 import { checkAccounts, checkSignIn } from "./authentication.ts";
 import { checkApplication, checkFields } from "./forms.ts";
 import { checkControls } from "./controls.ts";
+import { benchmark } from "./benchmark/runner.ts";
 import { checkChat, checkProfile, checkSettings } from "./profile.ts";
 
 function session(app: ElectronApplication, shell: Page, storage: boolean) {
@@ -34,6 +35,7 @@ export type Session = ReturnType<typeof session>;
 
 const desktop = resolve("apps/desktop");
 const controlsOnly = process.argv.includes("--controls");
+const benchmarkOnly = process.argv.includes("--benchmark");
 const executablePath = createRequire(join(desktop, "package.json"))("electron");
 const profile = await mkdtemp(join(tmpdir(), "get-hired-smoke-"));
 
@@ -79,6 +81,10 @@ async function run(reopen: boolean) {
             await linkedIn.click();
         }
         await waitForPage(home);
+        if (benchmarkOnly) {
+            await benchmark(desktopSession, process.argv.includes("--live-luna"), waitForPage);
+            return;
+        }
         if (controlsOnly) {
             await checkControls(desktopSession);
             return;
@@ -293,7 +299,7 @@ async function verify(reopen: boolean) {
 
 try {
     await verify(false);
-    if (!controlsOnly) {
+    if (!controlsOnly && !benchmarkOnly) {
         await verify(true);
         console.log(
             "Verified sign-in isolation, application detection, panel drafts, field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, Environment shortcuts, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, resume consent, profile review, usage statistics, career profile review and restart persistence.",
