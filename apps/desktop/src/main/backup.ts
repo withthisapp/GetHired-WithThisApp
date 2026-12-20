@@ -23,10 +23,21 @@ import { openCareerStore } from "@get-hired/career-storage";
 
 const databases = ["career.sqlite", "operations.sqlite", "preferences.sqlite", "accounts.sqlite"];
 
-// VACUUM INTO includes committed WAL pages. Never migrate the recovery copy.
 export function backupForUpdate(directory: string) {
     const root = join(directory, "update-backups");
     mkdirSync(root, { recursive: true, mode: 0o700 });
+    // A process exit releases this lock even if it leaves a pending copy behind.
+    const lock = new DatabaseSync(join(directory, "update-backups.lock"));
+    try {
+        lock.exec("BEGIN EXCLUSIVE");
+        rotate(directory, root);
+    } finally {
+        lock.close();
+    }
+}
+
+// VACUUM INTO includes committed WAL pages. Never migrate the recovery copy.
+function rotate(directory: string, root: string) {
     const pending = mkdtempSync(join(root, ".pending-"));
     const ready = "snapshot-" + pending.slice(-6);
     try {
@@ -57,9 +68,9 @@ export function backupForUpdate(directory: string) {
     } finally {
         rmSync(pending, { force: true, recursive: true });
     }
-    for (const name of readdirSync(root)) {
-        if (name !== ready && /^snapshot-[a-zA-Z0-9]{6}$/.test(name)) {
-            rmSync(join(root, name), { recursive: true });
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name !== ready && /^(?:snapshot|\.pending)-[a-zA-Z0-9]{6}$/.test(entry.name)) {
+            rmSync(join(root, entry.name), { recursive: true });
         }
     }
 }

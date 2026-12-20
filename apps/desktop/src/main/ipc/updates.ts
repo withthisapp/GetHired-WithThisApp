@@ -12,9 +12,9 @@ import { autoUpdater } from "electron-updater";
 import manifest from "../../../version.json" with { type: "json" };
 import { createUpdates } from "../updates.ts";
 import type { Pool } from "../pool.ts";
-import type { ShellIPC } from "./shell.ts";
+import type { FeatureRoutes, ShellIPC } from "./shell.ts";
 
-export function registerUpdates(ipc: ShellIPC, win: BrowserWindow, pool: Pool) {
+export function updatesRoutes(ipc: ShellIPC, win: BrowserWindow, pool: Pool) {
     const enabled =
         app.isPackaged &&
         existsSync(join(app.getAppPath(), "updates-enabled")) &&
@@ -23,28 +23,29 @@ export function registerUpdates(ipc: ShellIPC, win: BrowserWindow, pool: Pool) {
         app.getPath("userData"),
         manifest,
         enabled ? autoUpdater : undefined,
-        () => pool.snapshot().items.some((t) => t.status === "queued" || t.status === "running"),
-        (state) => {
-            if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
-                win.webContents.send("updates:state", state);
-            }
-        },
+        pool,
+        (state) => void ipc.emit("updates:state", state),
     );
-    ipc.on("updates:subscribe", () => void service.publish());
-    ipc.on("updates:command", (command) => {
-        void service.run(command);
-    });
-    if (!enabled) {
-        return;
+    if (enabled) {
+        const progress = ({ percent }: { percent: number }) => void service.progress(percent);
+        autoUpdater.on("error", service.failed);
+        autoUpdater.on("download-progress", progress);
+        win.once("closed", () => {
+            autoUpdater.off("error", service.failed);
+            autoUpdater.off("download-progress", progress);
+        });
+        if (service.automatic) {
+            void service.run({ action: "check" });
+        }
     }
-    const progress = ({ percent }: { percent: number }) => void service.progress(percent);
-    autoUpdater.on("error", service.failed);
-    autoUpdater.on("download-progress", progress);
-    win.once("closed", () => {
-        autoUpdater.off("error", service.failed);
-        autoUpdater.off("download-progress", progress);
-    });
-    if (service.automatic) {
-        void service.run({ action: "check" });
-    }
+    return {
+        commands: {
+            "updates:command": (command) => {
+                void service.run(command);
+            },
+        },
+        snapshots: {
+            "updates:state": service.publish,
+        },
+    } satisfies FeatureRoutes;
 }

@@ -10,6 +10,51 @@ import { test } from "node:test";
 import { openUsageStore } from "@get-hired/agent-settings/usage";
 import { createPool } from "../src/main/pool.ts";
 
+test("request counts belong to the caller that scheduled the work even when another tab resumes the queue", async (t) => {
+    const pool = createPool(() => {}, 1, true);
+    t.after(pool.close);
+    const request = (status: number, model = "gpt-6-luna", input = 1000) =>
+        pool.run({ label: "Match form fields", priority: 0 }, async ({ taskId }) => {
+            pool.record({
+                taskId,
+                agent: "application",
+                feature: "match",
+                model,
+                endpoint: model === "gpt-6-luna" ? "decisions" : "responses",
+                started: 0,
+                duration: 1,
+                outcome: status === 200 ? "success" : "failed",
+                status,
+                tokens: status === 200 ? { input, output: 200, cached: 300, written: 100, reasoning: 0 } : undefined,
+            });
+        });
+    const first = pool.measure(async () => {
+        await request(503);
+        await request(200, "gpt-6.2-sol");
+        await request(200);
+    });
+    const second = pool.measure(() => request(200));
+    const cached = pool.measure(() => second);
+    pool.pause(false);
+    const tokens = { input: 1000, cached: 300, written: 100, measured: 1 };
+    assert.equal((await first).requests, 3);
+    assert.deepEqual(
+        (await first).calls?.map((call) => [call.outcome, call.usage.cost]),
+        [
+            ["failed", null],
+            ["success", 0.0000755],
+        ],
+    );
+    assert.deepEqual((await first).luna, { ...tokens, requests: 2, cost: null });
+    assert.equal((await second).requests, 1);
+    assert.deepEqual((await second).luna, { ...tokens, requests: 1, cost: 0.0000755 });
+    assert.equal((await cached).requests, 0);
+    assert.equal((await cached).luna, undefined);
+    assert.equal((await cached).calls, undefined);
+    const unpriced = await pool.measure(() => request(200, "gpt-6-luna", 300000));
+    assert.deepEqual(unpriced.luna, { ...tokens, input: 300000, requests: 1, cost: null });
+});
+
 test("a full background queue leaves room for foreground work and promotes the selected tab", async (t) => {
     const pool = createPool(() => {});
     t.after(pool.close);

@@ -7,6 +7,9 @@
 
 import type { TaskInfo, TaskState } from "@get-hired/browser-core";
 import { AssistantError } from "@get-hired/agent-assistant/service";
+import { addLunaUsage, type LunaCall, type LunaUsage, type UsageEvent } from "@get-hired/agent-settings";
+import { lunaUsage } from "@get-hired/agent-settings/usage";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
 type Options = {
@@ -22,8 +25,10 @@ export type Ticket = {
     beforeRequest: (signal: AbortSignal) => Promise<void>;
     rateLimited: (retryAfter: string | null) => void;
 };
+type Measurement = { requests: number; luna?: LunaUsage; calls?: LunaCall[] };
 interface Pending {
     info: TaskInfo;
+    measurement: Measurement | undefined;
     priority: Options["priority"];
     controller: AbortController;
     start: () => Promise<void>;
@@ -31,8 +36,11 @@ interface Pending {
 
 export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused = false, history: TaskInfo[] = []) {
     const pending = new Map<string, Pending>();
+    const measured = new AsyncLocalStorage<Measurement>();
     let focused: string | undefined;
     let closed = false;
+    let installing = false;
+    const accepting = () => !closed && !installing;
     let blockedUntil = 0;
     let timer: NodeJS.Timeout | undefined;
     let backoff = 0;
@@ -83,7 +91,7 @@ export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused
     function run<T>(options: Options, execute: (ticket: Ticket) => Promise<T>): Promise<T> {
         const controller = options.controller ?? new AbortController();
         const { signal } = controller;
-        if (closed || signal.aborted) {
+        if (!accepting() || signal.aborted) {
             return Promise.reject(new AssistantError("Task cancelled."));
         }
         const info: TaskInfo = {
@@ -132,7 +140,15 @@ export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused
                     reject(signal.aborted ? new AssistantError("Task cancelled.") : error);
                 }
             }
-            pending.set(info.id, { info, controller, priority: options.priority, start });
+            pending.set(info.id, {
+                info,
+                // A different tab may resume the queue. Only the original
+                // caller pays for this task, even when others join it.
+                measurement: measured.getStore(),
+                controller,
+                priority: options.priority,
+                start: AsyncLocalStorage.bind(start),
+            });
             signal.addEventListener("abort", abort, { once: true });
             changed(info);
             queueMicrotask(dispatch);
@@ -144,7 +160,24 @@ export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused
     }
     return {
         run,
+        async measure<T>(work: () => Promise<T>) {
+            const measurement: Measurement = { requests: 0 };
+            const result = await measured.run(measurement, work);
+            return { result, ...measurement };
+        },
         snapshot,
+        accepting,
+        // An update owns an idle queue until exit or failure. Pausing still admits work.
+        beginUpdate() {
+            if (!accepting() || pending.size) {
+                return false;
+            }
+            installing = true;
+            return true;
+        },
+        cancelUpdate() {
+            installing = false;
+        },
         focus(id?: string) {
             if (focused === id) {
                 return;
@@ -161,14 +194,31 @@ export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused
             }
             queueMicrotask(dispatch);
         },
-        record(taskId: string, status: number | null) {
-            const info = pending.get(taskId)?.info;
+        record(event: UsageEvent) {
+            const { taskId, status } = event;
+            const task = pending.get(taskId);
             if (status && status < 400 && blockedUntil <= Date.now()) {
                 backoff = 0;
             }
-            if (info) {
-                info.requests++;
-                changed(info);
+            if (task) {
+                task.info.requests++;
+                const { measurement } = task;
+                if (measurement) {
+                    measurement.requests++;
+                    const usage = lunaUsage(event);
+                    if (usage) {
+                        measurement.luna = addLunaUsage(measurement.luna, usage);
+                        // Keep the request's own array until this IPC operation
+                        // settles, including any subsequent local policy checks.
+                        (measurement.calls ??= []).push({
+                            feature: event.feature,
+                            outcome: event.outcome,
+                            usage,
+                            decisions: event.decisions ?? [],
+                        });
+                    }
+                }
+                changed(task.info);
             }
         },
         pause(value: boolean) {

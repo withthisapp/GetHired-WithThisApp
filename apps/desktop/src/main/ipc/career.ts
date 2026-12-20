@@ -14,11 +14,32 @@ import {
     type CareerResult,
     type ProfileCheckResult,
 } from "@get-hired/career-profile";
-import type { ShellIPC, Workflow } from "./shell.ts";
+import type { FeatureRoutes, ShellIPC, Workflow } from "./shell.ts";
 
-export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record, invalidateTasks }: Workflow) {
+export function careerRoutes(ipc: ShellIPC, { getCareer, getKey, pool, record, invalidateTasks }: Workflow) {
     let chatting: AbortController | undefined;
-    ipc.handle("career:chat", async (raw): Promise<ProfileReply> => {
+    let checking: AbortController | undefined;
+    const cancelChat = () => chatting?.abort();
+    const cancelCheck = () => checking?.abort();
+    ipc.onReset(cancelChat);
+    ipc.onReset(cancelCheck);
+
+    function accessCareer(update?: unknown): CareerResult {
+        try {
+            if (update === undefined) {
+                return { ok: true, profile: getCareer().read() };
+            }
+            const result = getCareer().update(update);
+            if (result.ok) {
+                invalidateTasks();
+            }
+            return result;
+        } catch {
+            return { ok: false, reason: "unavailable" };
+        }
+    }
+
+    async function chat(raw: unknown): Promise<ProfileReply> {
         const input = profileChatSchema.safeParse(raw);
         if (!input.success || chatting) {
             return { ok: false, message: "Check your message or wait for the current reply." };
@@ -53,14 +74,9 @@ export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record,
         } finally {
             chatting = undefined;
         }
-    });
-    ipc.handle("career:cancel-chat", () => {
-        chatting?.abort();
-    });
-    ipc.onReset(() => chatting?.abort());
+    }
 
-    let checking: AbortController | undefined;
-    ipc.handle("career:check-profile", async (raw): Promise<ProfileCheckResult> => {
+    async function checkSelection(raw: unknown): Promise<ProfileCheckResult> {
         const input = profileCheckSchema.safeParse(raw);
         if (!input.success) {
             return { ok: false, message: "Invalid profile selection." };
@@ -108,47 +124,40 @@ export function registerCareer(ipc: ShellIPC, { getCareer, getKey, pool, record,
                 checking = undefined;
             }
         }
-    });
-    ipc.handle("career:cancel-check", () => {
-        checking?.abort();
-    });
-    function accessCareer(update?: unknown): CareerResult {
-        try {
-            if (update === undefined) {
-                return { ok: true, profile: getCareer().read() };
-            }
-            const result = getCareer().update(update);
-            if (result.ok) {
-                invalidateTasks();
-            }
-            return result;
-        } catch {
-            return { ok: false, reason: "unavailable" };
-        }
     }
-    ipc.handle("career:answers", (change) => {
-        try {
-            return getCareer().answers(change);
-        } catch {
-            return null;
-        }
-    });
-    ipc.handle("career:read-details", (legacy) => {
-        try {
-            return getCareer().readDetails(legacy);
-        } catch {
-            return null;
-        }
-    });
-    ipc.handle("career:save-details", (details) => {
-        try {
-            getCareer().saveDetails(details);
-            return true;
-        } catch {
-            return false;
-        }
-    });
-    ipc.handle("career:read", () => accessCareer());
-    ipc.handle("career:update", (update) => accessCareer(update ?? null));
-    ipc.onReset(() => checking?.abort());
+
+    return {
+        requests: {
+            "career:chat": chat,
+            "career:check-profile": checkSelection,
+            "career:answers": (change) => {
+                try {
+                    return getCareer().answers(change);
+                } catch {
+                    return null;
+                }
+            },
+            "career:read-details": (legacy) => {
+                try {
+                    return getCareer().readDetails(legacy);
+                } catch {
+                    return null;
+                }
+            },
+            "career:save-details": (details) => {
+                try {
+                    getCareer().saveDetails(details);
+                    return true;
+                } catch {
+                    return false;
+                }
+            },
+            "career:read": () => accessCareer(),
+            "career:update": (update: unknown) => accessCareer(update ?? null),
+        },
+        commands: {
+            "career:cancel-chat": cancelChat,
+            "career:cancel-check": cancelCheck,
+        },
+    } satisfies FeatureRoutes;
 }

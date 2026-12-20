@@ -61,6 +61,7 @@ export function createPreparation(
             focus(active);
             changed();
         },
+        pool.accepting,
         ({ record: recordId, question, answer: answerText }) => {
             career().tracker.answer(recordId, { question, answer: redact(answerText) });
         },

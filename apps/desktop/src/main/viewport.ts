@@ -15,6 +15,7 @@ export function createViewport(
         ReturnType<typeof createBrowserWorkspace>,
         "inEnvironment" | "toggleSidebar" | "command" | "show" | "selectNumber"
     >,
+    focusAddress: () => void,
 ) {
     const shell = win.webContents;
     let visible: WebContentsView | undefined;
@@ -62,7 +63,7 @@ export function createViewport(
             (input.code === "KeyT" && workspace.inEnvironment())
         ) {
             shell.focus();
-            shell.send("shortcut", "focus-address");
+            focusAddress();
         } else if (input.code === "Backslash") {
             if (!input.isAutoRepeat) {
                 workspace.toggleSidebar();

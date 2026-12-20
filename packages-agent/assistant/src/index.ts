@@ -5,6 +5,7 @@
  * @description Index
  */
 
+import type { LunaCall, LunaUsage } from "@get-hired/agent-settings";
 import type { RuleInput, TrackerCommand, TrackerResult } from "@get-hired/career-application";
 import type {
     AddRow,
@@ -123,7 +124,7 @@ export type Result =
     | { kind: "error"; message: string };
 export interface AssistantAPI {
     track(command: TrackerCommand): Promise<TrackerResult>;
-    run(request: Request): Promise<Result>;
+    run(request: Request): Promise<Result & { requests?: number; luna?: LunaUsage; calls?: LunaCall[] }>;
     cancel(): void;
 }
 

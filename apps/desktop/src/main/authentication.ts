@@ -8,7 +8,7 @@
 import type { AccountCommand, AccountResult, PageContext, PageKind } from "@get-hired/browser-core";
 import type { Session, WebContents } from "electron";
 import { accountScope, type openAccounts } from "./accounts.ts";
-import { classifyPage } from "./context.ts";
+import { classifyPage, pageContext } from "./context.ts";
 
 interface Fill {
     document: string;
@@ -198,14 +198,7 @@ export function authentication(
                 );
             }
         }
-        return {
-            version: info.version,
-            kind: info.kind,
-            document: info.document,
-            method: info.method,
-            scope,
-            automatic: info.kind === "sign-in" ? notices.get(info.document) : undefined,
-        };
+        return pageContext(info, info.kind === "sign-in" ? notices.get(info.document) : undefined);
     }
     async function run(command: AccountCommand): Promise<AccountResult> {
         const db = store();

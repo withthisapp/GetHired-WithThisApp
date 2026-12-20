@@ -19,14 +19,14 @@ import { openAccounts } from "./accounts.ts";
 import { authentication } from "./authentication.ts";
 import { createAssistant } from "./assistant.ts";
 import { bindShell } from "./ipc/shell.ts";
-import { registerDiscovery } from "./ipc/discovery.ts";
-import { registerResume } from "./ipc/resume.ts";
-import { registerCareer } from "./ipc/career.ts";
-import { registerUpdates } from "./ipc/updates.ts";
-import { registerSettings } from "./ipc/settings.ts";
-import { registerAccounts } from "./ipc/accounts.ts";
-import { registerAssistant } from "./ipc/assistant.ts";
-import { registerBrowser } from "./ipc/browser.ts";
+import { discoveryRoutes } from "./ipc/discovery.ts";
+import { resumeRoutes } from "./ipc/resume.ts";
+import { careerRoutes } from "./ipc/career.ts";
+import { updatesRoutes } from "./ipc/updates.ts";
+import { settingsRoutes } from "./ipc/settings.ts";
+import { accountsRoutes } from "./ipc/accounts.ts";
+import { assistantRoutes } from "./ipc/assistant.ts";
+import { browserRoutes } from "./ipc/browser.ts";
 
 export function createDesktopWindow(profile: Session, devURL?: string) {
     const icon = devURL ? undefined : join(__dirname, "ui/icon.png");
@@ -52,6 +52,7 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
     });
     shell.setWindowOpenHandler(() => ({ action: "deny" }));
 
+    const ipc = bindShell(win);
     let preparation: Preparation | undefined;
     const workspace = createBrowserWorkspace(
         profile,
@@ -61,18 +62,15 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
         },
         (state) => {
             preparation?.focus(state.page?.activeId);
-            if (!shell.isDestroyed()) {
-                shell.send("state", state);
-            }
+            ipc.emit("state", state);
         },
         join(app.getPath("userData"), "preferences.sqlite"),
     );
 
-    const viewport = createViewport(win, workspace);
+    const viewport = createViewport(win, workspace, () => void ipc.emit("shortcut", "focus-address"));
     const { active } = viewport;
     win.on("closed", workspace.close);
 
-    const ipc = bindShell(win);
     const encryption = {
         async isAsyncEncryptionAvailable() {
             if (!(await safeStorage.isAsyncEncryptionAvailable())) {
@@ -101,7 +99,7 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
             return;
         }
         try {
-            shell.send("tasks", preparation.state());
+            ipc.emit("tasks", preparation.state());
         } catch {
             console.warn("Could not read task status.");
         }
@@ -133,7 +131,7 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
                         page.getURL() === url &&
                         preparation?.snapshot(page) === snapshot
                     ) {
-                        shell.send("browser:page", page.id, url, view);
+                        ipc.emit("browser:page", page.id, url, view);
                     }
                 })
                 .catch(() => {
@@ -146,14 +144,32 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
 
     const workflow = { pool, getCareer, getKey: settings.getKey, record, invalidateTasks };
 
-    registerBrowser(ipc, workspace, active, preparation, viewport.resize);
-    registerAccounts(ipc, auth);
-    registerSettings(ipc, settings, getUsage);
-    registerUpdates(ipc, win, pool);
-    registerAssistant(ipc, assistant, pool, preparation, getUsage, publishTasks);
-    registerDiscovery(ipc, win, getUsage, workflow);
-    registerResume(ipc, win, workflow);
-    registerCareer(ipc, workflow);
+    const browser = browserRoutes(workspace, active, preparation, viewport.resize);
+    const updates = updatesRoutes(ipc, win, pool);
+    const tasks = assistantRoutes(ipc, assistant, pool, preparation, getUsage, publishTasks);
+    const discovery = discoveryRoutes(ipc, win, getUsage, workflow);
+    const resume = resumeRoutes(ipc, win, workflow);
+    const profileRoutes = careerRoutes(ipc, workflow);
+    ipc.register({
+        requests: {
+            ...browser.requests,
+            ...accountsRoutes(auth).requests,
+            ...settingsRoutes(settings, getUsage).requests,
+            ...tasks.requests,
+            ...discovery.requests,
+            ...resume.requests,
+            ...profileRoutes.requests,
+        },
+        commands: {
+            ...browser.commands,
+            ...updates.commands,
+            ...tasks.commands,
+            ...discovery.commands,
+            ...resume.commands,
+            ...profileRoutes.commands,
+        },
+        snapshots: { ...browser.snapshots, ...updates.snapshots, ...tasks.snapshots },
+    });
     win.once("closed", () => {
         preparation.close();
 

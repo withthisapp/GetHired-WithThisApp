@@ -14,25 +14,25 @@ import { BrowserWindow, dialog } from "electron";
 import { realpath } from "node:fs/promises";
 import { basename } from "node:path";
 import { createDiscovery, fingerprint } from "../discovery.ts";
-import type { ShellIPC, Workflow } from "./shell.ts";
+import type { FeatureRoutes, RequestHandler, ShellIPC, Workflow } from "./shell.ts";
 
-export function registerDiscovery(
+export function discoveryRoutes(
     ipc: ShellIPC,
     win: BrowserWindow,
     getUsage: () => ReturnType<typeof openUsageStore>,
     { getCareer, getKey, pool, record, invalidateTasks }: Workflow,
 ) {
-    const shell = win.webContents;
     let importing: AbortController | undefined;
     const unavailable = { ok: false, message: "Could not access the local review. Try again." } as const;
-    ipc.handle("resume:pending", (): ImportResult => {
-        try {
-            return { ok: true, review: getCareer().pendingImport() };
-        } catch {
-            return unavailable;
-        }
-    });
-    ipc.handle("resume:import", async (input, mode): Promise<ImportResult> => {
+    let grant: { token: string; root: string } | undefined;
+    let discovery: ReturnType<typeof createDiscovery> | undefined;
+    function cancelImport() {
+        grant = undefined;
+        importing?.abort();
+    }
+    ipc.onReset(cancelImport);
+
+    const importResume: RequestHandler<"resume:import"> = async (input, mode: unknown) => {
         if (importing) {
             return unavailable;
         }
@@ -75,24 +75,9 @@ export function registerDiscovery(
         } finally {
             importing = undefined;
         }
-    });
-    ipc.handle("resume:reviewed", (hashes) => {
-        if (
-            !Array.isArray(hashes) ||
-            hashes.length > 40 ||
-            !hashes.every((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h))
-        ) {
-            return [];
-        }
-        try {
-            return getUsage().reviewed(hashes);
-        } catch {
-            return [];
-        }
-    });
-    let grant: { token: string; root: string } | undefined;
-    let discovery: ReturnType<typeof createDiscovery> | undefined;
-    ipc.handle("resume:choose", async () => {
+    };
+
+    async function choose() {
         if (importing) {
             return null;
         }
@@ -104,9 +89,14 @@ export function registerDiscovery(
         const root = await realpath(result.filePaths[0]!);
         grant = { token: crypto.randomUUID(), root };
         return { token: grant.token, name: basename(root) || "Selected folder" };
-    });
-    ipc.handle("resume:answer", (answer) => discovery?.answer(answer) ?? false);
-    ipc.handle("resume:discover", async (token, previous, consent, includeBuild): Promise<ImportResult> => {
+    }
+
+    const startDiscovery: RequestHandler<"resume:discover"> = async (
+        token,
+        previous,
+        consent: unknown,
+        includeBuild,
+    ) => {
         if (importing || !grant || grant.token !== token || consent !== "share-relative-names-and-document-text") {
             return unavailable;
         }
@@ -127,7 +117,7 @@ export function registerDiscovery(
                 signal,
                 (update) => {
                     signal.throwIfAborted();
-                    shell.send("resume:progress", update);
+                    ipc.emit("resume:progress", update);
                 },
                 includeBuild === true,
             );
@@ -143,7 +133,10 @@ export function registerDiscovery(
             );
             signal.throwIfAborted();
             if (!drafts.length) {
-                return { ok: false, message: "No verifiable details found. Your previous review is unchanged." };
+                return {
+                    ok: false,
+                    message: "No verifiable details found. Your previous review is unchanged.",
+                };
             }
             const hashes = new Map(documents.map((doc) => [doc.file, fingerprint(doc)]));
             for (const draft of drafts) {
@@ -168,8 +161,9 @@ export function registerDiscovery(
             discovery = undefined;
             importing = undefined;
         }
-    });
-    ipc.handle("resume:folder", (input): ImportResult => {
+    };
+
+    function reviewFolder(input: unknown): ImportResult {
         if (importing) {
             return unavailable;
         }
@@ -182,7 +176,10 @@ export function registerDiscovery(
             const pending = getCareer().pendingImport()?.draft;
             const sources = pending ? reviewSources(pending) : [];
             if ((pending?.id ?? null) !== previous || sources.length + documents.length > reviewLimit) {
-                return { ok: false, message: "The review changed or is full. Reopen the review before adding files." };
+                return {
+                    ok: false,
+                    message: "The review changed or is full. Reopen the review before adding files.",
+                };
             }
             const hashes = new Map(documents.map((doc) => [doc.file, fingerprint(doc)]));
             if (
@@ -203,20 +200,10 @@ export function registerDiscovery(
         } catch {
             return unavailable;
         }
-    });
-    ipc.handle("resume:cancel", () => {
-        grant = undefined;
-        importing?.abort();
-    });
-    ipc.handle("resume:discard", (id) => {
-        try {
-            return getCareer().discardImport(id);
-        } catch {
-            return false;
-        }
-    });
-    ipc.handle("resume:confirm", (decision) => {
-        const failure = { ok: false, reason: "unavailable" };
+    }
+
+    const confirm: RequestHandler<"resume:confirm"> = (decision) => {
+        const failure = { ok: false, reason: "unavailable" } as const;
         try {
             const result = getCareer().confirmImport(decision);
             if (result.ok) {
@@ -233,9 +220,47 @@ export function registerDiscovery(
         } catch {
             return failure;
         }
-    });
-    ipc.onReset(() => {
-        grant = undefined;
-        importing?.abort();
-    });
+    };
+
+    return {
+        requests: {
+            "resume:pending": (): ImportResult => {
+                try {
+                    return { ok: true, review: getCareer().pendingImport() };
+                } catch {
+                    return unavailable;
+                }
+            },
+            "resume:import": importResume,
+            "resume:reviewed": (hashes) => {
+                if (
+                    !Array.isArray(hashes) ||
+                    hashes.length > 40 ||
+                    !hashes.every((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h))
+                ) {
+                    return [];
+                }
+                try {
+                    return getUsage().reviewed(hashes);
+                } catch {
+                    return [];
+                }
+            },
+            "resume:choose": choose,
+            "resume:answer": (answer) => discovery?.answer(answer) ?? false,
+            "resume:discover": startDiscovery,
+            "resume:folder": reviewFolder,
+            "resume:discard": (id) => {
+                try {
+                    return getCareer().discardImport(id);
+                } catch {
+                    return false;
+                }
+            },
+            "resume:confirm": confirm,
+        },
+        commands: {
+            "resume:cancel": cancelImport,
+        },
+    } satisfies FeatureRoutes;
 }

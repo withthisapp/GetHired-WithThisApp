@@ -9,9 +9,12 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { WebContents } from "electron";
 import { observePages } from "../src/main/observer.ts";
+import { createPool } from "../src/main/pool.ts";
 
 test("foreground and background share a read and only eligible stable postings start work", async (t) => {
     t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+    const pool = createPool(() => {});
+    t.after(pool.close);
     let active = true;
     let eligible = true;
     let reads = 0;
@@ -42,6 +45,7 @@ test("foreground and background share a read and only eligible stable postings s
             return true;
         },
         () => {},
+        pool.accepting,
     );
     t.after(watcher.close);
     const tick = async (ms: number) => {
@@ -52,6 +56,14 @@ test("foreground and background share a read and only eligible stable postings s
     assert.equal(reads, 1);
     assert.equal(published, 1);
     assert.equal(jobs.length, 0);
+    const observing = tick(2100);
+    assert.equal(pool.beginUpdate(), true);
+    await observing;
+    await tick(2100);
+    assert.equal(reads, 2);
+    assert.equal(published, 1);
+    assert.equal(jobs.length, 0);
+    pool.cancelUpdate();
     active = false;
     description = "Replacement";
     await tick(2100);

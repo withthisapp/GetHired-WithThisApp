@@ -30,6 +30,7 @@ const request = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("save"), input: z.strictObject({ apiKey }) }),
     z.strictObject({ action: z.literal("remove") }),
 ]);
+export type SettingsRequest = z.input<typeof request>;
 
 export function createSettingsStore(directory: string, encryption: Encryption) {
     const path = join(directory, "openai.enc");

@@ -32,6 +32,7 @@ export function observePages(
     publish: (contents: WebContents, url: string, page: Snapshot) => void,
     stable: (posting: Posting) => boolean,
     changed: () => void,
+    canSample: () => boolean,
     recordEdit?: (edit: { record: string; question: string; answer: string }) => void,
 ) {
     const entries = new Map<WebContents, Entry>();
@@ -46,6 +47,7 @@ export function observePages(
             const raw = await inspectPage(contents, { action: "observe", force: !entry.snapshot || checkPosting });
             if (
                 !raw ||
+                !canSample() ||
                 entries.get(contents) !== entry ||
                 contents.isDestroyed() ||
                 contents.isLoadingMainFrame() ||
@@ -115,6 +117,9 @@ export function observePages(
     }
 
     function tick() {
+        if (!canSample()) {
+            return;
+        }
         const targets = new Map<WebContents, number | undefined>();
         for (const { tab, contents } of loaded()) {
             const url = contents.getURL();

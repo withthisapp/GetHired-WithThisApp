@@ -42,6 +42,8 @@ Select **Check for updates** to refresh manually.
 The sidebar flags an available update. Review the notes, choose **Download
 update** and check the progress in Settings. Finish or cancel queued and
 running tasks, save your work on the site and confirm **Restart & install**.
+The queue stops accepting work until restart. If installation fails, the
+queue returns to its previous running or paused state.
 Closing the app alone does not install a downloaded update. Development,
 local packages and manual CI previews do not check the release feed.
 
@@ -51,7 +53,8 @@ on disposable copies. The newest complete SQLite snapshot replaces the
 previous one under `update-backups` in the production profile. It includes
 career, operations, preferences and account databases when present. Protect
 it like the original profile. Deleted records can remain in that snapshot
-until the next successful backup. Browser sessions and `openai.enc` remain
+until the next successful backup. That rotation also removes unfinished
+copies left by interrupted upgrades. Browser sessions and `openai.enc` remain
 in place, outside the snapshot. If the check fails, close the app, keep
 the original files and backup together, and check disk space and permissions
 before retrying. Avoid opening upgraded data in an older version.
@@ -1092,8 +1095,19 @@ resume editor and import review load on first use. Recognizing an application,
 sign-in page or job posting can preload the relevant panel code without
 opening it. PDF parsing and rendering load only when requested.
 
-The [IPC modules](apps/desktop/src/main/ipc) share a main-frame check and
-window cleanup. The [page observer](apps/desktop/src/main/observer.ts)
+The [desktop IPC contract](apps/desktop/src/shared/ipc.ts) maps the four
+renderer APIs to requests, one-way commands and events. The
+[preload](apps/desktop/src/preload/index.ts) exposes only named methods.
+It attaches state listeners before requesting an initial snapshot and
+returns a separate unsubscribe function for each listener.
+The [window](apps/desktop/src/main/window.ts) assembles a complete set of
+[feature handlers](apps/desktop/src/main/ipc). They share a per-window
+transport, main-frame checks and cleanup. Validate inputs in the owning
+handler or service even when the channel is typed. Return expected failures
+through the feature API. Unexpected exceptions reject the request without
+passing native error details to the renderer.
+
+The [page observer](apps/desktop/src/main/observer.ts)
 shares a document snapshot across the toolbar, form review and background
 job preparation. DOM changes invalidate the snapshot, with periodic
 refreshes for changes the observer misses. Writes inspect the live control

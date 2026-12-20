@@ -76,6 +76,21 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         await name.fill("Unsaved resume");
         await open("Background tasks");
         await shell.getByRole("heading", { name: "Background tasks" }).waitFor();
+        const subscription = await shell.evaluateHandle(() => {
+            const seen: boolean[] = [];
+            const stop = window.browser.tasks(({ paused }) => {
+                seen.push(paused);
+            });
+            return { seen, stop };
+        });
+        await shell.waitForFunction(({ seen }) => seen[0] === false, subscription);
+        await subscription.evaluate(({ stop }) => void stop());
+        const pause = shell.getByRole("button", { name: "Pause queue", exact: true });
+        await pause.click();
+        await shell.getByRole("button", { name: "Resume queue", exact: true }).click();
+        await pause.waitFor();
+        assert.equal(await subscription.evaluate(({ seen }) => seen.includes(true)), false);
+        await subscription.dispose();
         await open("Resumes");
         await name.waitFor();
         assert.equal(await name.inputValue(), "Unsaved resume");

@@ -18,7 +18,7 @@ export function createTaskHistory(win: BrowserWindow, publishTasks: () => void) 
         if (win.isDestroyed()) {
             return;
         }
-        pool.record(event.taskId, event.status);
+        pool.record(event);
         try {
             getUsage().record(event);
         } catch {

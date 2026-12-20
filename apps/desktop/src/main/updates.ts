@@ -9,6 +9,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { UpdateCommand, UpdateState } from "@get-hired/browser-core";
 import { backupForUpdate } from "./backup.ts";
+import type { Pool } from "./pool.ts";
 
 interface Updater {
     autoDownload: boolean;
@@ -28,7 +29,7 @@ export function createUpdates(
     directory: string,
     { version, build }: Pick<UpdateState, "version" | "build">,
     updater: Updater | undefined,
-    busy: () => boolean,
+    pool: Pick<Pool, "beginUpdate" | "cancelUpdate">,
     send: (state: UpdateState) => void,
 ) {
     const file = join(directory, "updates.json");
@@ -137,13 +138,14 @@ export function createUpdates(
                 publish({ phase: "error", error: "The update could not be downloaded or verified. Check again." });
             }
         } else if (command.action === "install" && state.phase === "ready") {
-            if (busy()) {
+            if (!pool.beginUpdate()) {
                 return void publish({ error: "Finish or cancel queued and running tasks before restarting." });
             }
             publish({ phase: "installing", error: undefined });
             try {
                 backupForUpdate(directory);
             } catch {
+                pool.cancelUpdate();
                 return void publish({
                     phase: "ready",
                     error: "Backup or migration check failed. Check disk space and retry.",
@@ -158,6 +160,7 @@ export function createUpdates(
     }
     function failed() {
         if (state.phase === "installing") {
+            pool.cancelUpdate();
             publish({ phase: "error", error: "Installation failed. Check for updates again." });
         }
     }

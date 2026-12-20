@@ -62,6 +62,9 @@ export function createApplicationWork(
 
     // Job work owns a snapshot, never a WebContents or page tool.
     async function prepare(post: Posting, automatic = false) {
+        if (!pool.accepting()) {
+            throw new AssistantError("Task cancelled.");
+        }
         const store = career();
         const revision = store.revision();
         const id = post.id;

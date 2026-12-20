@@ -6,8 +6,12 @@
  */
 
 import type { authentication } from "../authentication.ts";
-import type { ShellIPC } from "./shell.ts";
+import type { FeatureRoutes } from "./shell.ts";
 
-export function registerAccounts(ipc: ShellIPC, auth: ReturnType<typeof authentication>) {
-    ipc.handle("browser:accounts", (command) => auth.accounts(command));
+export function accountsRoutes(auth: ReturnType<typeof authentication>) {
+    return {
+        requests: {
+            "browser:accounts": auth.accounts,
+        },
+    } satisfies FeatureRoutes;
 }

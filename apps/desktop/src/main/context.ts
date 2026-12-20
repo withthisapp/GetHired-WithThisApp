@@ -5,7 +5,12 @@
  * @description Context
  */
 
-import type { PageKind } from "@get-hired/browser-core";
+import type { PageContext, PageKind } from "@get-hired/browser-core";
+
+// Keep the posting and other internal observations out of both IPC paths.
+export function pageContext({ version, kind, document, scope, method }: PageContext, automatic?: string): PageContext {
+    return { version, kind, document, scope, ...(method && { method }), ...(automatic && { automatic }) };
+}
 
 // Runs in the isolated main frame. Read labels and structure only. DOM references
 // stay in this world and are never serialized into browser or agent results.

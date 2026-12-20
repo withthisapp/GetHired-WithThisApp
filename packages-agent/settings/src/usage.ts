@@ -6,7 +6,7 @@
  */
 
 import { DatabaseSync } from "node:sqlite";
-import type { UsageEvent, UsageRow } from "./index.ts";
+import type { LunaUsage, UsageEvent, UsageRow } from "./index.ts";
 
 // Standard USD per million tokens, default 30-minute writes. Decisions output is free.
 // https://developers.openai.com/api/docs/pricing and /api/docs/guides/decisions
@@ -23,6 +23,20 @@ function estimate({ model, endpoint, tokens }: UsageEvent) {
         return (ordinary * 2 + cached * 0.1 + written * 2.5 + output * 10) / 1e6;
     }
     return null;
+}
+
+export function lunaUsage(event: UsageEvent): LunaUsage | undefined {
+    if (event.model !== "gpt-6-luna") {
+        return;
+    }
+    return {
+        requests: 1,
+        measured: event.tokens ? 1 : 0,
+        input: event.tokens?.input ?? null,
+        cached: event.tokens?.cached ?? null,
+        written: event.tokens?.written ?? null,
+        cost: estimate(event),
+    };
 }
 
 export function openUsageStore(file: string) {

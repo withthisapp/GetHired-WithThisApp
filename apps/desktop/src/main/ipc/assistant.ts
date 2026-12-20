@@ -6,12 +6,13 @@
  */
 
 import type { openUsageStore } from "@get-hired/agent-settings/usage";
-import { type Preparation } from "../preparation.ts";
+import type { TaskCommand } from "@get-hired/browser-core";
+import type { Preparation } from "../preparation.ts";
 import type { createAssistant } from "../assistant.ts";
 import type { Pool } from "../pool.ts";
-import type { ShellIPC } from "./shell.ts";
+import type { FeatureRoutes, ShellIPC } from "./shell.ts";
 
-export function registerAssistant(
+export function assistantRoutes(
     ipc: ShellIPC,
     assistant: ReturnType<typeof createAssistant>,
     pool: Pool,
@@ -19,42 +20,56 @@ export function registerAssistant(
     getUsage: () => ReturnType<typeof openUsageStore>,
     publishTasks: () => void,
 ) {
-    ipc.on("tasks:subscribe", () => {
-        publishTasks();
-    });
-    ipc.on("tasks:command", (command) => {
+    ipc.onReset(assistant.cancel);
+
+    function task(command: TaskCommand | null) {
         if (!command) {
             return;
         }
-        if (command.action === "limit") {
-            pool.limit(command.limit);
+        switch (command.action) {
+            case "cancel":
+            case "retry":
+                if (typeof command.id !== "string") {
+                    return;
+                }
+                if (command.action === "cancel") {
+                    pool.cancel(command.id);
+                } else {
+                    preparation.retry(command.id);
+                }
+                return;
+            case "limit":
+                pool.limit(command.limit);
+                break;
+            case "pause":
+            case "resume":
+                pool.pause(command.action === "pause");
+                break;
+            default:
+                return;
         }
-        if (command.action === "pause" || command.action === "resume") {
-            pool.pause(command.action === "pause");
+        const { limit, paused } = pool.snapshot();
+        try {
+            getUsage().configureTasks(limit, paused);
+        } catch {
+            console.warn("Could not save task settings.");
         }
-        if (["limit", "pause", "resume"].includes(command.action)) {
-            const { limit, paused } = pool.snapshot();
-            try {
-                getUsage().configureTasks(limit, paused);
-            } catch {
-                console.warn("Could not save task settings.");
-            }
-        }
-        if (typeof command.id !== "string") {
-            return;
-        }
-        if (command.action === "cancel") {
-            pool.cancel(command.id);
-        }
-        if (command.action === "retry") {
-            preparation.retry(command.id);
-        }
-    });
-    ipc.handle("assistant:track", (command) => assistant.track(command));
-    ipc.handle("assistant:run", (request) => assistant.run(request));
-    ipc.on("assistant:cancel", () => {
-        assistant.cancel();
-    });
+    }
 
-    ipc.onReset(assistant.cancel);
+    return {
+        requests: {
+            "assistant:track": assistant.track,
+            "assistant:run": async (request) => {
+                const { result, ...usage } = await pool.measure(() => assistant.run(request));
+                return usage.requests ? { ...result, ...usage } : result;
+            },
+        },
+        commands: {
+            "tasks:command": task,
+            "assistant:cancel": assistant.cancel,
+        },
+        snapshots: {
+            tasks: publishTasks,
+        },
+    } satisfies FeatureRoutes;
 }
