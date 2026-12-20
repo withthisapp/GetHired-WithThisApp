@@ -19,15 +19,19 @@ apps/desktop/src/main/authentication.ts
 apps/desktop/src/main/backup.ts
 apps/desktop/src/main/context.ts
 apps/desktop/src/main/controls.ts
+apps/desktop/src/main/controls/adapters.ts
+apps/desktop/src/main/controls/candidates.ts
 apps/desktop/src/main/controls/describe.ts
 apps/desktop/src/main/controls/files.ts
 apps/desktop/src/main/controls/fill.ts
 apps/desktop/src/main/controls/groups.ts
+apps/desktop/src/main/controls/interaction.ts
 apps/desktop/src/main/controls/labels.ts
 apps/desktop/src/main/controls/learning.ts
 apps/desktop/src/main/controls/menu-write.ts
 apps/desktop/src/main/controls/menus.ts
 apps/desktop/src/main/controls/operation.ts
+apps/desktop/src/main/controls/receipt.ts
 apps/desktop/src/main/controls/runtime.ts
 apps/desktop/src/main/controls/scan.ts
 apps/desktop/src/main/controls/step.ts
@@ -66,6 +70,7 @@ apps/desktop/src/shared/ipc.ts
 apps/desktop/test/accounts.test.ts
 apps/desktop/test/backup.test.ts
 apps/desktop/test/discovery.test.ts
+apps/desktop/test/navigation.test.ts
 apps/desktop/test/observer.test.ts
 apps/desktop/test/pool.test.ts
 apps/desktop/test/preparation.test.ts
@@ -87,6 +92,7 @@ packages-agent/assistant/src/application/flow.ts
 packages-agent/assistant/src/application/interpret.ts
 packages-agent/assistant/src/application/matching.ts
 packages-agent/assistant/src/application/options.ts
+packages-agent/assistant/src/application/recovery.ts
 packages-agent/assistant/src/application/requests.ts
 packages-agent/assistant/src/import.ts
 packages-agent/assistant/src/index.ts
@@ -125,6 +131,7 @@ packages-career/application/src/fields.ts
 packages-career/application/src/index.ts
 packages-career/application/src/materials.ts
 packages-career/application/src/memory.ts
+packages-career/application/src/options.ts
 packages-career/application/src/preferences.ts
 packages-career/application/src/preferences/countries.ts
 packages-career/application/src/preferences/learning.ts
@@ -133,6 +140,7 @@ packages-career/application/src/preferences/terms.ts
 packages-career/application/src/route.ts
 packages-career/application/src/suggestions.ts
 packages-career/application/src/tracker.ts
+packages-career/application/test/options.test.ts
 packages-career/application/test/preferences.test.ts
 packages-career/profile/package.json
 packages-career/profile/src/answers.ts
@@ -315,6 +323,7 @@ scripts/release/transition.ts
 scripts/release/version.ts
 scripts/testing/artifacts.ts
 scripts/testing/authentication.ts
+scripts/testing/controls.ts
 scripts/testing/fixture.cjs
 scripts/testing/forms.ts
 scripts/testing/packaged.ts

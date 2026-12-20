@@ -14,6 +14,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { _electron, type ElectronApplication, type Page } from "playwright";
 import { checkAccounts, checkSignIn } from "./authentication.ts";
 import { checkApplication, checkFields } from "./forms.ts";
+import { checkControls } from "./controls.ts";
 import { checkChat, checkProfile, checkSettings } from "./profile.ts";
 
 function session(app: ElectronApplication, shell: Page, storage: boolean) {
@@ -32,6 +33,7 @@ function session(app: ElectronApplication, shell: Page, storage: boolean) {
 export type Session = ReturnType<typeof session>;
 
 const desktop = resolve("apps/desktop");
+const controlsOnly = process.argv.includes("--controls");
 const executablePath = createRequire(join(desktop, "package.json"))("electron");
 const profile = await mkdtemp(join(tmpdir(), "get-hired-smoke-"));
 
@@ -77,6 +79,10 @@ async function run(reopen: boolean) {
             await linkedIn.click();
         }
         await waitForPage(home);
+        if (controlsOnly) {
+            await checkControls(desktopSession);
+            return;
+        }
         if (!reopen) {
             await shell.evaluate(
                 () => void localStorage.setItem("assistant-contact-v1", JSON.stringify({ city: "Madison" })),
@@ -212,6 +218,7 @@ async function run(reopen: boolean) {
         assert.equal(await checkAgent(), agent);
         await checkSignIn(desktopSession);
         await checkApplication(desktopSession);
+        await checkControls(desktopSession);
         await checkAccounts(desktopSession);
         await open("Job search");
         await waitForPage(home);
@@ -286,10 +293,12 @@ async function verify(reopen: boolean) {
 
 try {
     await verify(false);
-    await verify(true);
-    console.log(
-        "Verified sign-in isolation, application detection, panel drafts, field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, Environment shortcuts, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, resume consent, profile review, usage statistics, career profile review and restart persistence.",
-    );
+    if (!controlsOnly) {
+        await verify(true);
+        console.log(
+            "Verified sign-in isolation, application detection, panel drafts, field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, Environment shortcuts, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, resume consent, profile review, usage statistics, career profile review and restart persistence.",
+        );
+    }
 } finally {
     await rm(profile, { recursive: true, force: true });
 }

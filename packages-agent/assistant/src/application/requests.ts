@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { applicationFields, contactLimit } from "@get-hired/career-profile";
 import { lifetimes } from "@get-hired/career-profile/answers";
-import type { Remember } from "@get-hired/career-application";
+import { categories, type Remember } from "@get-hired/career-application";
 
 const id = z.uuid();
 const jobId = z.string().regex(/^[a-f0-9]{64}$/);
@@ -40,12 +40,14 @@ export const applicationRequest = z.discriminatedUnion("action", [
     }),
     z.strictObject({
         action: z.literal("batch"),
+        adaptive: z.literal(true).optional(),
         jobId: jobId.optional(),
         values: z
             .array(
                 z.strictObject({
                     id,
                     profile: z.literal(true).optional(),
+                    resolveOption: z.literal(true).optional(),
                     memory: z.string().max(80).optional(),
                     value: z.string().min(1).max(5000),
                 }),
@@ -77,7 +79,11 @@ export const requestSchema = z.discriminatedUnion("action", [
             .optional(),
     }),
     z.strictObject({ action: z.literal("draft"), id, jobId: jobId.optional() }),
-    z.strictObject({ action: z.literal("option"), id }),
+    z.strictObject({
+        action: z.literal("option"),
+        id,
+        preferred: z.enum([...categories.source, ...categories.workMode]).optional(),
+    }),
     z.strictObject({
         action: z.literal("fill"),
         id,

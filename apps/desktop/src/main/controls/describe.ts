@@ -19,7 +19,7 @@ export function createInspector(
     controls: Control[],
     pageKind: string,
 ) {
-    const { platform, available, visible, titleSelector, classify, sectionOf, clean, labelOf, rejected } = runtime;
+    const { available, visible, titleSelector, classify, sectionOf, clean, labelOf, rejected } = runtime;
     const { menuItems, selected } = menus;
     const groups = { work: new Set<Element>(), project: new Set<Element>(), education: new Set<Element>() };
     const counts = new Map<string, number>();
@@ -54,22 +54,36 @@ export function createInspector(
         return row;
     }
     function describe(element: Control, raw: string, meta: ReturnType<ControlRuntime["metadata"]>) {
-        let label = clean(raw);
+        // A popup editor searches the trigger's options. It is never another
+        // application field. Likewise a combobox may render a separate arrow.
+        if (element.closest("[role=listbox],[role=tree],[role=option],[role=treeitem]")) {
+            return;
+        }
+        const wrapper = element.parentElement?.closest<HTMLElement>("[role=combobox]");
+        if (
+            wrapper &&
+            element instanceof HTMLButtonElement &&
+            (wrapper.querySelector("input:not([type=hidden])") || wrapper.querySelectorAll("button").length !== 1)
+        ) {
+            return;
+        }
+        let label = clean(wrapper?.getAttribute("aria-label") || raw);
+        if (wrapper?.matches("[aria-required=true]")) {
+            meta.required = true;
+        }
         const select = element instanceof HTMLSelectElement;
-        const custom =
-            (platform === "Lever" && element.name === "location") ||
-            element.matches(
-                "input:is([type=text],[type=search],:not([type]))[role=combobox],button[type=button]:is([role=combobox],[aria-haspopup=listbox])",
-            );
         const toggle = element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type);
-        const kind = select || custom || toggle ? "select" : element.type;
+        const control = toggle && element.type === "radio" ? "radio" : menus.kind(element);
+        const custom = !select && !toggle && !!control && (control !== "date" || element instanceof HTMLButtonElement);
+        const type = "type" in element ? element.type : "select";
+        const basic = select || custom || toggle ? "select" : type;
+        const kind = control === "date" && type !== "month" ? "date" : basic;
         const hiddenRadio =
             toggle && element.type === "radio" && !available(element) && Array.from(element.labels ?? []).some(visible);
         if (
             !["text", "email", "tel", "url", "textarea", "select", "month", "number", "date"].includes(kind) ||
             (!hiddenRadio &&
-                (!available(element) || element.clientWidth < (custom ? 1 : 8) || element.clientHeight < 8)) ||
-            (select && element.multiple)
+                (!available(element) || element.clientWidth < (custom ? 1 : 8) || element.clientHeight < 8))
         ) {
             return;
         }
@@ -100,12 +114,15 @@ export function createInspector(
             meta.required ||= radios.some((r) => r.required) || /[*✱]/.test(groupLabel);
         }
         const standaloneSchool = /^(university|school|school or university)( name)?:?$/i.test(label);
-        const section = classify(element.name) ?? sectionOf(element) ?? (standaloneSchool ? "education" : undefined);
+        const section =
+            classify(element.getAttribute("name") ?? "") ??
+            sectionOf(element) ??
+            (standaloneSchool ? "education" : undefined);
         if (!section && kind === "month") {
             return;
         }
         const hint = [
-            element.name,
+            element.getAttribute("name"),
             element.id,
             element.getAttribute("placeholder"),
             element.getAttribute("data-automation-id"),
@@ -149,7 +166,9 @@ export function createInspector(
         } else if (custom) {
             options = menuItems(element)
                 .slice(0, 100)
-                .map((o) => ({ text: o.innerText.trim(), value: o.innerText.trim() }));
+                .map(menus.text)
+                .filter(Boolean)
+                .map((text) => ({ text, value: text }));
         } else {
             options = [];
         }
@@ -157,20 +176,36 @@ export function createInspector(
 
         const row = rowFor(element, label, section);
         const checked = radios.find((node) => node.checked);
+        const multiple = control === "multi" || control === "tokens";
         let occupied;
         if (toggle) {
             occupied = !!checked || element.checked;
         } else if (custom) {
-            occupied = !!element.value || !!selected(element);
+            occupied = !!selected(element);
+        } else if (select && multiple) {
+            occupied = Array.from(element.selectedOptions).some((item) => !!item.value);
         } else {
             occupied =
-                element.value !== "" ||
+                ("value" in element && element.value !== "") ||
                 /\d+ items? selected/i.test(
                     element.closest("[data-automation-id=multiselectInputContainer]")?.textContent ?? "",
                 );
         }
+        const pending =
+            custom &&
+            ((!occupied &&
+                (!!menus.hidden(element)?.value ||
+                    /\b[1-9]\d* items? selected\b/i.test(
+                        element.closest("[data-automation-id=multiselectInputContainer]")?.textContent ?? "",
+                    ))) ||
+                (element instanceof HTMLInputElement && !!element.value && (!occupied || multiple)));
         const invalid =
-            occupied && (rejected.has(element) || !element.validity.valid || element.matches("[aria-invalid=true]"));
+            pending ||
+            (occupied &&
+                (rejected.has(element) ||
+                    ("validity" in element && !element.validity.valid) ||
+                    element.matches("[aria-invalid=true]")));
+        const appendable = multiple && occupied && !invalid;
         const siteOnly = invalid || radios.some((r) => !available(r)) || hiddenRadio;
         const fingerprint = JSON.stringify([
             pageKind,
@@ -183,6 +218,7 @@ export function createInspector(
             row,
             limit,
             custom,
+            appendable,
             siteOnly,
             meta,
         ]);
@@ -194,6 +230,9 @@ export function createInspector(
             label,
             select,
             custom,
+            control,
+            virtual: custom && menus.virtual(element),
+            appendable,
             toggle,
             radios,
             kind,

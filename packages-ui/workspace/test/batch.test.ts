@@ -8,8 +8,11 @@
 import { scanStatus } from "../src/application/use-scan.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { automaticMemory, fieldPolicy, type Field, type Materials } from "@get-hired/career-application";
+import { autofill } from "../src/application/autofill.ts";
 import { fieldKey, pendingBatch, pendingRows } from "../src/application/batch.ts";
-import { runBatch } from "../src/application/run-batch.ts";
+import { decisionLog } from "../src/application/decision-log.ts";
+import { measureAutofill, runBatch } from "../src/application/run-batch.ts";
 import { applicationScope, continues, createFormRun } from "../src/application/session.ts";
 import type { Scan } from "../src/application/state.ts";
 
@@ -63,6 +66,30 @@ test("a remounted control does not trigger another request, but a changed choice
     scan.fields = [{ ...field, options: [{ text: "Seattle", value: "2" }] }];
     assert.deepEqual(pendingBatch(scan, seen), scan.fields);
 });
+test("address selectors wait for refreshed children without blocking other fields or repeating multi-selects", () => {
+    const menu = (label: string) => ({ label, kind: "select", autocomplete: "", id: label, options: [] });
+    const country = { ...menu("Country"), required: true };
+    const state = menu("State");
+    const city = menu("City");
+    const other = { ...city, id: "other", group: "Other address" };
+    const email = { ...menu("Email"), kind: "email" };
+    const scan: Scan = {
+        kind: "fields",
+        fields: [city, email, state, country, other, { ...menu("Skills"), appendable: true }],
+        add: [],
+    };
+    assert.deepEqual(pendingBatch(scan), [email, country, other]);
+    const seen = new Set([fieldKey(country), fieldKey(email), fieldKey(other)]);
+    assert.equal(pendingBatch(scan, seen), undefined);
+    const updated = { ...state, id: "fresh", options: [{ text: "Illinois", value: "IL" }] };
+    scan.fields = [city, updated];
+    assert.deepEqual(pendingBatch(scan, seen), [updated]);
+    seen.add(fieldKey(updated));
+    assert.deepEqual(pendingBatch(scan, seen), [city]);
+    scan.fields = [city, { ...updated, siteOnly: true, unverified: true }];
+    assert.equal(pendingBatch(scan, seen), undefined);
+});
+
 test("Workday waits for the delayed file control and only schedules the upload once", () => {
     const scan: Scan = {
         kind: "fields",
@@ -78,6 +105,153 @@ test("Workday waits for the delayed file control and only schedules the upload o
     assert.deepEqual(pendingBatch(scan, seen), []);
     seen.add(JSON.stringify(["resume", "resume"]));
     assert.equal(pendingBatch(scan, seen), undefined);
+});
+
+test("autofill leaves unsupported Yes/No answers for review without suppressing usable sources", async () => {
+    const radio: Field = {
+        id: "product",
+        kind: "select",
+        control: "radio",
+        label: "Are you a product user?",
+        options: ["No", "Yes"].map((text) => ({ text, value: text })),
+        autocomplete: "",
+    };
+    const policy = fieldPolicy(radio);
+    assert.ok(policy.allowMatch);
+    assert.equal(automaticMemory(radio, policy, "Yes"), undefined);
+    const materials = { id: "job", employer: "Example" } as Materials;
+    assert.equal(automaticMemory(radio, policy, "Yes", materials), "job");
+    const saved = { id: "prior", question: "Do you use the product?", answer: "Yes", review: false };
+    async function match(fields: Field[], details = {}, answers: (typeof saved)[] = []) {
+        const ids: string[] = [];
+        await autofill(fields, {
+            plan: { kind: "plan", action: "fill_fields", answer: true, prepare: false, attach: false },
+            scan: { kind: "fields", fields, add: [], settings: { reuse: true } },
+            draft: { key: "step", remember: {}, memory: {}, matches: {}, edits: {}, rows: {} },
+            details,
+            answers,
+            seen: new Set(),
+            application: { materials, accept() {} },
+            update() {},
+            async request(input) {
+                assert.ok(input.action === "match");
+                ids.push(...input.ids);
+                return { kind: "matches", matches: {} };
+            },
+        });
+        return ids;
+    }
+    assert.deepEqual(
+        await match([
+            radio,
+            { ...radio, id: "travel", label: "Willing to travel 25%?" },
+            { ...radio, id: "workday", questionnaire: true },
+            { ...radio, id: "search", control: "autocomplete", custom: true },
+        ]),
+        ["travel", "workday", "search"],
+    );
+    assert.deepEqual(await match([radio], {}, [saved]), [radio.id]);
+    const numbered = { ...radio, options: radio.options.map((option, i) => ({ ...option, value: String(i) })) };
+    assert.deepEqual(await match([numbered], { yearsExperience: "1" }, [{ ...saved, answer: "1" }]), []);
+    assert.deepEqual(await match([{ ...radio, label: "Would you move?" }], { relocation: "Yes" }), [radio.id]);
+});
+
+test("autofill statistics count verified writes across steps without treating uploads or navigation as answers", async () => {
+    const field = (kind: string) => ({ id: kind, label: kind, kind, autocomplete: "", options: [] });
+    const luna = { requests: 1, measured: 1, input: 500, cached: 100, written: 0, cost: 0.000041 };
+    const assistant = {
+        async run({ action }: { action: string }) {
+            const progress = { kind: "progress" as const, count: 1 };
+            if (action === "upload") {
+                return progress;
+            }
+            return action === "next"
+                ? {
+                      ...progress,
+                      requests: 1,
+                      luna: { requests: 1, measured: 0, input: null, cached: null, written: null, cost: null },
+                  }
+                : { ...progress, requests: 2, luna };
+        },
+    };
+    const first = measureAutofill(assistant, [field("email"), field("text"), field("tel"), field("file")]);
+    await first.run({
+        action: "batch",
+        values: [
+            { id: "email", value: "mail" },
+            { id: "tel", value: "phone" },
+        ],
+    });
+    await first.run({ action: "upload", id: "file" });
+    const before = first.snapshot();
+    const next = measureAutofill(assistant, [], before);
+    await next.run({ action: "next", id: "continue" });
+    const totals = next.snapshot();
+    assert.equal(before.requests, 2);
+    assert.deepEqual(before.luna, { requests: 1, measured: 1, input: 500, cached: 100, written: 0, cost: 0.000041 });
+    assert.equal(totals.requests, 3);
+    assert.deepEqual(totals.luna, { ...luna, requests: 2, cost: null });
+    assert.equal(totals.fields, 3);
+    assert.equal(totals.attempts, 2);
+    assert.equal(totals.verified, 1);
+    assert.ok(totals.milliseconds >= before.milliseconds);
+});
+
+test("Luna logs explain a declined choice once without exposing IDs or unrelated decisions", () => {
+    const call = {
+        outcome: "success" as const,
+        usage: { requests: 1, measured: 0, input: null, cached: null, written: null, cost: null },
+    };
+    const field = { id: "private", kind: "text", label: "Location", autocomplete: "", options: [] };
+    const fieldIds = [field.id];
+    const saved = { ...field, id: "saved", label: "Question" };
+    const cached = { ...field, id: "cached", label: "Town" };
+    const lines = decisionLog([field, saved, cached], {
+        kind: "matches",
+        matches: { private: "ask", saved: { answerId: "private-answer" }, cached: "city" },
+        decisions: {
+            private: { confidence: 0.72 },
+            saved: { confidence: 0.82, reuse: 0.96 },
+            cached: { confidence: 0.97, cached: true },
+        },
+        calls: [
+            {
+                ...call,
+                feature: "match",
+                decisions: [
+                    { fieldIds, slot: "f0", choice: "city", confidence: 0.72, reason: "low_confidence" },
+                    { fieldIds, slot: "source0", choice: "profile_detail", confidence: 0, reason: "low_confidence" },
+                    { fieldIds, slot: "ttl0", choice: "always", reason: "accepted" },
+                    { fieldIds: [saved.id], slot: "f1", choice: "ask", confidence: 0.82, reason: "low_confidence" },
+                ],
+            },
+        ],
+    });
+    assert.deepEqual(lines, [
+        "Location · ask · city 72% (low confidence) · Source profile detail 0% (low confidence)",
+        "Question · Saved answer · 96%",
+        "Town · city · 97% · Cached",
+    ]);
+    const progress = decisionLog([], {
+        kind: "progress",
+        count: 1,
+        calls: [
+            {
+                ...call,
+                feature: "flow",
+                decisions: [
+                    { slot: "action", choice: "fill_fields", confidence: 0.98, reason: "accepted" },
+                    { slot: "stage", confidence: 0.97, reason: "accepted" },
+                ],
+            },
+            {
+                ...call,
+                feature: "option",
+                decisions: [{ slot: "recovery", choice: "search_keyword", confidence: 0.99, reason: "accepted" }],
+            },
+        ],
+    });
+    assert.deepEqual(progress, ["Plan · fill fields 98% · stage 97%", "Recovery · search keyword 99%"]);
 });
 
 test("repeated or ambiguous controls cannot add duplicate history rows", () => {

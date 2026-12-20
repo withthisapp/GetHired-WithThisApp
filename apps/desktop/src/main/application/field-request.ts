@@ -7,7 +7,14 @@
 
 import { semanticCandidate } from "@get-hired/career-application";
 import { redact, type Result, type Request } from "@get-hired/agent-assistant";
-import { addRows, AssistantError, runAssistant, stale } from "@get-hired/agent-assistant/service";
+import {
+    addRows,
+    AssistantError,
+    runAssistant,
+    stale,
+    menuRecovery,
+    type MenuDecision,
+} from "@get-hired/agent-assistant/service";
 import type { Pool, Ticket } from "../pool.ts";
 import type { Preparation } from "../preparation.ts";
 import { inspectPage } from "../page.ts";
@@ -38,7 +45,39 @@ export async function runFieldRequest(
     },
 ): Promise<Result> {
     const { page, store, record, check, known, decisions } = context;
-    const { tools, write, fillBatch } = fieldTools(request, context);
+    // Recovery runs outside the local page task and has no write capability.
+    // Do not let a slow or paused AI queue hold a live menu indefinitely.
+    let remaining = 3;
+    const { tools, write, fillBatch } = fieldTools(request, context, async (field, value, sample) => {
+        if (!remaining) {
+            return;
+        }
+        const decide = menuRecovery(field, value, sample);
+        if (!decide) {
+            return;
+        }
+        const key = typeof client.key === "string" ? client.key : await client.key();
+        check();
+        if (!key) {
+            return;
+        }
+        remaining--;
+        const attempt = new AbortController();
+        const cancel = () => void attempt.abort();
+        controller.signal.addEventListener("abort", cancel, { once: true });
+        const timeout = setTimeout(cancel, 8000);
+        try {
+            return await pool.run({ label: "Review menu choices", priority: 0, controller: attempt }, (ticket) =>
+                decide({ ...client, key, ...ticket }),
+            );
+        } catch {
+            check();
+            return { action: "request_review" } as MenuDecision;
+        } finally {
+            clearTimeout(timeout);
+            controller.signal.removeEventListener("abort", cancel);
+        }
+    });
     if (request.action === "batch" || request.action === "add") {
         const job = request.jobId ? store.application(request.jobId) : undefined;
         if (request.jobId && !job) {

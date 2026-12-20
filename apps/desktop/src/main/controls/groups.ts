@@ -196,13 +196,17 @@ export async function inspectGroups(runtime: ControlRuntime, handled: Set<Elemen
                 return false;
             }
             selectedOption.click();
-            return verify(group, () => active(selectedOption) && choices.filter(active).length === 1);
+            return verify(
+                group,
+                () => group.contains(selectedOption) && active(selectedOption) && choices.filter(active).length === 1,
+            );
         }
         if (fields.length < 100) {
             fields.push({
                 id,
                 label,
                 kind: "select",
+                control: "radio",
                 autocomplete: "",
                 options,
                 ...meta,

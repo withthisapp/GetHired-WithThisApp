@@ -5,200 +5,328 @@
  * @description Menu Write
  */
 
+import type { optionPlan } from "@get-hired/career-application";
 import type { Control, ControlRuntime } from "./runtime.ts";
 import type { createMenus } from "./menus.ts";
+import type { findCandidate } from "./candidates.ts";
+import type { selectionReceipt } from "./receipt.ts";
+import type { MenuInteraction } from "./operation.ts";
+import type { MenuDecision, MenuSample } from "@get-hired/agent-assistant/service";
 
 export function createMenuWriter(
     runtime: ControlRuntime,
     menus: ReturnType<typeof createMenus>,
     normalize: (value: string) => string,
+    plan: typeof optionPlan,
+    find: typeof findCandidate,
+    receipt: typeof selectionReceipt,
 ) {
-    const { selected, menuItems, workdaySource } = menus;
-    // Some hosted menus still listen to the numeric key code.
+    const { area, available, ids, wait, world, posting, inputValue, rejected, issues, labelOf } = runtime;
+    const { values, workdaySource, menuItems, popup, searchInput, text } = menus;
+
     function sendKey(target: Element, key: string, keyCode: number) {
         const init = { key, keyCode, bubbles: true };
         target.dispatchEvent(new KeyboardEvent("keydown", init));
     }
 
-    const { platform, area, available, ids, wait, world, posting, inputValue, verify, rejected } = runtime;
-
-    async function typeSearch(element: HTMLInputElement, search: string, lever: boolean, valid: () => boolean) {
-        if (lever) {
-            for (const [n, character] of [...search].entries()) {
-                if (!valid() || element.value !== [...search].slice(0, n).join("")) {
-                    break;
-                }
-                const init = { bubbles: true, key: character, keyCode: character.toUpperCase().charCodeAt(0) };
-                element.dispatchEvent(new KeyboardEvent("keydown", init));
-                inputValue(element, element.value + character);
-                element.dispatchEvent(
-                    new InputEvent("input", { bubbles: true, data: character, inputType: "insertText" }),
-                );
-                element.dispatchEvent(new KeyboardEvent("keyup", init));
-                await wait(24);
-            }
-        } else {
-            inputValue(element, search);
-            element.dispatchEvent(new InputEvent("input", { bubbles: true, data: search, inputType: "insertText" }));
-        }
-    }
-
-    return async function choose(element: Control, value: string, label: string) {
+    return async function* choose(element: Control, value: string, label: string): MenuInteraction["iterator"] {
         const originalURL = location.href;
-        const place =
-            /^(location( \(city\))?|current location|where are you currently located\?|(?:what is your )?current country of residence\??|country|state|country phone code|state or province)$/i.test(
-                label,
-            );
-        const key = (s: string) => (place ? normalize(s) : s.trim().toLowerCase());
-        const target = key(value);
-        const source = workdaySource(element);
-        const channel = (text: string) => key(text.replace(/^Job advertisement\s+-\s+/i, ""));
-        const city = /^(?:location(?: \(city\))?|current location|where are you currently located\?)$/i.test(label);
-        const lever = city && platform === "Lever" && element.name === "location";
-        const bound = () =>
-            element.parentElement?.querySelector<HTMLInputElement>("input[type=hidden][name=selectedLocation]")?.value;
-        if (lever && bound()) {
-            return false;
-        }
-        const equivalent = (s: string) =>
-            key(s) === target ||
-            (city && target.endsWith(",us") && target.split(",").length === 3 && key(s) + ",us" === target);
-        const search = place && value.includes(",") ? value.slice(0, value.indexOf(",")).trim() : value;
         const identity = ids.get(element);
-        const valid = () =>
-            element.isConnected &&
-            available(element) &&
-            ids.get(element) === identity &&
-            location.href === originalURL &&
-            world.fieldPosting === posting &&
-            area.contains(element);
-        let typed = false;
-
-        async function commit(option: HTMLElement) {
-            const text = option.innerText;
-            const sourceId = source && option.dataset.value;
-            if (source && !sourceId) {
-                return false;
-            }
-            const flag = option.querySelector(".iti__flag")?.classList;
-            const country = flag && Array.from(flag).find((c) => /^iti__[a-z]{2}$/.test(c));
-            const dial = text.match(/\+\d+$/)?.[0];
-            // Require the option handler to commit the value. The search
-            // text alone cannot prove a selection, even for exact matches.
-            if (typed && search === value && element instanceof HTMLInputElement) {
-                inputValue(element, "");
-            }
-            if (lever) {
-                option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-            }
-            if (option.isConnected && (!lever || !bound())) {
-                option.click();
-            }
-            await wait(city ? 260 : 100);
-            const ok = await verify(element, () => {
-                if (sourceId) {
-                    return (
-                        location.href === originalURL &&
-                        element.value === sourceId &&
-                        key(selected(element)) === key(text)
-                    );
-                }
-                if (city) {
-                    return (
-                        (!lever || !!bound()) &&
-                        (equivalent(selected(element)) ||
-                            (equivalent(element.value) && element.getAttribute("aria-expanded") !== "true"))
-                    );
-                }
-                return (
-                    key(selected(element)) === target ||
-                    (!!country &&
-                        !!dial &&
-                        selected(element).trim() === dial &&
-                        !!element.closest(".select__control")?.querySelector(".select__single-value ." + country)) ||
-                    key(element.value) === target ||
-                    (option.isConnected && option.matches("[aria-selected=true]") && key(text) === target)
-                );
-            });
-            if (ok) {
-                ids.delete(element);
-                return true;
-            }
-
+        const name = labelOf(element);
+        const prior = values(element);
+        const lever = menus.lever(element);
+        const source = workdaySource(element);
+        const channel = (s: string) => (source ? s.replace(/^Job advertisement\s+-\s+/i, "") : s);
+        const { queries, matches } = plan(label, channel(value), normalize);
+        const exact = (s: string) => matches(channel(s));
+        let match = exact;
+        if (prior.some(match) || !identity || (lever && menus.hidden(element)?.value)) {
             return false;
         }
-        if (element.getAttribute("aria-expanded") !== "true") {
-            element.focus({ preventScroll: true });
-            if (!menuItems(element).length) {
-                element.click();
-            }
-            if (element instanceof HTMLInputElement && !menuItems(element).length) {
-                sendKey(element, "ArrowDown", 40);
+        let deadline = performance.now() + 5800;
+        let input: HTMLInputElement | undefined;
+        let query = "";
+        let interrupted = false;
+        const active = () => !interrupted;
+        let attempted = false;
+        const events = new AbortController();
+        function takeOver(event: Event) {
+            if (event.isTrusted) {
+                interrupted = true;
             }
         }
-        for (let i = 0; i < (city ? 60 : 24); i++) {
-            if (
-                typed &&
-                element.matches(":disabled,[aria-disabled=true]") &&
-                element.isConnected &&
-                ids.get(element) === identity &&
-                location.href === originalURL &&
-                area.contains(element)
-            ) {
-                await wait(80);
-                continue;
-            }
-            if (!valid() || (element instanceof HTMLInputElement && element.value !== (typed ? search : ""))) {
-                break;
-            }
-            const options = menuItems(element).filter((item) =>
-                source ? channel(item.innerText) === channel(value) : equivalent(item.innerText),
-            );
-            if (options.length > 1) {
-                break;
-            }
-            if (options.length === 1) {
-                const option = options[0];
-                if (!option) {
-                    return false;
-                }
-
-                if (await commit(option)) {
-                    return true;
-                }
-                break;
-            }
-            if (
-                i === 3 &&
-                element instanceof HTMLInputElement &&
-                !element.value &&
-                (city || !menuItems(element).length)
-            ) {
-                await typeSearch(element, search, lever, valid);
-                typed = true;
-            }
-            await wait(80);
+        for (const event of ["beforeinput", "pointerdown", "keydown"]) {
+            document.addEventListener(event, takeOver, { capture: true, signal: events.signal });
         }
-        // A pending lookup can temporarily disable the input. Remove only
-        // this search, never a replacement control or an applicant's edit.
-        if (
-            typed &&
+        const same = () =>
+            active() &&
             element.isConnected &&
             area.contains(element) &&
             location.href === originalURL &&
-            element instanceof HTMLInputElement &&
-            element.value === search &&
-            !selected(element)
-        ) {
-            inputValue(element, "");
-            element.dispatchEvent(new Event("input", { bubbles: true }));
+            world.fieldPosting === posting &&
+            ids.get(element) === identity &&
+            labelOf(element) === name;
+        const busy = () => menus.busy(element);
+        const valid = () =>
+            same() &&
+            available(element) &&
+            !busy() &&
+            performance.now() < deadline &&
+            (!input || (input === searchInput(element) && input.value === query && available(input))) &&
+            JSON.stringify(values(element)) === JSON.stringify(prior);
+        let problem = "";
+        const fail = (message: string) => {
+            problem = message;
+            return false;
+        };
+
+        async function settle(timeout = 1000) {
+            const stable = await menus.settle(
+                element,
+                Math.min(deadline - performance.now(), timeout),
+                () => same() && (!input || input.value === query),
+                query ? 140 : 75,
+                query ? match : undefined,
+            );
+            return stable && valid();
         }
-        if (element.isConnected && area.contains(element) && location.href === originalURL) {
-            sendKey(element, "Escape", 27);
-            element.blur();
-            rejected.add(element);
-            element.addEventListener("input", () => rejected.delete(element), { once: true });
+
+        async function* search(target: HTMLInputElement, phrase: string) {
+            // Lever listens for individual keys. Every character is a new
+            // write, so yield before touching the field again.
+            const parts = lever ? Array.from(phrase) : [phrase];
+            for (const [index, part] of parts.entries()) {
+                yield;
+                if (!valid() || target !== searchInput(element)) {
+                    return false;
+                }
+                const key = { bubbles: true, key: part, keyCode: part.toUpperCase().charCodeAt(0) };
+                if (lever) {
+                    target.dispatchEvent(new KeyboardEvent("keydown", key));
+                    if (!valid()) {
+                        return false;
+                    }
+                }
+                query = index ? query + part : part;
+                inputValue(target, query);
+                target.dispatchEvent(new InputEvent("input", { bubbles: true, data: part, inputType: "insertText" }));
+                if (lever) {
+                    target.dispatchEvent(new KeyboardEvent("keyup", key));
+                    await wait(24);
+                }
+            }
+            return true;
         }
-        return false;
+
+        // A decision can select only the row observed before the pause. A
+        // different search or a late response still needs a full exact match.
+        let unchanged = () => true;
+        async function* recover(
+            moreQueries = false,
+        ): AsyncGenerator<void | MenuSample, HTMLElement | string | undefined, MenuDecision | undefined> {
+            const scope = popup(element);
+            if (
+                !scope ||
+                !valid() ||
+                menus.virtual(element) ||
+                scope.matches("[role=tree],[aria-multiselectable=true]")
+            ) {
+                return;
+            }
+            const rows = menuItems(element);
+            const labels = rows.map(text);
+            if (rows.length > 30 || labels.some((s) => s.length > 160 || exact(s))) {
+                return;
+            }
+            const keys = rows.map((item) => item.dataset.value);
+            const start = performance.now();
+            const decision = yield { labels, searchable: !!input, moreQueries };
+            deadline += Math.min(performance.now() - start, 12000);
+            const current = menuItems(element);
+            if (!valid() || scope !== popup(element)) {
+                return "The list changed. Review this field.";
+            }
+            if (!decision) {
+                return;
+            }
+            if (decision.action === "request_review") {
+                return "Check the choices on the site.";
+            }
+            if (decision.action === "select_option") {
+                const row = rows[decision.index];
+                unchanged = () => {
+                    const live = menuItems(element);
+                    return (
+                        live.length === rows.length &&
+                        live.every(
+                            (node, i) => node === rows[i] && text(node) === labels[i] && node.dataset.value === keys[i],
+                        )
+                    );
+                };
+                if (!row || !unchanged()) {
+                    return "The list changed. Review this field.";
+                }
+                match = (s) => s === labels[decision.index];
+                return row;
+            }
+            if (!input) {
+                return;
+            }
+            if (decision.action === "refine_search" && !current.some((item) => exact(text(item)))) {
+                if (queries.includes(decision.query)) {
+                    return "Check the choices on the site.";
+                }
+                if (!(yield* search(input, decision.query))) {
+                    return "The search changed. Review this field.";
+                }
+            }
+            if (await settle(1400)) {
+                return yield* find(menus, element, exact, valid, settle);
+            }
+            return "No verified match. Choose an option on the site.";
+        }
+
+        try {
+            if (element.getAttribute("aria-expanded") !== "true") {
+                element.focus({ preventScroll: true });
+                if (!menuItems(element).length && same()) {
+                    element.click();
+                }
+                if (element instanceof HTMLInputElement && !menuItems(element).length && same()) {
+                    sendKey(element, "ArrowDown", 40);
+                }
+            }
+            const opened = await settle(280);
+            input = searchInput(element);
+            if ((input && input.value) || !same()) {
+                return false;
+            }
+            let candidate: HTMLElement | string | undefined;
+            const adaptive = runtime.operation.action === "fill" && runtime.operation.adaptive;
+            if (opened && valid() && !(input && menus.virtual(element))) {
+                candidate = yield* find(menus, element, match, valid, settle);
+            }
+            if (!candidate && input) {
+                for (const [index, phrase] of queries.entries()) {
+                    if (busy() && !(await settle()) && busy()) {
+                        break;
+                    }
+                    if (!(yield* search(input, phrase))) {
+                        return false;
+                    }
+                    if (await settle(queries.length === 1 ? 3200 : 1550)) {
+                        candidate = yield* find(menus, element, match, valid, settle);
+                    }
+                    if (adaptive && !candidate && valid()) {
+                        candidate = yield* recover(index < queries.length - 1);
+                    }
+                    if (candidate || !valid()) {
+                        break;
+                    }
+                }
+            } else if (!candidate && !opened && (await settle(1600))) {
+                candidate = yield* find(menus, element, match, valid, settle);
+            }
+            if (adaptive && !input && !candidate && valid()) {
+                candidate = yield* recover();
+            }
+            if (typeof candidate === "string") {
+                return fail(candidate);
+            }
+            if (!candidate) {
+                return fail(
+                    busy()
+                        ? "The list is still loading. Try again."
+                        : "No verified match. Choose an option on the site.",
+                );
+            }
+            const option = candidate;
+            const expected = text(option);
+            const key = option.dataset.value;
+            const scope = popup(element);
+            yield;
+            const current = menuItems(element).filter(
+                (item) => !item.matches("[role=treeitem][aria-expanded]") && (match(text(item)) || exact(text(item))),
+            );
+            if (
+                !valid() ||
+                popup(element) !== scope ||
+                !unchanged() ||
+                current.length !== 1 ||
+                current[0] !== option ||
+                text(option) !== expected ||
+                option.dataset.value !== key ||
+                option.matches("[aria-selected=true]")
+            ) {
+                return fail("The list changed. Review this field.");
+            }
+            const read = receipt(runtime, menus, element, option, match, prior);
+            if (!read) {
+                return fail("Check the selected option on the site.");
+            }
+            // A transient search string cannot serve as a selection receipt.
+            if (input && query && (match(query) || exact(query))) {
+                inputValue(input, "");
+                query = "";
+            }
+            attempted = true;
+            if (lever) {
+                option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+            }
+            if (option.isConnected && (!lever || !menus.hidden(element)?.value)) {
+                option.click();
+            }
+            // Read after the handler and again after rendering. A rollback or
+            // a replacement must never result in a second click.
+            const until = performance.now() + 1200;
+            while (active() && performance.now() < until) {
+                await wait(55);
+                const seen = read();
+                if (seen) {
+                    await wait(180);
+                    if (active() && read() === seen) {
+                        menus.remember(seen, expected);
+                        issues.delete(seen);
+                        rejected.delete(seen);
+                        ids.delete(element);
+                        return true;
+                    }
+                    break;
+                }
+                if (element.matches("[aria-invalid=true]")) {
+                    break;
+                }
+            }
+            return fail("The site did not retain the choice. Check this field.");
+        } finally {
+            events.abort();
+            if (!attempted && same()) {
+                if (
+                    input &&
+                    query &&
+                    input.value === query &&
+                    searchInput(element) === input &&
+                    JSON.stringify(values(element)) === JSON.stringify(prior)
+                ) {
+                    inputValue(input, "");
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+                if (same() && (!input || !input.value) && element.getAttribute("aria-expanded") === "true") {
+                    sendKey(element, "Escape", 27);
+                }
+            }
+            if (problem && same()) {
+                rejected.add(element);
+                issues.set(element, problem);
+                element.addEventListener(
+                    "input",
+                    () => {
+                        issues.delete(element);
+                        rejected.delete(element);
+                    },
+                    { once: true },
+                );
+            }
+        }
     };
 }

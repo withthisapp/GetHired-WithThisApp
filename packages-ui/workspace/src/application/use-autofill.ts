@@ -5,12 +5,14 @@
  * @description Use Autofill
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, useEffectEvent, useCallback } from "react";
+import { useEffect, useLayoutEffect, useState, useEffectEvent } from "react";
 import type { Field } from "@get-hired/career-application";
+import type { Request, Result } from "@get-hired/agent-assistant";
+import type { Details } from "@get-hired/career-profile";
 import type { FormProps } from "./state.ts";
 import type { FieldReview } from "./review.ts";
-import { runBatch } from "./run-batch.ts";
-import { pendingBatch } from "./batch.ts";
+import { measureAutofill, runBatch } from "./run-batch.ts";
+import { batchFields, pendingBatch } from "./batch.ts";
 
 import { useScan } from "./use-scan.ts";
 import { useAdvance } from "./use-advance.ts";
@@ -22,16 +24,17 @@ export function useAutofill({
     assistant,
     answers,
     details,
+    saveDetails,
     refreshDetails,
     busy,
     loading,
     run,
     setAutofilling,
-}: Omit<FormProps, "saveDetails" | "autofilling" | "openDetails">) {
+}: Omit<FormProps, "autofilling" | "openDetails">) {
     const { materials: job, expired, posting, autofill: session, form } = application;
     const version = application.page?.version;
     const jobId = job?.id ?? expired?.id ?? posting?.id;
-    const active = useRef<AbortController | undefined>(undefined);
+    const active = application.formRun;
     const [sources, explain] = useState<string[]>([]);
     const [progress, report] = useState<string | number>("");
     const [stage, setStage] = useState("AI is working");
@@ -49,96 +52,93 @@ export function useAutofill({
     const settings = scan?.settings;
     const automaticJob = application.autoFillJob && !!scan?.platform && !scan.frame;
     const documents = session?.documents ?? ((automaticJob || application.documents) && !scan?.frame);
-    const cancel = useCallback(() => {
-        if (active.current) {
-            active.current.abort();
-            active.current = undefined;
-            assistant.cancel();
-            setAutofilling(false);
-        }
-    }, [assistant, setAutofilling]);
     useLayoutEffect(() => {
         report("");
         warn("");
         explain([]);
-        return cancel;
-    }, [jobId, form, cancel]);
+        return active.cancel;
+    }, [jobId, form, active]);
 
-    async function start(target: Field[], attach = documents, seen = new Set<string>(), remaining = 100) {
-        if (active.current || busy || !details || answers.error || !answers.ready || !scan?.token || !fresh) {
+    async function start(fields: Field[], attach = documents, seen = new Set<string>(), remaining = 100) {
+        if (active.busy || busy || !details || answers.error || !answers.ready || !scan?.token || !fresh) {
             return;
         }
+        const target = batchFields(scan, seen, fields);
         if (target.length > remaining) {
             application.stopAutofill();
             warn("Autofill paused after scanning up to 100 fields. Review this step before restarting.");
             return;
         }
-        const controller = (active.current = new AbortController());
         invalidate();
         report("Checking the form…");
-        setAutofilling(true);
         warn("");
         setStage("Checking application…");
 
-        try {
-            const batch = await runBatch(
-                target,
-                { draft, details, answers: answers.items, update, application, scan, seen, documents: attach },
-                {
-                    run: (input) => assistant.run(input),
-                    begin: application.tracking.begin,
-                    jobId,
-                    signal: controller.signal,
-                    report(message, action) {
-                        if (action === "analyze" || action === "refresh" || action === "letter" || action === "draft") {
-                            setStage("Generating materials");
-                        } else if (action === "batch" || action === "upload" || action === "add") {
-                            setStage("Filling application");
-                        } else {
-                            setStage("AI is working");
-                        }
-                        report(message);
+        await active.execute(async (signal) => {
+            const meter = measureAutofill(assistant, target, session ? application.autofillStats : undefined);
+            try {
+                const batch = await runBatch(
+                    target,
+                    { draft, details, answers: answers.items, update, application, scan, seen, documents: attach },
+                    {
+                        run: meter.run,
+                        begin: application.tracking.begin,
+                        jobId,
+                        signal,
+                        report(message, action) {
+                            if (
+                                action === "analyze" ||
+                                action === "refresh" ||
+                                action === "letter" ||
+                                action === "draft"
+                            ) {
+                                setStage("Generating materials");
+                            } else if (action === "batch" || action === "upload" || action === "add") {
+                                setStage("Filling application");
+                            } else {
+                                setStage("AI is working");
+                            }
+                            report(message);
+                        },
+                        log: (lines) => void setLog((previous) => [...previous, ...lines].slice(-100)),
                     },
-                    log: (lines) => void setLog((previous) => [...previous, ...lines].slice(-100)),
-                },
-            );
-            controller.signal.throwIfAborted();
-            if (batch.paused) {
-                application.stopAutofill();
-                report("");
-                warn(batch.reason);
-                return;
+                );
+                signal.throwIfAborted();
+                if (batch.paused) {
+                    application.stopAutofill(meter.snapshot());
+                    report("");
+                    warn(batch.reason);
+                    return;
+                }
+                const { result } = batch;
+                explain((previous) => [...previous, ...result.reasons].slice(-100));
+                report(result.filled || "");
+                warn(
+                    result.issue ||
+                        (batch.local
+                            ? "Local autofill only. Save or unlock your OpenAI API key for Luna and Sol."
+                            : ""),
+                );
+                if (result.issue) {
+                    seen.add("review");
+                }
+                application.startAutofill(
+                    {
+                        seen,
+                        remaining: remaining - target.length,
+                        documents: attach,
+                        frame: scan.frame,
+                    },
+                    meter.snapshot(),
+                );
+            } catch {
+                if (!signal.aborted) {
+                    application.stopAutofill(meter.snapshot());
+                    report("");
+                    warn("Could not finish autofill. Check the site before trying again.");
+                }
             }
-            const { result } = batch;
-            explain((previous) => [...previous, ...result.reasons].slice(-100));
-            report(result.filled || "");
-            warn(
-                result.issue ||
-                    (batch.local ? "Local autofill only. Save or unlock your OpenAI API key for Luna and Sol." : ""),
-            );
-            if (result.issue) {
-                seen.add("review");
-            }
-            application.startAutofill(
-                result.jobId,
-                seen,
-                remaining - target.length,
-                (session?.filled ?? 0) + result.filled,
-                attach,
-                scan.frame,
-            );
-        } catch {
-            if (!controller.signal.aborted) {
-                application.stopAutofill();
-                report("");
-                warn("Could not finish autofill. Check the site before trying again.");
-            }
-        } finally {
-            if (active.current === controller) {
-                active.current = undefined;
-                setAutofilling(false);
-            }
-        }
+        }, setAutofilling);
     }
     const automaticStart = !!(
         application.canStart &&
@@ -187,10 +187,13 @@ export function useAutofill({
         scan,
         active,
         assistant,
+        application,
         report,
         warn,
         enabled:
             fresh &&
+            application.tracking.ready &&
+            !application.tracking.duplicate &&
             (!!settings?.autoNext || automaticJob) &&
             !busy &&
             !loading &&
@@ -198,26 +201,30 @@ export function useAutofill({
     });
 
     async function applyEdits(edited: FieldReview["prepared"]) {
-        if (active.current || busy) {
+        if (active.busy || busy) {
             return;
         }
-        const controller = (active.current = new AbortController());
         setStage("Filling application");
         report("Filling your answers…");
-        setAutofilling(true);
         let filled = 0;
-        try {
+        await active.execute(async (signal) => {
             for (const { field, value, plan, policy } of edited) {
-                if (controller.signal.aborted || plan.blocked) {
+                if (plan.blocked) {
                     return;
                 }
-                const result = await run({
-                    action: "fill",
-                    id: field.id,
-                    value,
-                    confirmed: policy.review ? true : undefined,
-                    ...plan.save,
-                });
+                const result = await run(
+                    {
+                        action: "fill",
+                        id: field.id,
+                        value,
+                        confirmed: policy.review ? true : undefined,
+                        ...plan.save,
+                    },
+                    signal,
+                );
+                if (signal.aborted) {
+                    return;
+                }
                 if (result.kind !== "filled") {
                     application.stopAutofill();
                     break;
@@ -228,16 +235,46 @@ export function useAutofill({
                     break;
                 }
             }
-            if (controller.signal.aborted) {
+            report(filled + " of " + edited.length + " answers filled. Check the site.");
+        }, setAutofilling);
+    }
+
+    function saveCountry(data: Details, values: Extract<Request, { action: "batch" }>["values"]) {
+        if (busy || active.busy || !job) {
+            return;
+        }
+        setStage("Saving country preferences");
+        report("");
+        return active.execute(async (signal) => {
+            const saved = await saveDetails(data).catch(() => false);
+            if (signal.aborted) {
                 return;
             }
-            report(filled + " of " + edited.length + " answers filled. Check the site.");
-        } finally {
-            if (active.current === controller) {
-                active.current = undefined;
-                setAutofilling(false);
+            if (!saved) {
+                return void warn("Could not save. Check My details.");
             }
+            warn("");
+            if (values.length) {
+                setStage("Filling application");
+                await run({ action: "batch", jobId: job.id, values }, signal);
+            } else {
+                report("Country preferences saved. Check remaining questions.");
+            }
+        }, setAutofilling);
+    }
+
+    async function runAction(request: Request): Promise<Result> {
+        if (!["fill", "batch", "add", "upload", "letter"].includes(request.action)) {
+            return run(request);
         }
+        if (busy || active.busy) {
+            return { kind: "error", message: "Wait for the current action to finish." };
+        }
+        setStage(request.action === "upload" || request.action === "letter" ? "Attaching PDF" : "Filling application");
+        report("");
+        warn("");
+        const result = await active.execute((signal) => run(request, signal), setAutofilling);
+        return result ?? { kind: "error", message: "Wait for the current action to finish." };
     }
 
     return {
@@ -253,8 +290,9 @@ export function useAutofill({
         log,
         jobId,
         applyEdits,
+        run: runAction,
         start,
-        cancel,
+        saveCountry,
         report,
         warn,
     };

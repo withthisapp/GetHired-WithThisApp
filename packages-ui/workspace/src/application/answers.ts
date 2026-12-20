@@ -46,7 +46,7 @@ export async function fillChoices(
         if (!key) {
             continue;
         }
-        const result = await request({ action: "option", id: field.id }, "Luna is checking menu choices…");
+        const result = await request({ action: "option", id: field.id, preferred: key }, "Checking menu choices…");
         const value = result.kind === "categories" ? result.choices[key] : "";
         if (
             value &&

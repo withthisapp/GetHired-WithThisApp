@@ -36,6 +36,7 @@ import {
     planApplication,
     matchFields,
     matchOption,
+    menuRecovery,
     runAssistant,
     writeWithEvidence,
 } from "../src/service.ts";
@@ -113,6 +114,35 @@ test("history dates use the requested month format and never invent an end date"
     assert.equal(historyValue({ ...date, label: "End date" }, entry), "");
     assert.equal(historyValue({ ...date, label: "Start month" }, entry), "03");
     assert.equal(historyValue({ ...date, label: "Start year" }, entry), "2022");
+});
+
+test("exact history columns resolve per row and only ambiguous columns reach Luna", async (t) => {
+    const entry = { ...applicationHistory(profile)[0]!, kind: "education" as const, start: "2021-09", end: "2025-06" };
+    const columns = ["School", "Degree", "Start month", "Start year", "End month", "End year"].map((label) => ({
+        ...field,
+        section: entry.kind,
+        id: label,
+        label,
+    }));
+    const batches: string[][] = [];
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        const input = JSON.parse(JSON.parse(String(init.body)).input);
+        batches.push(input.map((item: Field) => item.label));
+        return Response.json({ answers: [] });
+    });
+    await matchFields(client, columns);
+    assert.equal(batches.length, 0);
+    assert.deepEqual(
+        columns.map((c) => historyValue(c, entry)),
+        ["Example", "Engineer", "09", "2021", "06", "2025"],
+    );
+    await matchFields(client, [
+        ...columns,
+        { ...columns[0]!, id: "extra", help: "City of the institution" },
+        { ...columns[0]!, id: "protected", help: "Name of sponsoring institution" },
+        { ...field, id: "other", label: "Institution", section: "work" },
+    ]);
+    assert.deepEqual(batches, [["School", "Institution"]]);
 });
 
 test("Luna can pause a guest step but cannot select a different action, disclose protected controls or enable upload", async (t) => {
@@ -213,6 +243,43 @@ test("field decisions scope memory, suppress conditional follow-ups and remap ca
     assert.equal(fetch.mock.callCount(), 2);
 });
 
+test("repeated history columns share one classification across batches and resolve their own rows", async (t) => {
+    const rows: Field[] = Array.from({ length: 9 }, (_, row) => ({
+        ...field,
+        id: "row" + row,
+        label: "Institution",
+        section: "work",
+        row,
+    }));
+    const entry = applicationHistory(profile)[0]!;
+    const history = rows.map(({ id }) => ({ ...entry, organization: "Employer " + id }));
+    const requests: string[][] = [];
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        requests.push(body.questions.map((q: { name: string }) => q.name));
+        return Response.json({
+            answers: [
+                { name: "f0", type: "choice", choice: "organization", confidence: 0.99 },
+                { name: "f1", type: "choice", choice: "location", confidence: 0.99 },
+            ],
+        });
+    });
+    const result = await matchFields(client, [
+        ...rows,
+        { ...rows[0]!, id: "city", help: "City of the institution" },
+        { ...rows[0]!, id: "protected", hint: "bank" },
+    ]);
+    assert.deepEqual(requests, [["f0", "f1"]]);
+    assert.equal(result.decisions?.city?.column, "location");
+    assert.equal(result.matches.protected, undefined);
+    assert.notEqual(result.decisions?.row0, result.decisions?.row8);
+    for (const row of rows) {
+        const input = { ...row, decision: result.decisions?.[row.id] };
+        const item = suggestField(input, result.matches[row.id], undefined, {}, [], undefined, {}, history);
+        assert.equal(item.value, "Employer " + row.id);
+    }
+});
+
 test("entry requires independent agreement on page stage and button intent", async (t) => {
     const input = flowInput("open_application", { link: "Application", job: true });
     let stage = 0.99,
@@ -276,6 +343,54 @@ test("form decisions exclude sensitive fields and fail closed on low confidence 
     assert.deepEqual(await match(), { kind: "matches", matches: { test: "manual" } });
 });
 
+test("an explicit rejected source cannot authorize a profile value or leak the rejected text", async (t) => {
+    const calls: UsageEvent[] = [];
+    const measured = { ...client, record: (event: UsageEvent) => calls.push(event) };
+    const category = { name: "f0", type: "choice", choice: "phone", confidence: 0.99 };
+    const source = { ...category, name: "source0", choice: "profile_detail" };
+    let sources = [source];
+    t.mock.method(globalThis, "fetch", async () => Response.json({ answers: [category, ...sources] }));
+    for (const [reason, entries] of [
+        ["low_confidence", [{ ...source, confidence: 0.23 }]],
+        ["duplicate", [source, source]],
+        ["not_offered", [{ ...source, choice: "private response" }]],
+    ] as const) {
+        sources = [...entries];
+        assert.deepEqual((await matchFields(measured, [field])).matches, { test: "ask" });
+        const details = calls.at(-1)?.decisions;
+        assert.equal(details?.find((d) => d.slot === "f0")?.reason, "source_rejected");
+        assert.equal(details?.find((d) => d.slot === "source0")?.reason, reason);
+        assert.doesNotMatch(JSON.stringify(details), /private response|Preferred contact number/i);
+    }
+    sources = [source];
+    assert.deepEqual((await matchFields(measured, [field])).matches, { test: "phone" });
+});
+
+test("a saved-answer comparison cannot supply a missing field decision on another request", async (t) => {
+    const calls: UsageEvent[] = [];
+    const measured = { ...client, record: (event: UsageEvent) => calls.push(event) };
+    const saved = { id: "memory-id", question: "What is your notice period?" };
+    const next = { ...field, label: "How much notice must you give?" };
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        const [first] = JSON.parse(String(init.body)).questions;
+        return Response.json({
+            answers:
+                first.name === "f0"
+                    ? []
+                    : [
+                          { name: "f0", type: "choice", choice: "phone", confidence: 1 },
+                          { name: first.name, type: "choice", choice: "different", confidence: 0.98 },
+                      ],
+        });
+    });
+    assert.deepEqual((await matchFields(measured, [next], [saved])).matches, { test: "manual" });
+    assert.deepEqual(
+        calls.map((c) => c.decisions?.[0]?.reason),
+        ["missing", "different"],
+    );
+    assert.doesNotMatch(JSON.stringify(calls), /memory-id|phone|notice/i);
+});
+
 test("only equivalent shared question labels reach Luna and Sol, and Sol can veto reuse", async (t) => {
     const saved = { id: "local-id", question: "What is your notice period?", answer: "Private answer", review: false };
     const next = { ...field, label: "How much notice must you give?" };
@@ -322,6 +437,10 @@ test("only equivalent shared question labels reach Luna and Sol, and Sol can vet
     assert.equal(reuse.canBatch(saved.answer, saved, undefined, true), true);
     assert.equal(reuse.canBatch(saved.answer, saved, undefined, false), false);
     assert.equal(reuse.canBatch(saved.answer, { ...saved, jobId: "different" }, undefined, true), false);
+    // Only the first field received approval to reuse the saved answer.
+    const repeated = await matchFields(client, [next, { ...next, id: "second" }], [saved]);
+    assert.deepEqual(repeated.matches.test, { answerId: saved.id });
+    assert.equal(repeated.matches.second, "manual");
     category = "manual";
     assert.deepEqual((await decide()).matches, match.matches);
     confidence = 0.8;
@@ -827,6 +946,71 @@ test("sensitive fields require individual confirmation and declarations stay man
         await assert.rejects(fill(true), AssistantError);
     }
     assert.equal(writes, 1);
+});
+
+test("a known Workday channel resolves locally and duplicate channels never go to a tie breaker", async (t) => {
+    const remote = t.mock.method(globalThis, "fetch", async () => {
+        throw new Error("unexpected model call");
+    });
+    const text = "Job advertisement - LinkedIn";
+    const menu = {
+        ...field,
+        kind: "select",
+        label: "How did you hear about us?",
+        custom: true,
+        options: [{ text, value: "channel-1" }],
+    };
+    const resolve = () =>
+        runAssistant(
+            client,
+            { action: "option", id: menu.id, preferred: "LinkedIn" },
+            { inspectFields: async () => ({ fields: [menu], add: [] }), readJob: async () => null },
+            () => profile,
+        );
+    assert.deepEqual(await resolve(), { kind: "categories", choices: { LinkedIn: text } });
+    menu.options.push({ text: "LinkedIn", value: "channel-2" });
+    assert.deepEqual(await resolve(), { kind: "categories", choices: {} });
+    assert.equal(remote.mock.callCount(), 0);
+});
+
+test("menu recovery hides identifying tokens and exposes only locally admissible actions", async (t) => {
+    const school = { ...field, label: "School", kind: "select", control: "combobox" as const, custom: true };
+    const value = "University of Illinois Urbana-Champaign";
+    const match = "University of Illinois at Urbana-Champaign";
+    const other = "University of Illinois Chicago";
+    const sample = { labels: [other, match], searchable: true };
+    const resolve = menuRecovery(school, value, sample);
+    assert.ok(resolve);
+    let choice = "select_option",
+        confidence = 0.99;
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+        assert.doesNotMatch(String(init.body), /Illinois|Chicago|Urbana|Champaign|UIUC/i);
+        return Response.json({ answers: [{ type: "choice", name: "recovery", choice, confidence }] });
+    });
+    const events: UsageEvent[] = [];
+    const measured = { ...client, record: (event: UsageEvent) => events.push(event) };
+    assert.deepEqual(await resolve(measured), { action: "select_option", index: 1 });
+    confidence = 0.84;
+    assert.deepEqual(await resolve(measured), { action: "request_review" });
+    assert.deepEqual(events[1]?.decisions, [
+        { slot: "recovery", fieldIds: [field.id], choice: "select_option", confidence: 0.84, reason: "low_confidence" },
+    ]);
+    confidence = 1;
+    const incomplete = menuRecovery(school, value, { labels: [other], searchable: true });
+    assert.ok(incomplete);
+    assert.deepEqual(await incomplete(client), { action: "request_review" });
+    choice = "search_campus";
+    assert.deepEqual(await incomplete(measured), { action: "refine_search", query: "Urbana Champaign" });
+    choice = "wait";
+    assert.deepEqual(await incomplete(client), { action: "wait" });
+    choice = "submit";
+    assert.deepEqual(await resolve(measured), { action: "request_review" });
+    assert.equal(events.at(-1)?.decisions?.[0]?.reason, "not_offered");
+    assert.doesNotMatch(JSON.stringify(events), /Illinois|Chicago|Urbana|Champaign|submit/i);
+    assert.equal(menuRecovery(school, value, { labels: [match, match], searchable: true }), undefined);
+    assert.equal(menuRecovery(school, value, { labels: [other], searchable: true, moreQueries: true }), undefined);
+    assert.equal(menuRecovery({ ...school, group: "Consent" }, value, sample), undefined);
+    assert.equal(menuRecovery({ ...school, questionnaire: true }, value, sample), undefined);
 });
 
 test("public choice matching keeps only unique high-confidence categories", async (t) => {

@@ -9,7 +9,9 @@ import { contactLimit } from "@get-hired/career-profile";
 import { defaultLifetime, memoryIssue, questionKey, type SavedAnswer } from "@get-hired/career-profile/answers";
 import {
     contactMapping,
+    contextKind,
     direct,
+    historyColumn,
     jobPreference,
     jobQuestion,
     localMapping,
@@ -170,6 +172,7 @@ export function memoryTarget(
 export function savedForField(field: Field, answers: SavedAnswer[], jobId?: string, mapping?: Mapping, job?: Context) {
     const contact = contactMapping(mapping);
     if (
+        field.appendable ||
         questionnaireField(field) ||
         mapping === "manual" ||
         dependent(field) ||
@@ -212,6 +215,22 @@ export function savedForField(field: Field, answers: SavedAnswer[], jobId?: stri
     return undefined;
 }
 
+// Only complete choices can rule out other answers. A searchable or
+// virtualized menu may be showing just the first two results.
+export function unmappedYesNo(field: Field) {
+    return (
+        field.kind === "select" &&
+        (field.control === "radio" || (field.control === "dropdown" && !field.custom)) &&
+        !field.virtual &&
+        !field.section &&
+        !field.questionnaire &&
+        !contextKind(field) &&
+        !localMapping(field) &&
+        field.options.length === 2 &&
+        ["yes", "no"].every((answer) => field.options.some((o) => o.text.trim().toLowerCase() === answer))
+    );
+}
+
 export function memoryAdvice(field: Field, mapping?: Mapping) {
     const contact = contactMapping(mapping);
     const decision = field.decision;
@@ -226,7 +245,7 @@ export function memoryAdvice(field: Field, mapping?: Mapping) {
         contact === "referrer" ||
         decision?.scope === "job" ||
         decision?.scope === "dependent" ||
-        (!decision?.scope && field.kind === "textarea" && (!mapping || mapping === "ask"))
+        (!decision?.scope && (!mapping || mapping === "ask") && (field.kind === "textarea" || unmappedYesNo(field)))
     ) {
         scope = "job";
     } else if (
@@ -303,6 +322,9 @@ export function automaticMemory(
 export function fieldPolicy(field: Field, match?: Mapping) {
     const local = localMapping(field);
     const fixed = direct(field, local);
+    // Instructions or a surrounding question may change what a familiar
+    // history label means. Leave those fields eligible for classification.
+    const knownColumn = !field.help && !field.group && historyColumn(field);
     let mapping: Mapping | undefined;
     if (questionnaireField(field) && privacy(field) !== "manual") {
         mapping = "ask";
@@ -328,7 +350,7 @@ export function fieldPolicy(field: Field, match?: Mapping) {
     const allowAI = !field.section && !protectedField && !manual && !fixed;
     const allowDraft = allowAI && field.kind !== "select" && (mapping === "question" || !mapping);
     const memoryScopes: Remember[] = [];
-    if (!questionnaireField(field) && !field.section && !manual && !skill && !dependent(field)) {
+    if (!field.appendable && !questionnaireField(field) && !field.section && !manual && !skill && !dependent(field)) {
         if (contact) {
             memoryScopes.push(contact);
             if (jobPreference(contact)) {
@@ -353,7 +375,16 @@ export function fieldPolicy(field: Field, match?: Mapping) {
     }
     const limit = Math.min(5000, field.limit ?? 5000);
     function valid(value: string) {
-        return !!value.trim() && value.length <= limit;
+        if (!value.trim() || value.length > limit) {
+            return false;
+        }
+        if (field.kind === "select") {
+            if (!field.custom) {
+                return field.options.filter((option) => option.text === value).length === 1;
+            }
+            return !!suggestedValue(field, value);
+        }
+        return suggestedValue(field, value) === value.trim();
     }
     return {
         mapping,
@@ -363,10 +394,12 @@ export function fieldPolicy(field: Field, match?: Mapping) {
         review,
         memoryScopes,
         allowMatch:
+            !field.appendable &&
             !questionnaireField(field) &&
             mapping !== "question" &&
             !match &&
             !fixed &&
+            !knownColumn &&
             !protectedField &&
             !skill &&
             !field.decision &&
@@ -410,6 +443,7 @@ export function fieldPolicy(field: Field, match?: Mapping) {
             // exact answer. Unmatched values still require an explicit edit.
             return (
                 (mapping !== "ask" || (!!saved && questionKey(saved.question) === questionKey(field.label))) &&
+                !field.appendable &&
                 !manual &&
                 !review &&
                 !pending &&

@@ -6,14 +6,28 @@
  */
 
 import type { FlowPlan, Request, Result } from "@get-hired/agent-assistant";
-import { contextKind, suggestField, type Field, type Materials, type Posting } from "@get-hired/career-application";
-import type { Details } from "@get-hired/career-profile";
+import {
+    comparisonKind,
+    contextKind,
+    recoveryTopic,
+    semanticCandidate,
+    suggestField,
+    unmappedYesNo,
+    type Field,
+    type Materials,
+    type Posting,
+} from "@get-hired/career-application";
+import { applicationFields, type ApplicationKey, type Details } from "@get-hired/career-profile";
 import { batchValue } from "./review.ts";
 import type { SavedAnswer } from "@get-hired/career-profile/answers";
 import type { Scan, PanelDraft, UpdateDraft } from "./state.ts";
 
 import { pendingRows, pendingUpload, emptyResume } from "./batch.ts";
 import { answerQuestions, fillChoices, dynamicSource, type AutofillRequest } from "./answers.ts";
+
+const profileKeys = Object.keys(applicationFields) as ApplicationKey[];
+const binaryAnswer = (value?: string) => /^(yes|no)$/i.test(value?.trim() ?? "");
+
 export async function autofill(
     fields: Field[],
     {
@@ -81,7 +95,7 @@ export async function autofill(
             return;
         }
         const result = await request(
-            { action: "batch", jobId: job?.id, values },
+            { action: "batch", jobId: job?.id, values, adaptive: plan.local ? undefined : true },
             source && !job && plan.prepare
                 ? "Filling contact details while preparing the resume…"
                 : "Filling empty fields…",
@@ -103,7 +117,7 @@ export async function autofill(
                 : "The form changed or rejected a value. Review the remaining fields.";
     }
     async function fillReady(target: Field[]) {
-        const ready = target.flatMap((field) => {
+        const ready = target.flatMap<Extract<Request, { action: "batch" }>["values"][number]>((field) => {
             if (attempted.has(field.id)) {
                 return [];
             }
@@ -113,6 +127,24 @@ export async function autofill(
             }
             const entry = batchValue(item, scan.settings?.reuse);
             if (!entry) {
+                if (
+                    !plan.local &&
+                    !item.value &&
+                    !item.saved &&
+                    !item.rule &&
+                    field.control === "dropdown" &&
+                    field.options.length &&
+                    field.options.length <= 30 &&
+                    recoveryTopic(field)
+                ) {
+                    // Resolve the intended value without treating a missing
+                    // menu label as permission to write it.
+                    const intended = resolve({ ...field, options: [], custom: true });
+                    if (intended.policy.canBatch(intended.value)) {
+                        attempted.add(field.id);
+                        return { id: field.id, value: intended.value, resolveOption: true };
+                    }
+                }
                 return [];
             }
             attempted.add(field.id);
@@ -137,9 +169,35 @@ export async function autofill(
     const unavailable = !!source && !job;
     // Resolve job/company overrides after preparation and before any model
     // classification. Re-read the memory version in the desktop on every write.
-    const pending = eligible.filter(
-        (f) => (!immediate.includes(f) || (!plan.local && job && contextKind(f))) && !resolve(f).saved,
-    );
+    const pending = eligible.filter((field) => {
+        if (immediate.includes(field) && (plan.local || !job || !contextKind(field))) {
+            return false;
+        }
+        const item = resolve(field);
+        if (item.saved) {
+            return false;
+        }
+        // A classifier can route a fact but cannot invent a Yes/No answer.
+        // Check possible sources locally without selecting one. Explicit
+        // matching remains available when the applicant wants guidance.
+        if (!unmappedYesNo(field) || item.value || item.rule) {
+            return true;
+        }
+        if (
+            scan.settings?.reuse !== false &&
+            answers.some(
+                (a) =>
+                    binaryAnswer(a.answer) &&
+                    semanticCandidate(a) &&
+                    comparisonKind(field, a.question) === "equivalent",
+            )
+        ) {
+            return true;
+        }
+        // Numeric option IDs such as 1 and 0 are not evidence of a Yes/No
+        // preference, even when a profile quantity happens to match an ID.
+        return profileKeys.some((key) => binaryAnswer(details[key]));
+    });
     await fillReady(eligible.filter((f) => !pending.includes(f) && (!unavailable || !!f.section)));
 
     for (const { key, button, count } of pendingRows(scan, seen, job?.history)) {
@@ -236,5 +294,5 @@ export async function autofill(
             accept(await request({ action: "load", jobId: job.id }, "Updating job materials…"));
         }
     }
-    return { filled, reasons, attached, issue, jobId: job?.id ?? source?.id ?? "" };
+    return { filled, reasons, attached, issue };
 }

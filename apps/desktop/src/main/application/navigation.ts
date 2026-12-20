@@ -6,11 +6,11 @@
  */
 
 import type { WebContents } from "electron";
-import type { Field } from "@get-hired/career-application";
+import { localMapping, privacy, type Field } from "@get-hired/career-application";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { UsageEvent } from "@get-hired/agent-settings";
 import { redact, type FlowPlan, type Request, type Result } from "@get-hired/agent-assistant";
-import { flowInput, planApplication, AssistantError, stale } from "@get-hired/agent-assistant/service";
+import { fillPlan, flowInput, planApplication, AssistantError, stale } from "@get-hired/agent-assistant/service";
 import type { Preparation } from "../preparation.ts";
 import type { Pool } from "../pool.ts";
 import { applicationSite, identify, postingFor } from "../postings.ts";
@@ -39,6 +39,47 @@ export function sourceChannel(url: string, referrer = "") {
 }
 
 type Navigation = Extract<Request, { action: "open" | "plan" | "next" }>;
+type Approval = { plan: FlowPlan; allowed: Set<string> };
+
+function hasContactInput(fields: Field[]) {
+    return fields.some((field) => {
+        if (field.siteOnly || field.appendable || !["text", "email", "tel"].includes(field.kind)) {
+            return false;
+        }
+        // Require a recognizable label, independent of the site's autocomplete hint.
+        const contact = localMapping({ ...field, autocomplete: "" });
+        return !!contact && ["firstName", "lastName", "preferredName", "fullName", "email", "phone"].includes(contact);
+    });
+}
+
+// Reuse a step decision only as its approved work shrinks. A country or
+// region selector can reveal the next address fields in the same group.
+function fillControls(fields: Field[]) {
+    const current = new Set<string>();
+    const dependents = new Set<string>();
+    for (const field of fields) {
+        const { kind, group, label, id } = field;
+        let key = id;
+        if (!privacy(field) && !field.section && !field.questionnaire && !field.appendable && !field.unverified) {
+            const address = (kind === "select" || kind === "text") && localMapping({ ...field, autocomplete: "" });
+            const location = (part: string) => JSON.stringify(["address", group, part]);
+            if (address === "country" || address === "region" || address === "city") {
+                key = location(address);
+                if (kind === "select" && address !== "city") {
+                    dependents.add(location("city"));
+                    if (address === "country") {
+                        dependents.add(location("region"));
+                    }
+                }
+            } else {
+                key = JSON.stringify([kind, redact(label), group && redact(group), field.required, field.autocomplete]);
+            }
+        }
+        // A new duplicate is a new question. Keep protected controls opaque.
+        current.add(current.has(key) ? id : key);
+    }
+    return { current: [...current], allowed: new Set([...current, ...dependents]) };
+}
 
 export function createNavigation(
     pool: Pool,
@@ -48,7 +89,7 @@ export function createNavigation(
     sources: WeakMap<WebContents, { url: string; source: string }>,
 ) {
     const guestLinks = new WeakMap<WebContents, { jobId: string; url: string }>();
-    const plans = new WeakMap<WebContents, { document: string; cache: Map<string, FlowPlan> }>();
+    const plans = new WeakMap<WebContents, { document: string; cache: Map<string, Approval> }>();
 
     return async function navigate(
         request: Navigation,
@@ -60,7 +101,12 @@ export function createNavigation(
         const url = page.getURL();
         const host = new URL(url).hostname;
         const client = { signal: controller.signal, record, check };
-        async function decide(input: ReturnType<typeof flowInput>, scope: string): Promise<FlowPlan> {
+        async function decide(
+            input: ReturnType<typeof flowInput>,
+            scope: string,
+            fields: Field[] = [],
+            editableDocument?: string,
+        ): Promise<FlowPlan> {
             const apiKey = await key();
             check();
             if (!apiKey) {
@@ -73,17 +119,46 @@ export function createNavigation(
                     local: true,
                 };
             }
-            const document = preparation.snapshot(page)?.document;
-            if (!document) {
+            const snapshot = preparation.snapshot(page);
+            if (!snapshot?.document) {
                 throw new AssistantError(stale);
             }
-            const prior = plans.get(page);
-            const cache = prior?.document === document ? prior.cache : new Map<string, FlowPlan>();
-            const fingerprint = JSON.stringify([url, scope, input]);
-            const cached = cache.get(fingerprint);
-            if (cached) {
-                return cached;
+            const { document, kind, signedIn, posting } = snapshot;
+            // This proof belongs to one live scan. Never grant a cached
+            // approval to a later step or disable adaptive field matching.
+            if (
+                input.candidate === "fill_fields" &&
+                editableDocument === document &&
+                kind === "application" &&
+                !snapshot.frame &&
+                applicationSite(url) &&
+                input.platform &&
+                !input.upload &&
+                !fields.some((field) => field.unverified || field.questionnaire || field.kind === "file") &&
+                hasContactInput(fields)
+            ) {
+                return fillPlan(input);
             }
+            const prior = plans.get(page);
+            const cache = prior?.document === document ? prior.cache : new Map<string, Approval>();
+            const fill = input.candidate === "fill_fields";
+            const stage = fill ? { ...input, fields: input.fields.length > 0, canAnswer: undefined } : input;
+            const fingerprint = JSON.stringify([url, scope, kind, signedIn, posting?.id, stage]);
+            const { current, allowed } = fillControls(fields);
+            const cached = cache.get(fingerprint);
+            if (cached && !fill) {
+                return cached.plan;
+            }
+            if (
+                cached &&
+                (!input.canAnswer || cached.plan.answer) &&
+                current.every((control) => cached.allowed.has(control))
+            ) {
+                const plan = { ...cached.plan, answer: input.canAnswer };
+                cache.set(fingerprint, { plan, allowed });
+                return plan;
+            }
+            cache.delete(fingerprint);
             const result = await pool.run({ label: "Plan application step", priority: 0, controller }, (ticket) =>
                 planApplication({ ...client, ...ticket, key: apiKey }, input),
             );
@@ -95,7 +170,7 @@ export function createNavigation(
                 cache.clear();
             }
             if (result.action === input.candidate) {
-                cache.set(fingerprint, result);
+                cache.set(fingerprint, { plan: result, allowed });
             }
             plans.set(page, { document, cache });
             return result;
@@ -174,7 +249,13 @@ export function createNavigation(
             job: !next && request.job,
             upload: !next && !!scan.resume && (prefs.upload || (request.job && request.documents)),
         });
-        const plan = await decide(input, scan.step);
+        const scope = JSON.stringify([scan.step, scan.frame, scan.heading, scan.blocked, scan.nextLabel]);
+        const plan = await decide(
+            input,
+            scope,
+            next ? [] : scan.fields,
+            scan.frame ? undefined : scan.editableDocument,
+        );
         check();
         if (next) {
             if (

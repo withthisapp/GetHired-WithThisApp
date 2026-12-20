@@ -43,7 +43,7 @@ export interface FormProps {
     refreshDetails: ContactInfo["load"];
     busy: boolean;
     loading: boolean;
-    run(request: Request): Promise<Result>;
+    run(request: Request, signal?: AbortSignal): Promise<Result>;
     openDetails(): void;
 }
 

@@ -38,6 +38,37 @@ app.whenReady().then(() => {
                     this.form.elements[1].files[0]?.type === 'application/pdf') this.form.innerHTML=document.querySelector('template').innerHTML">Next</button>
                 </form><template><h2>Step 2 of 2</h2><input aria-label="Notice period">
                 <button type="submit" onclick="this.remove()">Submit application</button></template>`,
+            "https://boards.greenhouse.io/playground/campus": `<form id="application_form">
+                <div class="select__control"><input class="select__input" role="combobox" aria-label="Campus"
+                    aria-required="true" aria-expanded="false" aria-controls="campuses"
+                    onkeydown="if (event.isTrusted && event.key==='ArrowDown') {
+                        this.setAttribute('aria-expanded','true'); document.querySelector('#campuses').hidden=false
+                    }"><span class="select__single-value"></span></div></form>
+                <div role="listbox" id="campuses" hidden><div class="select__option" role="option"
+                    onclick="document.querySelector('.select__single-value').textContent=this.textContent;
+                        document.querySelector('input').setAttribute('aria-expanded','false');
+                        this.parentElement.hidden=true">West</div></div>`,
+            "https://jobs.lever.co/playground/apply": `<form data-qa="application-form">
+                <div class="location-input"><input name="location" aria-label="Location" required
+                    onkeyup="if (event.key.length===1) this.dataset.keys=(this.dataset.keys||'')+event.key;
+                        if (this.dataset.keys==='Chicago') setTimeout(() => {
+                            document.querySelector('.dropdown-location').textContent='Chicago'
+                        }, 450)">
+                <input type="hidden" name="selectedLocation">
+                <div class="dropdown-results"><div class="dropdown-location"
+                    onmousedown="document.querySelector('[name=location]').value=this.textContent;
+                        document.querySelector('[name=selectedLocation]').value='chicago-il';
+                        this.parentElement.hidden=true">Popular city</div></div></div></form>`,
+            "https://example.myworkdayjobs.com/playground/source": `<div data-automation-id="jobApplicationPage">
+                <button type="button" name="source" role="combobox" aria-label="How did you hear about us?"
+                    aria-required="true" aria-controls="channels" aria-expanded="false" aria-haspopup="listbox"
+                    onclick="this.setAttribute('aria-expanded','true'); document.querySelector('#channels').hidden=false">Select one</button>
+                <div role="listbox" id="channels" hidden>
+                    <div role="option" data-value="other">Other</div>
+                    <div role="option" data-value="linkedin-23" onclick="const box=document.querySelector('[name=source]');
+                        box.value=this.dataset.value; box.textContent=this.textContent;
+                        box.setAttribute('aria-expanded','false'); this.parentElement.hidden=true">Job advertisement - LinkedIn</div>
+                </div></div>`,
             "https://example.myworkdayjobs.com/job/Engineer_R42":
                 '<h1>Engineer</h1><div data-automation-id="jobPostingDescription">' +
                 "Requirements: " +

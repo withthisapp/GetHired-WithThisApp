@@ -38,6 +38,8 @@ export function watchEdit(runtime: ControlRuntime, control: InspectedControl, pr
         !protect ||
         section ||
         custom ||
+        element instanceof HTMLDivElement ||
+        (element instanceof HTMLSelectElement && element.multiple) ||
         (toggle && !radios.length) ||
         protect({ label, hint, siteOnly, ...meta })
     ) {

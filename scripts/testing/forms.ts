@@ -255,6 +255,12 @@ export async function checkApplication(session: Session) {
         await panel.getByLabel("First name", { exact: true }).filter({ visible: true }).fill("Manual edit");
         await panel.getByText("Start autofill", { exact: true }).click();
         await panel.getByText(/2 fields filled/).waitFor();
+        const autofillDetails = panel.getByText("Autofill details", { exact: true });
+        await autofillDetails.click();
+        await panel.getByText(/s active · [1-9]\d* AI requests?$/).waitFor();
+        await panel.getByText("2 of 2 field writes verified (100%)").waitFor();
+        await panel.getByText("2 of 4 fields left for review (50%)").waitFor();
+        await autofillDetails.click();
         assert.deepEqual(await current("Array.from(document.querySelectorAll('input,textarea'), e => e.value)"), [
             "Chicago",
             "I designed a cache with a teammate.",
@@ -593,8 +599,11 @@ export async function checkApplication(session: Session) {
     assert.notEqual(updated.preferredName, "Aves");
     const progress = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
     assert.ok(progress.kind === "fields" && progress.completed === 2 && progress.requiredComplete === 1);
-    assert.ok(progress.fields.find((f) => f.label === "State")?.unverified);
-    await panel.locator(".ga-card").filter({ hasText: "Selection not verified" }).getByText("Show on site").click();
+    const unconfirmed = progress.fields.find((f) => f.label === "State");
+    assert.ok(unconfirmed?.unverified && unconfirmed.issue);
+    const stateCard = panel.locator(".ga-card").filter({ hasText: "Selection not verified" });
+    await stateCard.getByText(unconfirmed.issue).waitFor();
+    await stateCard.getByText("Show on site").click();
     await waitForControl(current, "document.activeElement.getAttribute('aria-label')", "State");
     await panel.getByText("Field focused on the site.").waitFor();
     await replace(
@@ -739,6 +748,34 @@ export async function checkApplication(session: Session) {
         );
         await panel.getByText("Cache Engineer", { exact: true }).waitFor();
         assert.equal(await current("document.querySelector('input').value"), "");
+        // A required blank and a submit button are normal on an editable
+        // application. Losing that evidence must invalidate the old plan.
+        await replace(
+            '<form data-qa="application-form"><input required aria-label="Full name">' +
+                '<textarea aria-label="Why this role?"></textarea><button>Submit application</button></form>',
+        );
+        const scanToken = async () => {
+            const form = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
+            assert.ok(form.kind === "fields" && form.token);
+            return form.token;
+        };
+        const plan = (token: string) =>
+            shell.evaluate((id) => window.assistant.run({ action: "plan", job: true, token: id }), token);
+        const token = await scanToken();
+        assert.deepEqual(await plan(token), {
+            kind: "plan",
+            action: "fill_fields",
+            prepare: true,
+            answer: true,
+            attach: false,
+        });
+        await current('document.querySelector("form").setAttribute("aria-busy","true")');
+        assert.equal((await plan(token)).kind, "error");
+        assert.equal((await plan(await scanToken())).luna?.requests, 1);
+        await current(
+            'document.querySelector("form").removeAttribute("aria-busy"); document.body.insertAdjacentHTML("afterbegin","<button>Sign in</button>")',
+        );
+        assert.equal((await plan(await scanToken())).luna?.requests, 1);
         await open("Close Cache application");
         await shell.evaluate(
             () => void window.browser.tab({ action: "new", url: "https://jobs.lever.co/example/cache" }),

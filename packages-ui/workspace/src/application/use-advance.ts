@@ -5,10 +5,11 @@
  * @description Use Advance
  */
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useState } from "react";
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { FormSession } from "../applications.ts";
 import type { Scan } from "./state.ts";
+import { measureAutofill } from "./run-batch.ts";
 
 export function useAdvance({
     session,
@@ -16,26 +17,34 @@ export function useAdvance({
     enabled,
     active,
     assistant,
+    application,
     report,
     warn,
 }: {
     session: FormSession["autofill"];
     scan: Scan | undefined;
     enabled: boolean;
-    active: RefObject<AbortController | undefined>;
-    assistant: Pick<AssistantAPI, "run" | "cancel">;
+    active: FormSession["formRun"];
+    assistant: Pick<AssistantAPI, "run">;
+    application: Pick<FormSession, "autofillStats" | "recordAdvance">;
     report(message: string): void;
     warn(message: string): void;
 }) {
     const next = scan?.next;
     const [advancing, setAdvancing] = useState(false);
-    useEffect(() => {
+    const advance = useEffectEvent(async (id: string) => {
+        const meter = measureAutofill(assistant, [], application.autofillStats);
+        const result = await meter.run({ action: "next", id }).catch(() => undefined);
+        application.recordAdvance(meter.snapshot());
+        return result;
+    });
+    useLayoutEffect(() => {
         if (
             !session ||
             session.frame !== scan?.frame ||
             !enabled ||
             !next ||
-            active.current ||
+            active.busy ||
             session.seen.has("review")
         ) {
             return;
@@ -47,32 +56,28 @@ export function useAdvance({
         report("");
         setAdvancing(true);
         let deciding = false;
-        let disposed = false;
-        async function advance() {
-            if (!session || !next) {
-                return;
-            }
-            deciding = true;
-            session.seen.add(key);
-            const result = await assistant.run({ action: "next", id: next }).catch(() => undefined);
-            if (disposed) {
-                return;
-            }
-            deciding = false;
-            if (result?.kind !== "progress") {
-                warn("Check this step and continue manually.");
-            }
-            setAdvancing(false);
-        }
-        const timer = setTimeout(() => void advance(), 2000);
+        const timer = setTimeout(() => {
+            void active.execute(
+                async (signal) => {
+                    session.seen.add(key);
+                    const result = await advance(next);
+                    if (!signal.aborted && result?.kind !== "progress") {
+                        warn("Check this step and continue manually.");
+                    }
+                },
+                (busy) => {
+                    deciding = busy;
+                    setAdvancing(busy);
+                },
+            );
+        }, 2000);
         return () => {
             clearTimeout(timer);
             setAdvancing(false);
-            disposed = true;
             if (deciding) {
-                assistant.cancel();
+                active.cancel();
             }
         };
-    }, [session, enabled, next, scan?.step, scan?.frame, assistant, active, report, warn]);
+    }, [session, enabled, next, scan?.step, scan?.frame, active, report, warn]);
     return advancing;
 }

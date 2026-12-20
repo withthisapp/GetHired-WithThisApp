@@ -59,8 +59,8 @@ export function classifyPage() {
     } else {
         platform = undefined;
     }
-    function info(kind: PageKind, area = root) {
-        return { kind, key, area, platform };
+    function info(kind: PageKind, area = root, boardForm = false) {
+        return { kind, key, area, platform, boardForm };
     }
     if (
         /\/(?:verify|verification|reset-password|forgot-password)(?:\/|$)/i.test(location.pathname) ||
@@ -139,15 +139,18 @@ export function classifyPage() {
     } else {
         selector = "";
     }
-    const application =
-        selector &&
-        all(root, selector).find((node) =>
-            node.querySelector(
-                'input,textarea,select,[role=combobox],button[id^="primaryQuestionnaire--"][aria-haspopup=listbox]',
-            ),
-        );
+    const applications = selector
+        ? all(root, selector).filter((node) =>
+              node.querySelector(
+                  'input,textarea,select,[role=combobox],button[id^="primaryQuestionnaire--"][aria-haspopup=listbox]',
+              ),
+          )
+        : [];
+    const application = applications[0];
     if (application && !passwords.length) {
-        return info("application", application);
+        // Only a single platform-specific root in the main document can
+        // establish the application stage without another decision.
+        return info("application", application, applications.length === 1 && !dialog && window === window.top);
     }
     for (const group of [...all(root, "form,[role=form]"), root]) {
         const inputs = all<HTMLInputElement>(group, "input,textarea,select,[role=combobox],[role=radio]");

@@ -12,6 +12,29 @@ import type { WebContents } from "electron";
 type Target = { sessionId: string; targetInfo: { targetId: string; type: string } };
 const sessions = new WeakMap<WebContents, Map<string, string>>();
 
+// Only open a menu in the frame that just confirmed its empty, focused input.
+export async function pressMenuArrow(contents: WebContents, url: string) {
+    const focused = contents.focusedFrame;
+    if (!focused || focused.url !== url) {
+        return false;
+    }
+    if (focused === contents.mainFrame) {
+        contents.focus();
+        contents.sendInputEvent({ type: "keyDown", keyCode: "Down" });
+        contents.sendInputEvent({ type: "keyUp", keyCode: "Down" });
+        return true;
+    }
+    // Native window events can miss an out-of-process iframe. Reuse the
+    // Chromium connection that inspected this direct child.
+    if (focused.parent !== contents.mainFrame || !sessions.has(contents)) {
+        return false;
+    }
+    const arrow = { key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 };
+    await contents.debugger.sendCommand("Input.dispatchKeyEvent", { ...arrow, type: "rawKeyDown" });
+    await contents.debugger.sendCommand("Input.dispatchKeyEvent", { ...arrow, type: "keyUp" });
+    return true;
+}
+
 async function attach(contents: WebContents) {
     const client = contents.debugger;
     const current = sessions.get(contents);

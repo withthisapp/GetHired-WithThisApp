@@ -61,12 +61,16 @@ function FieldControl({
             />
         );
     }
+    let placeholder = field.appendable ? "Add an option" : "Enter a value";
+    if (field.control === "date") {
+        placeholder = field.kind === "month" ? "YYYY-MM" : "YYYY-MM-DD";
+    }
     return (
         <input
             id={field.id}
             value={value}
             disabled={busy}
-            placeholder="Enter a value"
+            placeholder={placeholder}
             onChange={(e) => void setEdit(e.target.value)}
         />
     );

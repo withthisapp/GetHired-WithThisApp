@@ -6,13 +6,15 @@
  */
 
 import type { Field } from "@get-hired/career-application";
-import type { Operation } from "./operation.ts";
+import type { Operation, MenuInteraction } from "./operation.ts";
 
 export type Edit = { field: Field; value: string; url: string; fingerprint: string };
 
 // The isolated world retains DOM identities and trusted edits for one posting.
 export function beginScan(operation: Operation, applying: boolean, identityStep: string, posting?: string) {
     const world = globalThis as typeof globalThis & {
+        menu?: MenuInteraction | undefined;
+        issues?: WeakMap<Element, string>;
         rejected?: WeakSet<Element>;
         fieldIds?: WeakMap<Element, { id: string; fingerprint: string }> | undefined;
         fieldPosting?: string | undefined;
@@ -25,6 +27,7 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
     if (world.fieldPosting !== posting) {
         world.fieldPosting = posting;
         world.rejected = new WeakSet();
+        world.issues = new WeakMap();
         world.fieldIds = world.watch = undefined;
         world.changed?.clear();
     }
@@ -95,5 +98,6 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
     }
     const rejected = (world.rejected ??= new WeakSet());
 
-    return { revealTarget: () => target, world, ids, identify, rejected, learning, prior, learned };
+    const issues = (world.issues ??= new WeakMap());
+    return { revealTarget: () => target, world, ids, identify, rejected, issues, learning, prior, learned };
 }

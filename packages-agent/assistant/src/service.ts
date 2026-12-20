@@ -29,7 +29,8 @@ import type { requestSchema } from "./application/requests.ts";
 export { AssistantError, writeWithEvidence, matchFields, matchOption, type DecisionCache };
 export { suggestFit } from "./resume.ts";
 export { applicationRequest, requestSchema } from "./application/requests.ts";
-export { flowInput, planApplication } from "./application/flow.ts";
+export { fillPlan, flowInput, planApplication } from "./application/flow.ts";
+export { menuRecovery, type MenuDecision, type MenuSample } from "./application/recovery.ts";
 
 interface PageTools {
     job?: Application | undefined;
@@ -170,7 +171,7 @@ export async function runAssistant(
         if (!category) {
             return matchOption(client, profile(), field);
         }
-        return matchCategory(client, field, category);
+        return matchCategory(client, field, category, request.preferred);
     }
     if (!policy.allowDraft) {
         throw new AssistantError(stale);

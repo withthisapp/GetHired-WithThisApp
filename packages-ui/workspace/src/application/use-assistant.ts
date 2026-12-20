@@ -121,7 +121,7 @@ export function useAssistant({
         }
     }
 
-    async function afterFill(request: Extract<Request, { action: "fill" }>, saveFailed: boolean) {
+    async function afterFill(request: Extract<Request, { action: "fill" }>, saveFailed: boolean, signal?: AbortSignal) {
         if (saveFailed) {
             setError("Field filled, but the answer could not be saved.");
             return;
@@ -135,15 +135,23 @@ export function useAssistant({
         } else {
             await contactInfo.load();
         }
-        setNote("Answer saved and field filled. Check the website.");
+        if (!signal?.aborted) {
+            setNote("Answer saved and field filled. Check the website.");
+        }
     }
 
-    async function run(request: Request): Promise<Result> {
-        pendingAction.current = true;
-        setRequestPending(actions[request.action] ?? "Updating the application…");
+    async function run(request: Request, signal?: AbortSignal): Promise<Result> {
+        // The session owns busy state and cancellation for its own writes.
+        if (!signal) {
+            pendingAction.current = true;
+            setRequestPending(actions[request.action] ?? "Updating the application…");
+        }
         clearMessages();
         try {
             const result = await assistant.run(request);
+            if (signal?.aborted) {
+                return result;
+            }
             switch (result.kind) {
                 case "error":
                     setError(result.message);
@@ -172,7 +180,7 @@ export function useAssistant({
                     break;
                 case "filled":
                     if (request.action === "fill") {
-                        await afterFill(request, !!result.saveFailed);
+                        await afterFill(request, !!result.saveFailed, signal);
                     }
                     break;
                 case "revealed":
@@ -189,11 +197,15 @@ export function useAssistant({
             return result;
         } catch {
             const message = "Assistant unavailable. Try reopening the panel.";
-            setError(message);
+            if (!signal?.aborted) {
+                setError(message);
+            }
             return { kind: "error", message };
         } finally {
-            pendingAction.current = false;
-            setRequestPending("");
+            if (!signal) {
+                pendingAction.current = false;
+                setRequestPending("");
+            }
         }
     }
 

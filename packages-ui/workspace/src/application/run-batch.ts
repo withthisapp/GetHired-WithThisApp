@@ -7,7 +7,9 @@
 
 import type { Field } from "@get-hired/career-application";
 import type { Request, Result } from "@get-hired/agent-assistant";
+import { addLunaUsage } from "@get-hired/agent-settings";
 import type { FormProps } from "./state.ts";
+import type { AutofillStats } from "./session.ts";
 import { decisionLog } from "./decision-log.ts";
 import { autofill } from "./autofill.ts";
 import { fieldKey } from "./batch.ts";
@@ -26,6 +28,38 @@ function pauseMessage(plan: Result) {
 }
 
 type BatchInputs = Omit<Parameters<typeof autofill>[1], "plan" | "request">;
+
+// Measure active work once, even when preparation and local fills overlap.
+// Only field batches have write receipts. Uploads and navigation also return
+// progress counts, but those do not represent answers.
+export function measureAutofill(
+    assistant: Pick<FormProps["assistant"], "run">,
+    target: Field[],
+    previous?: AutofillStats,
+) {
+    const started = performance.now();
+    const stats = { requests: 0, milliseconds: 0, fields: 0, attempts: 0, verified: 0, ...previous };
+    stats.fields += target.filter((field) => field.kind !== "file").length;
+    return {
+        async run(input: Request) {
+            const result = await assistant.run(input);
+            stats.requests += result.requests ?? 0;
+            if (result.luna) {
+                stats.luna = addLunaUsage(stats.luna, result.luna);
+            }
+            if (input.action === "batch") {
+                stats.attempts += input.values.length;
+                if (result.kind === "progress") {
+                    stats.verified += result.count;
+                }
+            }
+            return result;
+        },
+        snapshot() {
+            return { ...stats, milliseconds: stats.milliseconds + (performance.now() - started) };
+        },
+    };
+}
 
 // Start tracking only after the page plan permits writes. Check cancellation
 // again after each asynchronous boundary before continuing the batch.
@@ -62,16 +96,16 @@ export async function runBatch(
         signal.throwIfAborted();
         report(status, input.action);
         const result = await run(input);
-        if (result.kind === "matches" && !signal.aborted) {
-            const lines = decisionLog(target, result);
+        signal.throwIfAborted();
+        const lines = decisionLog(target, result);
+        if (lines.length) {
             log(lines);
         }
-        signal.throwIfAborted();
         return result;
     }
     const plan = await request(
         { action: "plan", token, job: !!jobId, documents: inputs.documents },
-        "Luna is checking this application step…",
+        "Checking this application step…",
     );
     if (plan.kind !== "plan" || plan.action !== "fill_fields") {
         return { paused: true as const, reason: pauseMessage(plan) };

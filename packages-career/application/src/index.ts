@@ -7,6 +7,7 @@
 
 export * from "./materials.ts";
 export * from "./fields.ts";
+export * from "./options.ts";
 export * from "./memory.ts";
 export * from "./suggestions.ts";
 export * from "./preferences/learning.ts";

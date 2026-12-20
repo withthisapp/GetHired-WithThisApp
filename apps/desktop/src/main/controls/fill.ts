@@ -7,12 +7,10 @@
 
 import type { ControlRuntime } from "./runtime.ts";
 import type { InspectedControl } from "./describe.ts";
-import type { createMenuWriter } from "./menu-write.ts";
 import type { Operation } from "./operation.ts";
 
 export async function fillControl(
     runtime: ControlRuntime,
-    choose: ReturnType<typeof createMenuWriter>,
     control: InspectedControl,
     operation: Extract<Operation, { action: "fill" }>,
 ) {
@@ -31,16 +29,13 @@ export async function fillControl(
         platform,
         available,
     } = runtime;
-    const { element, siteOnly, radios, custom, toggle, label, radioText, limit, kind } = control;
-    if (siteOnly) {
+    const { element, siteOnly, radios, custom, toggle, radioText, limit, kind } = control;
+    if (siteOnly || custom || element instanceof HTMLDivElement) {
         return false;
     }
     world.watch?.delete(element);
     for (const radio of radios) {
         world.watch?.delete(radio);
-    }
-    if (custom) {
-        return choose(element, operation.value, label);
     }
     if (toggle && element instanceof HTMLInputElement) {
         let matches: HTMLInputElement[];
@@ -59,6 +54,9 @@ export async function fillControl(
         match.click();
         return verify(element, () => match.checked);
     }
+    const previous =
+        element instanceof HTMLSelectElement && element.multiple ? Array.from(element.selectedOptions) : [];
+    let value = operation.value;
     if (element instanceof HTMLSelectElement) {
         const matches = Array.from(element.options).filter(
             (o) => !o.matches(":disabled") && !o.hidden && o.value && o.label.trim() === operation.value,
@@ -66,8 +64,23 @@ export async function fillControl(
         if (matches.length !== 1) {
             return false;
         }
-        element.selectedIndex = matches[0]!.index;
+        const option = matches[0]!;
+        if (element.multiple) {
+            if (option.selected) {
+                return false;
+            }
+            option.selected = true;
+        } else {
+            element.selectedIndex = option.index;
+        }
     } else {
+        if (control.control === "date" && element.type === "text") {
+            const format = element.getAttribute("placeholder")?.toUpperCase();
+            if (format === "MM/DD/YYYY" || format === "DD/MM/YYYY") {
+                const [year, month, day] = value.split("-");
+                value = (format.startsWith("MM") ? [month, day, year] : [day, month, year]).join("/");
+            }
+        }
         if (limit !== undefined && operation.value.length > limit) {
             return false;
         }
@@ -77,8 +90,8 @@ export async function fillControl(
         if (element instanceof HTMLButtonElement) {
             return false;
         }
-        inputValue(element, operation.value);
-        if (!element.validity.valid || element.value !== operation.value) {
+        inputValue(element, value);
+        if (!element.validity.valid || element.value !== value) {
             inputValue(element, "");
             rejected.add(element);
             return false;
@@ -117,8 +130,7 @@ export async function fillControl(
     const url = location.href;
     const originalLabel = labelOf(element);
     notify(element);
-    const value = operation.value;
-    await wait(75);
+    await wait(control.control === "date" || element instanceof HTMLSelectElement ? 160 : 75);
     let current = element;
     // Workday remounts controlled text inputs on change. A replacement
     // may confirm an existing write, never authorize a second one.
@@ -150,7 +162,9 @@ export async function fillControl(
         current,
         () =>
             current instanceof HTMLSelectElement
-                ? current.selectedOptions[0]?.label.trim() === value
+                ? current.selectedOptions.length === previous.length + 1 &&
+                  previous.every((old) => current.contains(old) && old.selected) &&
+                  Array.from(current.selectedOptions).some((selected) => selected.label.trim() === value)
                 : current.value === value ||
                   (kind === "tel" &&
                       /^[+\d() .-]+$/.test(value) &&

@@ -57,7 +57,10 @@ export function FieldLabel({ item, compact }: { item: ReviewedField; compact: bo
                 ) : (
                     <p>{field.help}</p>
                 ))}
-            {field.unverified && <p className="ga-error">Selection not verified. Check on site.</p>}
+            {field.unverified && <p className="ga-error">Selection not verified. {field.issue ?? "Check on site."}</p>}
+            {field.appendable && (
+                <small>Already selected. Add one more option without removing existing choices.</small>
+            )}
             {field.limit !== undefined && (
                 <small>
                     {value.length} / {field.limit} characters

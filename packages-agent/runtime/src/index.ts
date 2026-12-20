@@ -5,7 +5,7 @@
  * @description Index
  */
 
-import { resumeModel, type Feature, type UsageEvent } from "@get-hired/agent-settings";
+import { resumeModel, type Feature, type LunaDecision, type UsageEvent } from "@get-hired/agent-settings";
 import { z } from "zod";
 
 export class AssistantError extends Error {}
@@ -86,7 +86,7 @@ async function request<T>(
     taskId: string,
     feature: Feature,
     endpoint: UsageEvent["endpoint"],
-    parse: (data: unknown) => T,
+    parse: (data: unknown, event: UsageEvent) => T,
     body: Body,
 ) {
     signal.throwIfAborted();
@@ -126,7 +126,7 @@ async function request<T>(
             throw new AssistantError("OpenAI request failed (" + res.status + "). Please retry.");
         }
         signal.throwIfAborted();
-        const result = parse(data);
+        const result = parse(data, event);
         event.outcome = "success";
         return result;
     } catch (error) {
@@ -215,7 +215,11 @@ export function startTask(client: ModelClient, feature: Feature) {
         return { ...(await credentials()), feature, agent: policies[feature].agent, id, check };
     }
 
-    async function post<T>(endpoint: UsageEvent["endpoint"], parse: (data: unknown) => T, body: Body) {
+    async function post<T>(
+        endpoint: UsageEvent["endpoint"],
+        parse: (data: unknown, event: UsageEvent) => T,
+        body: Body,
+    ) {
         await client.beforeRequest?.(signal);
         check();
         const result = await request(await credentials(), id, feature, endpoint, parse, body);
@@ -229,7 +233,54 @@ export function startTask(client: ModelClient, feature: Feature) {
         questions: Question[],
     ) {
         claim(name);
-        return post("decisions", (data) => decisions.parse(data), { model: "gpt-6-luna", input, questions });
+        return post(
+            "decisions",
+            (data, event) => {
+                const { answers } = decisions.parse(data);
+                const details: LunaDecision[] = [];
+                if (feature === "flow" || feature === "match" || feature === "option") {
+                    event.decisions = details;
+                }
+                // Only application-owned question codes and enumerated choices
+                // can be logged. Neither free text nor unsolicited answers qualify.
+                function inspect(slot: string, minimum: number, fieldIds?: string[]) {
+                    const question = questions.find((q) => q.name === slot);
+                    const rows = answers.filter((a) => a.name === slot);
+                    const answer = rows[0];
+                    const detail: LunaDecision = { slot, reason: "accepted" };
+                    if (fieldIds) {
+                        detail.fieldIds = fieldIds;
+                    }
+                    if (!question || !answer) {
+                        detail.reason = "missing";
+                    } else if (rows.length !== 1) {
+                        detail.reason = "duplicate";
+                    } else if (answer.type === "refusal") {
+                        detail.reason = "refused";
+                    } else if (answer.type === "predicate" && question.type === "predicate") {
+                        detail.confidence = answer.probability;
+                    } else if (answer.type === "choice" && question.type === "choice") {
+                        detail.confidence = answer.confidence;
+                        if (question.choices.some((c) => c.value === answer.choice)) {
+                            detail.choice = answer.choice;
+                        } else {
+                            detail.reason = "not_offered";
+                        }
+                    } else {
+                        detail.reason = "invalid";
+                    }
+                    if (detail.reason === "accepted" && (detail.confidence ?? 0) < minimum) {
+                        detail.reason = "low_confidence";
+                    }
+                    if (question) {
+                        details.push(detail);
+                    }
+                    return detail;
+                }
+                return { answers, inspect };
+            },
+            { model: "gpt-6-luna", input, questions },
+        );
     }
 
     // Only the locally registered callback runs, after matching the exact requested tool and schema.

@@ -127,6 +127,7 @@ export function createRuntime(
         area,
         platform,
         applying,
+        boardDocument: context.boardForm ? context.key : undefined,
         operation,
         posting,
 

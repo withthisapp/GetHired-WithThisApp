@@ -9,7 +9,7 @@ import type { ApplicationKey as Contact, Details } from "@get-hired/career-profi
 import { memoryIssue, type SavedAnswer } from "@get-hired/career-profile/answers";
 import { countryName, countryRecord, sponsorship } from "./preferences/countries.ts";
 import { preference } from "./preferences.ts";
-import { localMapping, suggestedValue, type Field, type Mapping } from "./fields.ts";
+import { historyColumn, localMapping, suggestedValue, type Field, type Mapping } from "./fields.ts";
 import { fieldPolicy, savedForField, savedValue } from "./memory.ts";
 import type { Application, HistoryEntry, Materials } from "./materials.ts";
 
@@ -17,47 +17,17 @@ export function historyValue(field: Field, entry: HistoryEntry) {
     if (field.section !== entry.kind || localMapping(field) === "manual") {
         return "";
     }
-    const column = field.decision?.column;
-    const name =
-        column ??
-        field.label
-            .toLowerCase()
-            .replace(/[＊*#:]/g, "")
-            .replace(/\s+\d+$/, "")
-            .replace(/\s+/g, " ")
-            .trim();
+    const column = field.decision?.column ?? historyColumn(field);
+    if (!column) {
+        return "";
+    }
     let value: string | null | undefined;
-    if (
-        column === "title" ||
-        column === "role" ||
-        column === "organization" ||
-        column === "location" ||
-        column === "url" ||
-        column === "score" ||
-        column === "area"
-    ) {
-        value = entry[column];
-    } else if (entry.kind === "work" && /^(i )?(currently work here|current position)$/.test(name)) {
+    if (column === "current position") {
+        if (entry.kind !== "work") {
+            return "";
+        }
         value = entry.end === "present" ? "Yes" : "No";
-    } else if (/^(company( name)?|employer( name)?|organization( name)?|公司名称)$/.test(name)) {
-        value = entry.organization;
-    } else if (entry.kind === "education" && /^(school( or university)?|university|institution)( name)?$/.test(name)) {
-        value = entry.organization;
-    } else if (entry.kind === "education" && /^(degree|qualification)$/.test(name)) {
-        value = entry.title;
-    } else if (entry.kind === "education" && /^(major|field of study|area of study)$/.test(name)) {
-        value = entry.area;
-    } else if (entry.kind === "education" && /^(gpa|grade)$/.test(name)) {
-        value = entry.score;
-    } else if (entry.kind === "project" && /^(project )?(name|title)$/.test(name)) {
-        value = entry.title;
-    } else if (entry.kind === "project" && /^(project )?(url|link|website)$/.test(name)) {
-        value = entry.url;
-    } else if (/^(job title|position( title)?|title|role|职位)$/.test(name)) {
-        value = entry.kind === "project" ? entry.role : entry.title;
-    } else if (/^(location|city, state)$/.test(name)) {
-        value = entry.location;
-    } else if (/^((job|role|project|work) )?(description|responsibilities|summary|duties|工作描述)$/.test(name)) {
+    } else if (column === "description") {
         const lines = entry.description.split("\n");
         const limit = Math.min(5000, field.limit ?? 5000);
         value = "";
@@ -67,16 +37,33 @@ export function historyValue(field: Field, entry: HistoryEntry) {
                 value = next;
             }
         }
-    } else if (/^(from|to|start|end|graduation)( date| month| year)?$/.test(name)) {
-        const month = /^(from|start)/.test(name) ? entry.start : entry.end;
+    } else if (
+        column === "organization" ||
+        column === "title" ||
+        column === "area" ||
+        column === "score" ||
+        column === "role" ||
+        column === "url" ||
+        column === "location"
+    ) {
+        value = entry[column];
+    } else {
+        const month = column.startsWith("start") ? entry.start : entry.end;
         if (!month || month === "present") {
             return "";
         }
+        // Experience records have month precision. Never invent a first day.
+        if (field.kind === "month") {
+            return suggestedValue(field, month);
+        }
+        if (field.kind === "date" || field.control === "date" || /\bdd[./-]|[./-]dd\b/i.test(field.hint ?? "")) {
+            return "";
+        }
         const getDatePart = () => {
-            if (name.endsWith("year")) {
+            if (column.endsWith("year")) {
                 return month.slice(0, 4);
             }
-            if (name.endsWith("month")) {
+            if (column.endsWith("month")) {
                 return month.slice(5);
             }
             return month;
@@ -85,7 +72,7 @@ export function historyValue(field: Field, entry: HistoryEntry) {
         if (value === month && /mm\s*\/\s*yyyy/i.test(field.hint ?? "")) {
             value = month.slice(5) + "/" + month.slice(0, 4);
         }
-        if (name.endsWith("month") && field.kind === "select") {
+        if (column.endsWith("month") && field.kind === "select") {
             const date = new Date(month + "-01T00:00Z");
             for (const format of ["long", "short"] as const) {
                 const option = suggestedValue(field, date.toLocaleString("en-US", { month: format, timeZone: "UTC" }));
@@ -152,6 +139,9 @@ function reminder(field: Field, details?: Details | null, employer = "") {
 }
 
 export function profileSuggestion(field: Field, details: Details, job?: Application) {
+    if (field.appendable) {
+        return;
+    }
     const rule = preference(field, details, job);
     if (!rule) {
         return;
@@ -240,7 +230,7 @@ export function suggestField(
         new Date(raw + "T23:59:59.999").getTime() < Date.now();
     const rule = details && !saved ? profileSuggestion(field, details, job) : undefined;
     const getSuggestedText = () => {
-        if (issue || policy.manual || (mapping === "ask" && !saved)) {
+        if (field.appendable || issue || policy.manual || (mapping === "ask" && !saved)) {
             return "";
         }
         if (saved) {

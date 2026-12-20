@@ -11,6 +11,32 @@ import { SudoButton } from "@sudoui-react/button/styled";
 import type { FormProps } from "./state.ts";
 import type { useAutofill } from "./use-autofill.ts";
 import type { FieldReview } from "./review.ts";
+import type { AutofillStats } from "./session.ts";
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 4 });
+
+function LunaSummary({ luna, verified }: AutofillStats) {
+    if (!luna) {
+        return <p>0 Luna requests</p>;
+    }
+    return (
+        <>
+            <p>
+                {luna.requests} Luna {luna.requests === 1 ? "request" : "requests"} ·{" "}
+                {luna.cost === null ? "Cost unavailable" : `Estimated ${usd.format(luna.cost)}`}
+                {luna.cost !== null && verified > 0 && ` · ${usd.format(luna.cost / verified)} per verified field`}
+            </p>
+            <p>
+                {luna.input === null
+                    ? "Token counts unavailable."
+                    : `${luna.input.toLocaleString()} input tokens, including ${luna.cached?.toLocaleString()} cached reads and ${luna.written?.toLocaleString()} cache writes.`}
+                {luna.measured > 0 &&
+                    luna.measured < luna.requests &&
+                    ` Counts cover ${luna.measured} of ${luna.requests} Luna requests.`}
+            </p>
+        </>
+    );
+}
 
 type SummaryProps = Pick<FormProps, "busy" | "loading" | "autofilling" | "run"> & {
     status: Pick<
@@ -26,12 +52,14 @@ type SummaryProps = Pick<FormProps, "busy" | "loading" | "autofilling" | "run"> 
         | "issue"
         | "log"
         | "jobId"
-        | "cancel"
         | "start"
         | "report"
         | "warn"
     >;
-    application: Pick<FormProps["application"], "materials" | "autofill" | "form" | "stopAutofill" | "tracking">;
+    application: Pick<
+        FormProps["application"],
+        "materials" | "autofill" | "autofillStats" | "form" | "stopAutofill" | "tracking"
+    >;
     review: Pick<FieldReview, "prepared">;
     skipLetter: boolean;
     profileReady: boolean;
@@ -49,11 +77,11 @@ export function StepSummary({
     skipLetter,
     profileError,
 }: SummaryProps) {
-    const { scan, fresh, sources, progress, issue, log, jobId, start, cancel, report, warn } = status;
+    const { scan, fresh, sources, progress, issue, log, jobId, start, report, warn } = status;
     const { prepared } = review;
-    const { materials: job, autofill: session, form } = application;
+    const { materials: job, autofill: session, autofillStats: stats, form } = application;
     const empty = job && emptyResume(job);
-    const fields = scan?.fields ?? [];
+    const fields = scan?.fields.filter((field) => !field.appendable || field.unverified) ?? [];
     const adding = scan?.add ?? [];
     const settings = scan?.settings;
     const complete = scan?.completed ?? 0;
@@ -175,7 +203,6 @@ export function StepSummary({
                         className="ga-link"
                         aria-label="Stop autofill"
                         onClick={() => {
-                            cancel();
                             application.stopAutofill();
                             warn("");
                             report("Autofill stopped. Check any fields already filled.");
@@ -185,7 +212,7 @@ export function StepSummary({
                     </button>
                 )}
             </div>
-            {!autofilling && (available || session || progress || issue) && (
+            {!autofilling && (available || session || stats || progress || issue) && (
                 <div className="ga-step">
                     {!session &&
                         !status.starting &&
@@ -284,9 +311,31 @@ export function StepSummary({
                         <small>Attach your resume on the site.</small>
                     )}
                     {!!progress && !ready && (!batchCount || !total) && <small>{batchCount || progress}</small>}
-                    {(!!sources.length || !!log.length) && (
+                    {(stats || !!sources.length || !!log.length) && (
                         <details>
                             <summary>Autofill details</summary>
+                            {stats && (
+                                <>
+                                    <p>
+                                        {(stats.milliseconds / 1000).toFixed(1)} s active · {stats.requests} AI{" "}
+                                        {stats.requests === 1 ? "request" : "requests"}
+                                    </p>
+                                    <LunaSummary {...stats} />
+                                    {stats.attempts > 0 && (
+                                        <p>
+                                            {stats.verified} of {stats.attempts} field writes verified (
+                                            {Math.round((100 * stats.verified) / stats.attempts)}%)
+                                        </p>
+                                    )}
+                                    {stats.fields > 0 && (
+                                        <p>
+                                            {stats.fields - stats.verified} of {stats.fields} fields left for review (
+                                            {Math.round((100 * (stats.fields - stats.verified)) / stats.fields)}%),
+                                            including optional fields. Files excluded.
+                                        </p>
+                                    )}
+                                </>
+                            )}
                             {!!sources.length && (
                                 <details>
                                     <summary>Profile matches ({sources.length})</summary>

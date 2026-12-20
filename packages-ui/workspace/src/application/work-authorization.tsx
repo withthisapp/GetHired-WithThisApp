@@ -13,15 +13,14 @@ import type { FormProps } from "./state.ts";
 import type { useAutofill } from "./use-autofill.ts";
 import type { FieldReview } from "./review.ts";
 
-type AuthorizationProps = Pick<FormProps, "saveDetails" | "setAutofilling" | "run"> &
-    Pick<ReturnType<typeof useAutofill>, "report" | "warn"> & {
-        country: string;
-        details: Details;
-        job: Materials;
-        questions: FieldReview["questions"];
-        edits: FormProps["draft"]["edits"];
-        reuse: boolean;
-    };
+type AuthorizationProps = Pick<ReturnType<typeof useAutofill>, "warn" | "saveCountry"> & {
+    country: string;
+    details: Details;
+    job: Materials;
+    questions: FieldReview["questions"];
+    edits: FormProps["draft"]["edits"];
+    reuse: boolean;
+};
 export function WorkAuthorization({
     country,
     details,
@@ -29,10 +28,7 @@ export function WorkAuthorization({
     questions,
     edits,
     reuse,
-    saveDetails,
-    setAutofilling,
-    run,
-    report,
+    saveCountry,
     warn,
 }: AuthorizationProps) {
     const { row, issue: countryIssue } = countryRecord(details, country, job.employer);
@@ -54,24 +50,11 @@ export function WorkAuthorization({
         if (updated.issue || updated.row !== next) {
             return void warn("Check employer, expiry and conflicting rules in My details.");
         }
-        setAutofilling(true);
-        try {
-            if (!(await saveDetails(data))) {
-                return void warn("Could not save. Check My details.");
-            }
-            warn("");
-            const countryValues = group.flatMap(({ field }) => {
-                const value = profileSuggestion(field, data, job)?.value;
-                return value && reuse ? [{ id: field.id, profile: true as const, value }] : [];
-            });
-            if (countryValues.length) {
-                await run({ action: "batch", jobId: job.id, values: countryValues });
-            } else {
-                report("Country preferences saved. Check remaining questions.");
-            }
-        } finally {
-            setAutofilling(false);
-        }
+        const values = group.flatMap(({ field }) => {
+            const value = profileSuggestion(field, data, job)?.value;
+            return value && reuse ? [{ id: field.id, profile: true as const, value }] : [];
+        });
+        await saveCountry(data, values);
     }
     return (
         <form

@@ -63,8 +63,15 @@ export type Request =
     | { action: "next"; id: string }
     | {
           action: "batch";
+          adaptive?: true | undefined;
           jobId?: string | undefined;
-          values: { id: string; value: string; profile?: true | undefined; memory?: string | undefined }[];
+          values: {
+              id: string;
+              value: string;
+              resolveOption?: true | undefined;
+              profile?: true | undefined;
+              memory?: string | undefined;
+          }[];
       }
     | { action: "match"; ids: string[]; jobId?: string | undefined }
     | {
@@ -72,7 +79,8 @@ export type Request =
           text: string;
           source?: Pick<Posting, "host" | "title" | "employer" | "url" | "location"> | undefined;
       }
-    | { action: "draft" | "option"; id: string; jobId?: string | undefined }
+    | { action: "draft"; id: string; jobId?: string | undefined }
+    | { action: "option"; id: string; preferred?: string | undefined }
     | ({ action: "fill"; id: string; value: string; confirmed?: true | undefined } & MemoryOptions);
 export type Result =
     | FlowPlan

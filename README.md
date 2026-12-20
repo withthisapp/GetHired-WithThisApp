@@ -458,8 +458,10 @@ menu must still contain one exact match. Expired rules, ambiguous options
 and changed controls require review. Talent pool consent and virtualized
 checkbox groups stay on the site.
 
-For a supported Workday source menu, the assistant can open the list and
-match public options with Luna before checking the selected ID and label.
+For a supported Workday source menu, the assistant opens the list and checks
+the channel locally first, including labels such as **Job advertisement -
+LinkedIn**. Duplicate matches require review. If there is no exact match,
+Luna can map public categories. The app checks the selected ID and label.
 Autofill considers resume upload once per step. An upload that only shows
 progress or loses its file input without a receipt needs site review.
 A local file selection does not verify a completed server upload. Retry a
@@ -600,27 +602,38 @@ Steps can omit the job identifier. A different known identifier ends the
 run even if neither job has saved materials.
 Moving between the main page and an embedded form or changing the frame
 host pauses autofill. Check the destination before starting it again.
-Choose **Stop** or close the panel to stop future writes. Job and
-answer tasks already started can finish in Background tasks. If no job is
+Choose **Stop** or close the panel to stop future writes. Saving a country
+preference can finish locally after you stop. Check any fields already filled.
+Job and answer tasks already started can finish in Background tasks. If no job is
 available, autofill uses your profile without job context.
 You can also choose a saved job or paste a description in **Job & resume**.
 
-GPT-6 Luna Decisions chooses whether to open the application, continue as
-a guest, process the current form, advance an eligible numbered step or
-stop for the applicant. Each decision can use one request with the platform,
+For a single, clearly identified application form on a supported board,
+the desktop can confirm the fill step without a Luna request. This requires
+an editable contact field, a matching document observation and no sign-in,
+step navigation, pending upload or error cues. The app rechecks the form
+before starting. Field matching, menu recovery and job preparation remain
+available as needed.
+
+GPT-6 Luna Decisions handles other form stages, including whether to open
+the application, continue as a guest, advance an eligible numbered step
+or stop for the applicant. Each decision can use one request with the platform,
 job title or verified link label, step indicators and eligible field labels
 and types. Step planning excludes form values, protected questions and credentials.
 Luna checks page stage and navigation intent separately. For a detected posting
 with a source URL, the evidence ranking request also checks that the extracted
 text describes a single role before Sol prepares materials.
-The app reuses approved decisions for matching step structures in the same document
-and rechecks live controls after each model request. Uncertain decisions
+The app reuses approved fill decisions in the same document as fields are
+completed or country and region selectors reveal their dependent fields.
+New questions and changes to the stage, job, login or final controls can
+require another decision. The app rechecks live controls after each
+model request. Uncertain decisions
 pause the action. Without an unlocked key, local matching and supported
 navigation remain available. Model calls can incur charges.
 
 Autofill uses the matching, skill and drafting actions below. Each new job
 or answer can use up to four paid OpenAI requests. Each batch of up to
-eight eligible fields uses one Luna classification request
+eight distinct eligible fields uses one Luna classification request
 and, when applicable, a separate comparison request. Sol reviews proposed
 equivalences. A skills menu can use up to three requests. Only accepted open career questions go to
 Sol for automatic drafting with the field length limit, confirmed experience
@@ -630,6 +643,19 @@ Missing evidence, unsupported answers, pending saves and panel edits need
 individual review. Sites can save changes and files immediately. Review
 all answers and submit the application yourself.
 
+**Autofill details** shows the latest run in this form session. Active time
+counts work on batches and automatic step advances. AI requests include
+failed requests started by that work, excluding cache hits, shared tasks
+already in progress and opening the application. The verified rate is the
+fraction of attempted field writes confirmed by the site. The review rate
+counts the remaining fields among those considered, including optional
+and manually edited fields. Both exclude files. These session totals are
+held in memory. Completed batches also show Luna requests, reported input
+tokens, cache reads and writes, estimated USD and cost per verified field.
+If any Luna call lacks a price or usage data, the cost is unavailable.
+**Settings → AI usage** keeps the device-wide request history, including
+requests interrupted before a batch finished.
+
 ### Form
 
 - **My details** stores optional contact fields in `career.sqlite` without
@@ -637,6 +663,18 @@ all answers and submit the application yourself.
   These fields are used locally and are not part of the model input.
 - **Review form** periodically checks for visible, empty inputs on the active form.
   Exact contact labels and standard autocomplete tokens can fill locally.
+  "Your name" uses the full name. "Where are you located?" uses the current
+  address, while "Which location are you applying for?" uses the intended
+  work location. If either location is missing, the other stays separate.
+  Familiar history columns such as school, degree and employment dates use
+  the selected row directly. Ambiguous labels and fields with additional
+  instructions or group context remain eligible for classification. An
+  unresolved dropdown can still request a separate menu decision.
+  Autofill leaves an unfamiliar Yes/No question for review when a complete
+  radio group or native menu has no plausible profile or reusable answer.
+  This shortcut excludes job-context checks, questionnaires and partial
+  search results. You can still request matching manually. An unclassified
+  Yes/No answer defaults to this application when saved automatically.
   **Match fields** sends redacted labels, groups, instructions, types, history
   sections and eligible saved question labels to Luna. Values stay local.
   Luna considers field meaning, available source types, history columns,
@@ -646,7 +684,11 @@ all answers and submit the application yourself.
   reads history and computes total experience locally. It never substitutes
   total tenure for experience with a particular technology. Only Sol drafts
   open career answers. Unknown facts remain questions for the applicant.
-  Under **Autofill details**, **Luna decisions** shows recent field decisions without answers.
+  Under **Autofill details**, **Luna decisions** shows recent plans, matches
+  and menu recovery choices, confidence and reasons for review. The app
+  keeps this log in memory and excludes answers and search terms.
+  Repeated fields with identical context can share a classification within
+  a batch. Each row still resolves its own answer and requires a live check.
   Up to 256 confident classifications remain in memory for 15 minutes.
   Changed field metadata, menu choices or eligible saved questions invalidate
   reuse. Every write requires a fresh control and a local policy check.
@@ -677,6 +719,44 @@ all answers and submit the application yourself.
   Detection is heuristic. Supported controls include labeled radio groups,
   affirmative checkboxes, month and year fields and searchable lists with
   a unique matching option. Verify that the website accepted each change.
+
+### Dropdowns and searchable controls
+
+Autofill checks the options tied to the active field. For searchable
+controls it can look beyond initial recommendations. Shorter school and
+employer searches can reveal more options. Shorter search terms alone
+cannot authorize a selection. If a country or region selection changes the
+available choices, autofill waits for a fresh scan of the dependent fields.
+For school names, a single connector such as the "at" before a campus can
+differ if all other words agree in order. The full campus must still match
+one unique option and the site must confirm the selection.
+
+During AI-assisted autofill, an unresolved school, degree, employer or
+location menu can use one Luna decision. Local checks require the same
+identifying words in order before offering a single possible equivalent.
+The decision receives the field family, result count, available actions and
+word patterns with numbered placeholders and a limited vocabulary of
+structural terms. Names, search strings, option identifiers and the raw
+answer stay local. Luna may accept the candidate, choose an available local
+search strategy, wait once or leave the field for review. A new search
+still requires a unique match to the original answer. Changed menu rows,
+uncertain results and failed verification require review. No recovery
+decision runs for manual writes, protected questions or saved answers.
+
+- For embedded Greenhouse menus that need a keyboard action, the app
+  checks the focused frame before sending Arrow Down. For Lever location
+  searches, it waits for delayed results even if old suggestions stay visible.
+- Search text alone does not complete a required choice. The assistant
+  checks the selected label, linked identifier or other control state after
+  the site responds. It stops before a pending selection if you press
+  **Stop** or take over the control. Changes already made can persist.
+- For supported multi-selects and tags, add one option at a time. The
+  assistant keeps existing choices and leaves further additions to you.
+- Tree and virtual menus need an identifiable set of choices. Ambiguous
+  entries, incomplete lists and unconfirmed selections need site review.
+- Enter dates as `YYYY-MM-DD` and months as `YYYY-MM`. A saved month cannot
+  supply a missing day. An accessible calendar dialog can select an exact
+  day on the displayed page. Choose other months on the site.
 
 ### Job and resume
 
@@ -1138,6 +1218,19 @@ again. Sign-in follows a separate site-specific opt-in.
   [Control descriptions](apps/desktop/src/main/controls/describe.ts) keep row
   identity stable for [edit tracking](apps/desktop/src/main/controls/learning.ts)
   and [verified writes](apps/desktop/src/main/controls/fill.ts).
+- The form control engine shares [adapters](apps/desktop/src/main/controls/adapters.ts)
+  and [menu inspection](apps/desktop/src/main/controls/menus.ts) between
+  top-level and embedded forms. [Option plans](packages-career/application/src/options.ts)
+  keep local matching separate from [candidate discovery](apps/desktop/src/main/controls/candidates.ts).
+  A [menu interaction](apps/desktop/src/main/controls/interaction.ts) keeps
+  DOM references in the original frame. Before each subsequent action the
+  main process rechecks cancellation and page identity. The
+  [selection check](apps/desktop/src/main/controls/receipt.ts) reads the
+  result again after rendering. A replacement node can verify a write but
+  cannot authorize a repeat click.
+  [Menu recovery](packages-agent/assistant/src/application/recovery.ts)
+  builds the allowed choices locally. The model cannot return a selector,
+  an arbitrary query or a new answer.
 - [Application UI](packages-ui/workspace/src/application) keeps manual
   [review and edits](packages-ui/workspace/src/application/review.ts) separate
   from [automatic writes](packages-ui/workspace/src/application/autofill.ts).
@@ -1227,11 +1320,12 @@ handle standard fields, profile checks, citations and resume formatting.
 
 | Action                                                  | Maximum OpenAI requests per action                                                  |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Decide an autofill step                                 | 1 Luna decision request                                                             |
+| Decide an autofill step                                 | 0 for a locally confirmed or reused step, otherwise up to 1 Luna decision request   |
 | Match up to 8 fields                                    | 1 Luna classification, 1 optional Luna comparison and up to 2 Sol turns             |
 | Classify up to 8 eligible Workday questionnaire prompts | 1 Luna decision request |
 | Check job conditions for up to 8 supported questions    | 1 Luna decision request, 1 optional city lookup and 1 optional Luna rule comparison |
 | Suggest an option                                       | 1 Luna classification and up to 2 Sol turns                                         |
+| Recover an unresolved autofill menu                      | 1 Luna decision per field, up to 3 recovery requests per write batch                |
 | Prepare automatically, analyze a job or draft an answer | 1 Luna ranking and 3 Sol turns                                                      |
 | Suggest shorter resume content                          | 1 Sol turn                                                                          |
 | Profile chat message                                    | 3 Sol turns                                                                         |
@@ -1292,6 +1386,10 @@ The browser, career and UI packages ship with the desktop version.
   notification denial, User-Agent consistency, sidebar resizing, address focus,
   draft retention, popup return, field revalidation, career review, contact migration,
   BYOK settings, resume consent, saved reviews, usage statistics and restart persistence. It uses a synthetic key and requests a mock keychain on macOS.
+  The [control playground](scripts/testing/controls.ts) checks successful
+  selections and expected refusals, reports time per scenario and guards
+  against form submission. After `make build`, run just those scenarios
+  with `node scripts/testing/smoke.ts --controls`.
   It needs a graphical desktop. Real site checks are separate.
 
 ## Maintenance

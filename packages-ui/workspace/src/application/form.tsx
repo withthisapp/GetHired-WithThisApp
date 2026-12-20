@@ -16,23 +16,10 @@ import type { FormProps } from "./state.ts";
 import { useAutofill } from "./use-autofill.ts";
 
 export function ApplicationForm(props: FormProps) {
-    const {
-        application,
-        draft,
-        update,
-        answers,
-        details,
-        saveDetails,
-        busy,
-        loading,
-        run,
-        openDetails,
-        autofilling,
-        setAutofilling,
-    } = props;
+    const { application, draft, update, answers, details, busy, loading, openDetails, autofilling } = props;
 
     const status = useAutofill(props);
-    const { scan, scanError, fresh, applyEdits, report, warn } = status;
+    const { scan, scanError, fresh, applyEdits, run, warn } = status;
     const { edits } = draft;
     const { materials: job, autofill: session } = application;
     const fields = scan?.fields ?? [];
@@ -91,10 +78,7 @@ export function ApplicationForm(props: FormProps) {
                         questions={questions}
                         edits={edits}
                         reuse={!!settings?.reuse}
-                        saveDetails={saveDetails}
-                        setAutofilling={setAutofilling}
-                        run={run}
-                        report={report}
+                        saveCountry={status.saveCountry}
                         warn={warn}
                     />
                 ))}

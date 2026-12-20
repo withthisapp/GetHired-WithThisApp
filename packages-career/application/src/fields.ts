@@ -9,6 +9,7 @@ import { applicationFields as contacts, type ApplicationKey as Contact } from "@
 import type { Lifetime } from "@get-hired/career-profile/answers";
 import type { QuestionnaireFact } from "@get-hired/career-profile";
 import type { HistoryEntry } from "./materials.ts";
+import { optionPlan } from "./options.ts";
 
 export type Mapping =
     | Contact
@@ -117,6 +118,10 @@ export interface FieldDecision {
 export interface Field {
     decision?: FieldDecision | undefined;
     custom?: boolean;
+    control?: "dropdown" | "combobox" | "autocomplete" | "multi" | "tokens" | "tree" | "date" | "radio" | undefined;
+    virtual?: boolean | undefined;
+    appendable?: boolean | undefined;
+    issue?: string | undefined;
     questionnaire?: boolean;
     letter?: boolean;
     required?: boolean;
@@ -159,6 +164,7 @@ const common = new Map<string, Contact>([
     ["country phone code", "phoneCountry"],
     ["phone extension", "extension"],
     ["current location", "fullLocation"],
+    ["where are you located?", "fullLocation"],
     ["where are you currently located?", "fullLocation"],
     ["current country of residence", "country"],
     ["what is your current country of residence?", "country"],
@@ -182,6 +188,7 @@ const common = new Map<string, Contact>([
     ["earliest start date", "startDate"],
     ["job search status", "searchStatus"],
     ["from where do you intend to work?", "workLocation"],
+    ["which location are you applying for?", "workLocation"],
     ["preferred work location", "workLocation"],
     ["preferred work arrangement", "workMode"],
     ["are you willing to relocate?", "relocation"],
@@ -193,10 +200,14 @@ const common = new Map<string, Contact>([
     ["surname", "lastName"],
     ["mobile phone", "phone"],
     ["state / province", "region"],
+    ["state or province", "region"],
+    ["state/province", "region"],
+    ["province", "region"],
     ["linkedin profile", "linkedIn"],
     ["first name", "firstName"],
     ["last name", "lastName"],
     ["full name", "fullName"],
+    ["your name", "fullName"],
     ["email", "email"],
     ["email address", "email"],
     ["phone", "phone"],
@@ -292,6 +303,63 @@ export function localMapping(field: Field): Contact | "manual" | undefined {
     return common.get(label) ?? standard.get(field.autocomplete);
 }
 
+// The classification gate and the row resolver must agree on the column.
+export function historyColumn(field: Field): FieldDecision["column"] {
+    const { section } = field;
+    if (!section) {
+        return;
+    }
+    const name = field.label
+        .toLowerCase()
+        .replace(/[＊*✱#:]/g, "")
+        .replace(/\s+\d+$/, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (section === "work" && /^(i )?(currently work here|current position)$/.test(name)) {
+        return "current position";
+    }
+    if (/^(company( name)?|employer( name)?|organization( name)?|公司名称)$/.test(name)) {
+        return "organization";
+    }
+    if (section === "education") {
+        if (/^(school( or university)?|university|institution)( name)?$/.test(name)) {
+            return "organization";
+        }
+        if (/^(degree|qualification)$/.test(name)) {
+            return "title";
+        }
+        if (/^(major|field of study|area of study)$/.test(name)) {
+            return "area";
+        }
+        if (/^(gpa|grade)$/.test(name)) {
+            return "score";
+        }
+    }
+    if (section === "project") {
+        if (/^(project )?(name|title)$/.test(name)) {
+            return "title";
+        }
+        if (/^(project )?(url|link|website)$/.test(name)) {
+            return "url";
+        }
+    }
+    if (/^(job title|position( title)?|title|role|职位)$/.test(name)) {
+        return section === "project" ? "role" : "title";
+    }
+    if (/^(location|city, state)$/.test(name)) {
+        return "location";
+    }
+    if (/^((job|role|project|work) )?(description|responsibilities|summary|duties|工作描述)$/.test(name)) {
+        return "description";
+    }
+    const date = /^(from|to|start|end|graduation)(?: (date|month|year))?$/.exec(name);
+    if (date) {
+        const side = date[1] === "from" || date[1] === "start" ? "start" : "end";
+        return columns.find((c) => c === side + " " + (date[2] ?? "date"));
+    }
+    return undefined;
+}
+
 // Exact identity controls and explicit browser tokens can be filled immediately.
 // The wider alias table is only a fallback without an online classification.
 export function direct(field: Field, local?: Contact | "manual") {
@@ -373,21 +441,96 @@ export function placeKey(text: string) {
         .join(",");
 }
 
+// An open country or region selector can invalidate all downstream choices.
+// Wait for a later scan of that address before considering its dependents.
+export function deferredLocationFields(fields: readonly Field[]) {
+    const parents = new Map<string, Set<"country" | "region">>();
+    const addresses = fields.map((field) => {
+        const key = localMapping(field.siteOnly ? { ...field, siteOnly: false } : field);
+        const group = field.group ?? "";
+        if (field.kind === "select" && !field.appendable && (key === "country" || key === "region")) {
+            const selectors = parents.get(group) ?? new Set<"country" | "region">();
+            selectors.add(key);
+            parents.set(group, selectors);
+        }
+        return { key, group, id: field.id };
+    });
+    const deferred = new Set<string>();
+    for (const { key, group, id } of addresses) {
+        const selectors = parents.get(group);
+        if (selectors && (key === "city" || (key === "region" && selectors.has("country")))) {
+            deferred.add(id);
+        }
+    }
+    return deferred;
+}
+
+export function recoveryTopic(field: Field) {
+    if (
+        field.kind !== "select" ||
+        field.unverified ||
+        field.questionnaire ||
+        field.appendable ||
+        field.virtual ||
+        privacy(field) ||
+        !["combobox", "autocomplete", "dropdown"].includes(field.control ?? "")
+    ) {
+        return;
+    }
+    const label = field.label
+        .trim()
+        .replace(/[＊*✱:]+$/, "")
+        .trim();
+    if (/^(?:university|school(?: or university)?|institution)(?: name)?$/i.test(label)) {
+        return "school";
+    }
+    if (/^(?:highest )?(?:degree|qualification)(?: type)?$/i.test(label)) {
+        return "degree";
+    }
+    if (/^(?:current )?(?:company|employer|organization)(?: name)?$/i.test(label)) {
+        return "employer";
+    }
+    if (/^(?:city|(?:current |full )?location(?: \(city\))?)$/i.test(label)) {
+        return "location";
+    }
+    return undefined;
+}
+
 export function suggestedValue(field: Field, contact: string) {
     const value = contact.trim();
+    if (field.kind === "month" || field.kind === "date" || field.control === "date") {
+        if (field.kind === "month" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value)) {
+            return value;
+        }
+        const day = new Date(value + "T00:00:00Z");
+        if (
+            !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) ||
+            !Number.isFinite(day.getTime()) ||
+            !day.toISOString().startsWith(value)
+        ) {
+            return "";
+        }
+        return field.kind === "month" ? value.slice(0, 7) : value;
+    }
     if (field.kind !== "select" || !value || (field.custom && !field.options.length)) {
         return value;
     }
-    const exact = field.options.filter((o) =>
-        [o.text, o.value].some((v) => v.trim().toLowerCase() === value.toLowerCase()),
-    );
-    if (exact.length) {
-        return exact.length === 1 ? exact[0]!.text : "";
-    }
     const key = localMapping(field);
-    if (key !== "country" && key !== "region" && key !== "phoneCountry") {
-        return "";
+    const label = key && key !== "manual" ? contacts[key] : field.label;
+    const { matches } = optionPlan(label, value, placeKey);
+    const choices = field.options.filter(
+        (o) => matches(o.text) || o.value.trim().toLowerCase() === value.toLowerCase(),
+    );
+    if (choices.length) {
+        return choices.length === 1 ? choices[0]!.text : "";
     }
-    const aliases = field.options.filter((o) => placeKey(o.text) === placeKey(value));
-    return aliases.length === 1 ? aliases[0]!.text : "";
+    // Initial recommendations and a window of virtual rows are not exhaustive.
+    const partial =
+        field.virtual ||
+        field.control === "combobox" ||
+        field.control === "autocomplete" ||
+        field.control === "tokens" ||
+        field.control === "tree" ||
+        field.control === "multi";
+    return field.custom && partial && !privacy(field) && !questionnaireField(field) ? value : "";
 }

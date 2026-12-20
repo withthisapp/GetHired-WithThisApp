@@ -161,6 +161,38 @@ test("Workday questionnaire rules bind the fact, place and live menu instead of 
     assert.equal(rulePrompt({ ...field, label: "Join the talent pool?" }, teach, {}), undefined);
 });
 
+test("local contact questions keep the applicant's current and requested locations separate", () => {
+    const details = { fullName: "Alex Lee", fullLocation: "Chicago, IL", workLocation: "Austin, TX" };
+    const name = { ...question("Your name *"), decision: undefined };
+    const current: Field = {
+        ...name,
+        label: "Where are you located?",
+        kind: "select",
+        control: "autocomplete",
+        custom: true,
+    };
+    const requested: Field = {
+        ...name,
+        label: "Which location are you applying for?",
+        kind: "select",
+        options: [details.fullLocation, details.workLocation].map((text) => ({ text, value: text })),
+    };
+    const suggest = (field: Field, source: Details = details) =>
+        suggestField(field, undefined, undefined, {}, [], undefined, source);
+    for (const [field, value] of [
+        [name, details.fullName],
+        [current, details.fullLocation],
+        [requested, details.workLocation],
+    ] as const) {
+        const suggestion = suggest(field);
+        assert.equal(suggestion.value, value);
+        assert.equal(suggestion.policy.allowMatch, false);
+    }
+    assert.equal(suggest(requested, { fullLocation: details.fullLocation }).value, "");
+    assert.equal(suggest(current, { workLocation: details.workLocation }).value, "");
+    assert.equal(suggest({ ...name, help: "Electronic signature" }).value, "");
+});
+
 test("only split a confirmed two-part contact name, never an ambiguous or legal name", () => {
     const details = { fullName: "Alex Lee", preferredName: "Alex" };
     const value = (label: string, source: Details = details) =>

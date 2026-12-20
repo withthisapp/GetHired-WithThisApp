@@ -5,7 +5,13 @@
  * @description Batch
  */
 
-import type { Field, AddRow, HistoryEntry, Materials } from "@get-hired/career-application";
+import {
+    deferredLocationFields,
+    type Field,
+    type AddRow,
+    type HistoryEntry,
+    type Materials,
+} from "@get-hired/career-application";
 import type { Scan } from "./state.ts";
 
 // A site may rebuild its controls after every change. Only a fresh scan can
@@ -57,10 +63,21 @@ export function emptyResume(job: Materials) {
     return !entries.length && !skills.length;
 }
 
+// Only mark a dependent selector seen once its parent is resolved. A later
+// scan can then supply the new field identity and the refreshed options.
+export function batchFields(scan: Scan, seen?: ReadonlySet<string>, fields = scan.fields) {
+    const pending = fields.filter((field) => !field.appendable && !seen?.has(fieldKey(field, scan.step)));
+    // An optional selector with no saved answer must not block the city forever.
+    const deferred = deferredLocationFields(
+        scan.fields.filter((field) => field.required || field.unverified || pending.includes(field)),
+    );
+    return pending.filter((field) => !deferred.has(field.id));
+}
+
 // An empty array still starts a batch for row additions, uploads or a new step.
 // An absent batch means the observer should wait for another scan.
 export function pendingBatch(scan: Scan, seen?: ReadonlySet<string>, history?: Scan["history"], documents = false) {
-    const target = scan.fields.filter((field) => !seen?.has(fieldKey(field, scan.step)));
+    const target = batchFields(scan, seen);
     const add = pendingRows(scan, seen, history);
     const attach = pendingUpload(scan, seen, documents);
     // Workday mounts its file input after changing the heading. Do not

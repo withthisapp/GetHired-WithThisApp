@@ -27,7 +27,7 @@ export function flowInput(
         nextLabel?: string;
     },
 ) {
-    const fields = (page.fields ?? []).filter((f) => !privacy(f) && !f.section);
+    const fields = (page.fields ?? []).filter((f) => !privacy(f) && !f.section && !f.appendable);
     return {
         candidate,
         platform: page.platform,
@@ -52,6 +52,12 @@ export function flowInput(
             ...(page.upload ? [{ label: "Resume (empty verified PDF input)", kind: "file" }] : []),
         ],
     };
+}
+
+// The same permissions apply whether the desktop established the stage
+// from the live form or Luna confirmed it. Field policy still gates writes.
+export function fillPlan(input: ReturnType<typeof flowInput>): FlowPlan {
+    return { kind: "plan", action: "fill_fields", prepare: input.job, answer: input.canAnswer, attach: input.upload };
 }
 
 export async function planApplication(client: ModelClient, input: ReturnType<typeof flowInput>): Promise<FlowPlan> {
@@ -97,7 +103,7 @@ export async function planApplication(client: ModelClient, input: ReturnType<typ
         }
         return "Does verifiedApplicationLink.label denote starting this application or switching to the application tab? Application, Apply and Apply for this job all denote entry.";
     };
-    const { answers } = await startTask(client, "flow").decide("plan_application", JSON.stringify(context), [
+    const { inspect } = await startTask(client, "flow").decide("plan_application", JSON.stringify(context), [
         {
             type: "choice",
             name: "action",
@@ -129,40 +135,23 @@ export async function planApplication(client: ModelClient, input: ReturnType<typ
                   },
               ]),
     ]);
-    const one = (name: string) => {
-        const rows = answers.filter((a) => a.name === name);
-        if (rows.length === 1) {
-            return rows[0];
-        }
-
-        return undefined;
-    };
-    const decision = one("action");
-    let action =
-        decision?.type === "choice" && decision.confidence >= 0.9
-            ? (choices.find((value) => value === decision.choice) ?? "wait_for_user")
-            : "wait_for_user";
-    const stage = one("stage"),
-        intent = one("intent");
-    if (action === candidate) {
-        if (
-            stage?.type !== "predicate" ||
-            stage.probability < 0.8 ||
-            (!form && (intent?.type !== "predicate" || intent.probability < 0.9))
-        ) {
-            action = "wait_for_user";
-        }
+    const decision = inspect("action", 0.9);
+    const stage = inspect("stage", 0.8);
+    const intent = form ? undefined : inspect("intent", 0.9);
+    let action = choices.find((value) => value === decision.choice) ?? "wait_for_user";
+    if (decision.reason !== "accepted") {
+        action = "wait_for_user";
+    } else if (action !== candidate) {
+        decision.reason = "needs_review";
+    } else if (stage.reason !== "accepted") {
+        decision.reason = "stage_rejected";
+        action = "wait_for_user";
+    } else if (intent && intent.reason !== "accepted") {
+        decision.reason = "intent_rejected";
+        action = "wait_for_user";
     }
-    // A linked job always needs its Sol materials. Classify individual questions
-    // in the field batch before drafting, without a second guess about intent.
-    const fill = action === "fill_fields";
-    // Opt-in and the live, unique PDF slot are local facts. Luna can stop
-    // the step, but cannot grant upload permission or select a file.
-    return {
-        kind: "plan",
-        action,
-        prepare: fill && input.job,
-        answer: fill && input.canAnswer,
-        attach: fill && !!input.upload,
-    };
+    if (action === "fill_fields") {
+        return fillPlan(input);
+    }
+    return { kind: "plan", action, prepare: false, answer: false, attach: false };
 }

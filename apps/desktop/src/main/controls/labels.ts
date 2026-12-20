@@ -7,7 +7,7 @@
 
 import type { HistoryKind } from "@get-hired/career-application";
 
-export type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLButtonElement;
+export type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLButtonElement | HTMLDivElement;
 
 export function createLabels(platform: string | undefined) {
     function classify(value: string): HistoryKind | undefined {
@@ -99,7 +99,7 @@ export function createLabels(platform: string | undefined) {
             .map((id) => document.getElementById(id)?.innerText)
             .join(" ")
             .trim();
-        const copy = node.labels?.[0]?.cloneNode(true) as HTMLElement | undefined;
+        const copy = ("labels" in node ? node.labels?.[0]?.cloneNode(true) : undefined) as HTMLElement | undefined;
         copy?.querySelectorAll("select,textarea,input,script,style,button").forEach((n) => void n.remove());
         const wrapper = node.closest(wrapperSelector);
         // Workday's questionnaire buttons can announce only "Select One
@@ -122,7 +122,8 @@ export function createLabels(platform: string | undefined) {
             copy?.textContent.trim() ||
             wrapper?.querySelector<HTMLElement>('label,[data-automation-id="formLabel"]')?.innerText ||
             node.getAttribute("placeholder") ||
-            node.name
+            node.getAttribute("name") ||
+            ""
         )
             .replace(/\s+/g, " ")
             .trim();

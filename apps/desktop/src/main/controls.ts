@@ -5,7 +5,7 @@
  * @description Controls
  */
 
-import type { privacy } from "@get-hired/career-application";
+import { optionPlan, type privacy } from "@get-hired/career-application";
 import type { classifyPage } from "./context.ts";
 import type { Operation } from "./controls/operation.ts";
 
@@ -14,6 +14,10 @@ import { beginScan } from "./controls/scan.ts";
 import { createLabels } from "./controls/labels.ts";
 import { createUpload } from "./controls/upload.ts";
 import { createMenuWriter } from "./controls/menu-write.ts";
+import { advanceMenu } from "./controls/interaction.ts";
+import { controlAdapters } from "./controls/adapters.ts";
+import { findCandidate } from "./controls/candidates.ts";
+import { selectionReceipt } from "./controls/receipt.ts";
 import { createMenus } from "./controls/menus.ts";
 import { inspectGroups } from "./controls/groups.ts";
 import { inspectStep } from "./controls/step.ts";
@@ -24,6 +28,11 @@ import { fillControl } from "./controls/fill.ts";
 
 // Serialize the same named functions in both top-level and embedded forms.
 const helpers = {
+    controlAdapters,
+    advanceMenu,
+    optionPlan,
+    findCandidate,
+    selectionReceipt,
     beginScan,
     createLabels,
     createMenuWriter,
@@ -55,17 +64,17 @@ export async function inspectControls(
     protect?: typeof privacy,
 ) {
     const runtime = tools.createRuntime(operation, context, tools, posting);
+    if (operation.action === "resumeMenu") {
+        return tools.advanceMenu(runtime);
+    }
 
     const { area, platform, rejected, identify, visible, fields, count, labelOf, metadata, clean, ids, source } =
         runtime;
-    const menus = tools.createMenus(runtime);
+    const adapters = tools.controlAdapters(platform);
+    const menus = tools.createMenus(runtime, adapters);
     const { selected } = menus;
     const files = tools.createFiles(runtime, tools.createUpload(runtime));
-    const controls = Array.from(
-        area.querySelectorAll<Control>(
-            "input,textarea,select,button[type=button][aria-haspopup=listbox],button[type=button][role=combobox]",
-        ),
-    );
+    const controls = Array.from(area.querySelectorAll<Control>(adapters.selector));
 
     const { describe, totals } = tools.createInspector(runtime, menus, controls, context.kind);
     const optionalPreference = (c: Element) =>
@@ -82,11 +91,33 @@ export async function inspectControls(
         if (handled.has(element) || optionalPreference(element)) {
             continue;
         }
-        const greenMenu = platform === "Greenhouse" && element.matches(".select__input[role=combobox]");
+        // Overlapping scans must not replace a live ID or count the query
+        // as complete while the site is still resolving the selection.
+        if (runtime.world.menu?.element === element) {
+            const identity = ids.get(element);
+            if (identity && fields.length < 100) {
+                const raw = labelOf(element);
+                fields.push({
+                    id: identity.id,
+                    label: clean(raw),
+                    ...metadata(element, raw),
+                    kind: "select",
+                    custom: true,
+                    siteOnly: true,
+                    unverified: true,
+                    options: [],
+                    autocomplete: "",
+                });
+            }
+            continue;
+        }
+        const greenMenu = adapters.greenhouse(element);
         if (
             greenMenu &&
             visible(element.closest(".select__control") ?? element) &&
             selected(element) &&
+            menus.kind(element) !== "multi" &&
+            menus.kind(element) !== "tokens" &&
             !element.matches("[aria-invalid=true]") &&
             !rejected.has(element)
         ) {
@@ -115,7 +146,7 @@ export async function inspectControls(
         }
         if (
             element.matches('[data-automation-id="beecatcher"]') ||
-            element.form?.querySelector('input[type="password"]') ||
+            ("form" in element ? element.form : element.closest("form"))?.querySelector('input[type="password"]') ||
             element.matches(":disabled,[aria-disabled=true]")
         ) {
             continue;
@@ -179,8 +210,10 @@ export async function inspectControls(
         } = control;
         if (occupied && !invalid) {
             count(meta.required);
-            ids.delete(element);
-            continue;
+            if (!control.appendable) {
+                ids.delete(element);
+                continue;
+            }
         }
         if (fields.length >= 100) {
             continue;
@@ -194,8 +227,18 @@ export async function inspectControls(
             }
         }
         if (operation.action === "fill" && id === operation.id) {
-            const choose = tools.createMenuWriter(runtime, menus, normalize);
-            return tools.fillControl(runtime, choose, control, operation);
+            if (custom && !siteOnly) {
+                const choose = tools.createMenuWriter(
+                    runtime,
+                    menus,
+                    normalize,
+                    tools.optionPlan,
+                    tools.findCandidate,
+                    tools.selectionReceipt,
+                );
+                return tools.advanceMenu(runtime, { element, iterator: choose(element, operation.value, label) });
+            }
+            return tools.fillControl(runtime, control, operation);
         }
         const phoneCountry = platform === "Greenhouse" && element.id === "country" && !!area.querySelector("#phone");
         fields.push({
@@ -209,8 +252,13 @@ export async function inspectControls(
             row,
             limit,
             custom,
+            control: control.control,
+            virtual: control.virtual,
+            appendable: control.appendable,
+            issue: runtime.issues.get(element),
             questionnaire: platform === "Workday" && element.id.startsWith("primaryQuestionnaire--"),
             ...meta,
+            required: control.appendable ? false : meta.required,
             siteOnly,
             phoneCountry,
             source,

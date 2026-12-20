@@ -105,6 +105,12 @@ export function inspectStep(
     // field and its live input. Unknown controls and failed edits still block.
     const skippable = new Set<Element>();
     for (const field of fields) {
+        if (field.appendable && !field.unverified) {
+            const control = controls.find((c) => ids.get(c)?.id === field.id);
+            if (control) {
+                skippable.add(control);
+            }
+        }
         if (
             !field.required &&
             !field.siteOnly &&
@@ -181,12 +187,12 @@ export function inspectStep(
                     (c.matches(
                         "input:not([type=radio],[type=checkbox],[type=hidden],[type=button],[type=submit]),select,textarea",
                     ) &&
+                        "value" in c &&
                         !c.value &&
                         !skippable.has(c) &&
                         !(
-                            workday &&
                             c instanceof HTMLInputElement &&
-                            c.matches("[role=combobox],#phoneNumber--countryPhoneCode") &&
+                            (c.matches("[role=combobox]") || (workday && c.id === "phoneNumber--countryPhoneCode")) &&
                             selected(c)
                         ))),
         )
@@ -252,18 +258,32 @@ export function inspectStep(
         world.changed?.clear();
     }
     const final = allButtons.some((b) => /^(submit( (my )?application)?|finish|提交申请)$/i.test(b.innerText.trim()));
-    const blocked =
+    const issue =
         area.matches("[aria-busy=true],[aria-invalid=true]") ||
         pendingUpload ||
         siteError ||
         fields.length >= 100 ||
-        Array.from(area.querySelectorAll(":invalid,[aria-invalid=true],[aria-busy=true]")).some(
+        Array.from(area.querySelectorAll("[aria-invalid=true],[aria-busy=true]")).some(
             (e) => !e.matches("form,fieldset") && visible(e),
         );
+    // Empty required inputs block advancement but are normal on a blank form.
+    const blocked =
+        issue || Array.from(area.querySelectorAll(":invalid")).some((e) => !e.matches("form,fieldset") && visible(e));
     const guest = applying && allButtons.some((b) => /^(sign in|log in)$/i.test(b.innerText.trim()));
+    const editableDocument =
+        runtime.boardDocument &&
+        !issue &&
+        !guest &&
+        !number &&
+        !candidates.length &&
+        !add.length &&
+        !unsafe.test(heading) &&
+        !Array.from(area.querySelectorAll("[role=alert]")).some(visible)
+            ? runtime.boardDocument
+            : undefined;
     const token = identify(
         document.documentElement,
-        JSON.stringify([kind, fields.map((f) => f.id), add, resume, next, guest, final]),
+        JSON.stringify([kind, fields.map((f) => f.id), add, resume, next, guest, final, editableDocument]),
     );
     return {
         fields,
@@ -277,6 +297,7 @@ export function inspectStep(
         nextLabel: next && candidates[0]?.innerText.trim(),
         step,
         token,
+        editableDocument,
         guest,
         final,
         blocked,

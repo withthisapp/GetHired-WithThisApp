@@ -242,12 +242,13 @@ export async function decideFields(
                   },
               ],
     );
-    const { answers } = await agent.decide("classify_fields", JSON.stringify(input), [
+    const { inspect } = await agent.decide("classify_fields", JSON.stringify(input), [
         ...classifications,
         ...memory,
         ...sources,
     ]);
     // Keep the comparison independent of classification and unrelated labels.
+    let inspectReuse: typeof inspect | undefined;
     if (comparisonsToMake.length) {
         const pairs = input.flatMap((row, i) =>
             comparisons[i]!.map(({ index, name }) => ({
@@ -262,15 +263,7 @@ export async function decideFields(
             JSON.stringify(pairs),
             comparisonsToMake,
         );
-        answers.push(...reuse.answers);
+        inspectReuse = reuse.inspect;
     }
-    function decision(name: string) {
-        const found = answers.filter((a) => a.name === name);
-        if (found.length === 1 && found[0]?.type === "choice") {
-            return found[0];
-        }
-
-        return undefined;
-    }
-    return { agent, input, alternatives, comparisons, classifications, options, answers, decision };
+    return { agent, input, alternatives, comparisons, options, inspect, inspectReuse };
 }
