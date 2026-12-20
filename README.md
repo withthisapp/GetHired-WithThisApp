@@ -1311,6 +1311,8 @@ highest requested bump wins. Apply increments the build once, updates
 [quarterly history](apps/desktop/.changeset/history) in UTC, writes the
 manifest and consumes the notes. Each quarter records the changelog and
 a `ledger.yaml` with the version chain, build numbers and note digests.
+The planner parses the combined ledger and verifies the new entry before
+writing files or consuming notes.
 Review all these files together before merging to `main`.
 
 Pass `CHANNEL=beta` to preview or apply a new beta series. Further changes

@@ -14,7 +14,7 @@ import { apply, history, planRelease, preview } from "../src/changesets.ts";
 import { readVersion } from "../src/version.ts";
 
 const target = "apps/desktop";
-function setup(t: TestContext) {
+function setup(t: TestContext, ledgerEnding = "\n") {
     const root = mkdtempSync(join(tmpdir(), "release-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const dir = join(root, target, ".changeset/history/2025-Q4");
@@ -23,12 +23,32 @@ function setup(t: TestContext) {
     const manifest = join(root, target, "version.json");
     writeFileSync(manifest, '{"version":"1.0.0","build":1}');
     writeFileSync(join(dir, "CHANGELOG.md"), "# Changelog\n\n## 1.0.0\n\nInitial release\n");
-    writeFileSync(join(dir, "ledger.yaml"), "1.0.0: {previousVersion: 0.0.0, build: 1, bump: major, digests: {}}\n");
+    writeFileSync(
+        join(dir, "ledger.yaml"),
+        "1.0.0: {previousVersion: 0.0.0, build: 1, bump: major, digests: {}}" + ledgerEnding,
+    );
     function note(id: string, bump: string) {
         writeFileSync(join(root, ".changeset", id + ".md"), "---\napps/desktop: " + bump + "\n---\n\n" + id);
     }
     return { root, manifest, note };
 }
+
+test("appending within a quarter preserves the version chain with or without a final newline", (t) => {
+    const date = new Date("2025-12-01T00:00:00Z");
+    for (const ending of ["", "\n", "\r\n"]) {
+        const { root, note } = setup(t, ending);
+        note("first", "patch");
+        apply(root, () => planRelease(root, target, "", date)!.writes);
+        assert.deepEqual([...history(root, target).versions.keys()], ["1.0.0", "1.0.1"]);
+        assert.equal(planRelease(root, target, "", date), undefined);
+    }
+});
+
+test("a second YAML document cannot be planned into a single-quarter ledger", (t) => {
+    const { root, note } = setup(t, "\n...\n");
+    note("first", "patch");
+    assert.throws(() => planRelease(root, target, "", new Date("2025-12-01T00:00:00Z")), { code: "MULTIPLE_DOCS" });
+});
 
 test("preview stays read-only, a batch advances once, and a beta can be promoted across quarters", (t) => {
     const { root, note } = setup(t);

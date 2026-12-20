@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { parse, stringify } from "yaml";
 import { compare, nextVersion, parseVersion, type Bump } from "./version.ts";
 import { snapshot, type Write } from "./transaction.ts";
@@ -120,6 +121,11 @@ export function planRelease(root: string, target: string, channel = "", date = n
         bump: changes.length ? bump : "promote",
         digests: Object.fromEntries(changes.map((c) => [c.id, digest(c.before)])),
     };
+    const separator = ledger && !ledger.endsWith("\n") ? "\n" : "";
+    const nextLedger = (ledger ?? "") + separator + stringify({ [next.version]: entry }, { lineWidth: 0 });
+    if (!isDeepStrictEqual(parse(nextLedger)[next.version], entry)) {
+        throw new Error("Invalid release entry for " + next.version);
+    }
     const summaries = changes.map((c) => "- " + c.summary.replace(/\r?\n(?=[^\r\n])/g, "\n  "));
     if (beta && channel === "stable") {
         for (const [v, item] of versions) {
@@ -135,11 +141,7 @@ export function planRelease(root: string, target: string, channel = "", date = n
             before: log,
             after: (text + "\n\n" + (log ?? "").replace(/^# Changelog\s*/, "")).trimEnd() + "\n",
         },
-        {
-            path: dir + "/ledger.yaml",
-            before: ledger,
-            after: (ledger ?? "") + stringify({ [next.version]: entry }, { lineWidth: 0 }),
-        },
+        { path: dir + "/ledger.yaml", before: ledger, after: nextLedger },
         { path, before: source, after: JSON.stringify(next, null, 2) + "\n" },
         ...changes.map(({ path: filePath, before }) => ({ path: filePath, before, after: null })),
     ];
