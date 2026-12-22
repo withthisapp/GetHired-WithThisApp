@@ -1163,7 +1163,8 @@ name uses the hostname. Use the pencil to edit a name or address, then choose
 **Save changes** to keep the shortcut in place or **Cancel** to discard edits.
 Drag rows or use the arrows to reorder them. The trash button removes a
 shortcut. Changes are saved as you make them, even if you remove every
-shortcut. Choose **Done** to return to the cards. Save only links you want
+shortcut. Choose **Done** to return to the cards. When the list is empty,
+choose **Add shortcut** to add a site. Save only links you want
 to keep in plain text on this device.
 
 - Links that request a new window open in a sidebar tab. For a same-page

@@ -14,9 +14,6 @@
     color: var(--muted-foreground);
     line-height: 1.55;
 }
-.gh-settings > p {
-    margin-top: 6px;
-}
 .gh-settings section {
     background: var(--card-background);
     border: 1px solid var(--border);

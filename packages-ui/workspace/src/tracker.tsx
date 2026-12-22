@@ -29,12 +29,37 @@ export default function Tracker({
     today: string;
     refreshDue(): void;
 }) {
-    const { records, open, move, create, busy, error, dialog } = useRecords(assistant, initial, refreshDue);
+    const { records, retry, open, move, create, busy, error, dialog } = useRecords(assistant, initial, refreshDue);
     const [view, switchView] = useState<keyof typeof views>("List");
     const [search, find] = useState("");
     const [stage, filter] = useState("");
     const [reminders, toggle] = useState(false);
     const [since, limit] = useState("");
+    if (!records) {
+        return (
+            <div className="at">
+                <h1>Applications</h1>
+                {error ? (
+                    <div className="at-row">
+                        <p
+                            className="at-error"
+                            role="alert"
+                        >
+                            {error}
+                        </p>
+                        <button onClick={retry}>Retry</button>
+                    </div>
+                ) : (
+                    <p
+                        className="at-empty"
+                        role="status"
+                    >
+                        Loading…
+                    </p>
+                )}
+            </div>
+        );
+    }
     const start = since ? new Date(since + "T00:00:00").getTime() : 0;
     const rows = records.filter(
         (row) =>

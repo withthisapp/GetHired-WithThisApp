@@ -189,7 +189,7 @@
     background: light-dark(#f0ecff, #332956);
 }
 .at-stage[data-stage="Offer"],
-.at [role="status"] {
+.at dialog [role="status"] {
     color: var(--pass);
     background: color-mix(in srgb, var(--pass) 12%, transparent);
 }

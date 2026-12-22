@@ -16,6 +16,7 @@ import {
     Globe2,
     ListOrdered,
     Pencil,
+    Plus,
     Search,
     Trash2,
 } from "lucide-react";
@@ -46,6 +47,7 @@ function SiteIcon({ url }: { url: string }) {
 export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts" | "saveShortcuts" | "tab"> }) {
     const { sites, saved, busy, locked, error, editing, managing, actions, dragProps, add, list } =
         useShortcuts(browser);
+    const ShortcutIcon = sites.length ? ListOrdered : Plus;
     if (saved === undefined) {
         return <p role="status">Loading shortcuts…</p>;
     }
@@ -71,8 +73,8 @@ export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts
                             </>
                         ) : (
                             <>
-                                <ListOrdered size={16} />
-                                Manage shortcuts
+                                <ShortcutIcon size={16} />
+                                {sites.length ? "Manage shortcuts" : "Add shortcut"}
                             </>
                         )}
                     </SudoButton>
@@ -184,7 +186,6 @@ export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts
                             />
                         </button>
                     ))}
-                    {!sites.length && <p>Choose Manage shortcuts to add a job site.</p>}
                 </div>
             )}
         </section>

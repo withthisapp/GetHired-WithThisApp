@@ -97,7 +97,6 @@ export function SettingsPage({
     return (
         <article className="gh-settings">
             <h1>Settings</h1>
-            <p>Manage website accounts and AI features on this device.</p>
             {children}
             <section
                 aria-labelledby="ai-heading"
@@ -105,10 +104,7 @@ export function SettingsPage({
             >
                 <header>
                     <KeyRound size={21} />
-                    <div>
-                        <h2 id="ai-heading">OpenAI</h2>
-                        <p>Personal API key</p>
-                    </div>
+                    <h2 id="ai-heading">OpenAI</h2>
                     {data && (
                         <span data-state={data.state}>
                             {(configured || temporary) && <Check size={14} />}
@@ -290,13 +286,10 @@ export function SettingsPage({
             </div>
             <section>
                 <header>
-                    <div>
-                        <h2>Background tasks</h2>
-                        <p>Limit simultaneous AI tasks across all tabs.</p>
-                    </div>
+                    <h2>Background tasks</h2>
                 </header>
                 <label className="gh-concurrency">
-                    Maximum concurrent tasks
+                    Maximum concurrent AI tasks across all tabs
                     <select
                         value={limit}
                         onChange={(event) => void changeLimit(Number(event.target.value))}

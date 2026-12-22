@@ -15,7 +15,7 @@ export function useRecords(
     initial: string | undefined,
     refreshDue: () => void,
 ) {
-    const [records, show] = useState<Tracked[]>([]);
+    const [records, show] = useState<Tracked[]>();
     const [selection, select] = useState<RecordDetail | "new">();
     const item = selection === "new" ? undefined : selection;
     const [bytes, preview] = useState<Uint8Array>();
@@ -80,16 +80,17 @@ export function useRecords(
             await load();
         });
     }
-    const loadSelection = useEffectEvent(() => {
+    function loadSelection() {
         void run(async () => {
             await load();
             if (initial) {
                 select((await request({ action: "detail", id: initial })).item);
             }
         });
-    });
+    }
+    const onLoad = useEffectEvent(loadSelection);
     useEffect(() => {
-        loadSelection();
+        onLoad();
     }, [initial, assistant]);
 
     function move(id: string, status: Stage) {
@@ -109,6 +110,7 @@ export function useRecords(
     }
     return {
         records,
+        retry: loadSelection,
         busy,
         error,
         open,

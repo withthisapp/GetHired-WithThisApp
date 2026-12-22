@@ -114,29 +114,19 @@ export function RecordViews({
     );
     const follow = (row: Tracked) =>
         row.followUp && <span className={due(row, today) ? "at-due" : ""}>{row.followUp}</span>;
-    const getEmptyLabel = () => {
-        if (busy) {
-            return "Loading…";
-        }
-        if (hasRecords) {
-            return "No matches";
-        }
-        return "Start with a job you like";
-    };
-    if (view === "Insights") {
-        return <Insights records={rows} />;
-    }
     if (!rows.length) {
         return (
-            <div className="at-empty">
-                <h2>{getEmptyLabel()}</h2>
-                <p>
-                    {hasRecords
-                        ? "Adjust the search or filters."
-                        : "Save a job in the assistant, start autofill or add an application here."}
-                </p>
+            <div
+                className="at-empty"
+                role="status"
+            >
+                <h2>{hasRecords ? "No matches" : "No applications yet"}</h2>
+                {!hasRecords && <p>Save a job in the assistant, start autofill or add an application here.</p>}
             </div>
         );
+    }
+    if (view === "Insights") {
+        return <Insights records={rows} />;
     }
     if (view === "List") {
         return (
