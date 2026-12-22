@@ -20,7 +20,7 @@ export const thresholds = {
     lifetime: 0.7,
 };
 
-type Batch = Awaited<ReturnType<typeof decideFields>>;
+type Batch = Omit<Awaited<ReturnType<typeof decideFields>>, "agent">;
 function memoryPolicy(meta: FieldDecision, inspect: Batch["inspect"], i: number) {
     const scope = inspect("scope" + i, thresholds.scope);
     const ttl = inspect("ttl" + i, thresholds.lifetime);
@@ -50,7 +50,7 @@ function compareAnswers(batch: Batch, i: number, ids: string[]) {
     });
 }
 
-function routeField(route: FieldDecision["source"], choice: string, kind: Field["kind"]): Mapping {
+function routeField(route: NonNullable<FieldDecision["source"]>, choice: string, kind: Field["kind"]): Mapping {
     if (route === "sol_generation" && choice === "question" && kind !== "select") {
         return "question";
     }
@@ -61,7 +61,8 @@ function routeField(route: FieldDecision["source"], choice: string, kind: Field[
         return choice;
     }
     if (
-        (!route || (route === "profile_detail" && Object.hasOwn(applicationFields, choice))) &&
+        route === "profile_detail" &&
+        Object.hasOwn(applicationFields, choice) &&
         !(kind === "select" && choice === "question")
     ) {
         return choice as Mapping;
@@ -110,9 +111,7 @@ export function interpretFields(pending: { field: Field; ids: string[] }[], batc
         }
 
         memoryPolicy(meta, inspect, i);
-        // Older responses can omit the optional route. An explicit rejection
-        // must never fall back to the unrestricted, category-only path.
-        if (source && source.reason !== "missing" && source.reason !== "accepted") {
+        if (!meta.source) {
             if (classification.reason === "accepted") {
                 classification.reason = "source_rejected";
             }

@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fieldEdits } from "../src/application/field-edits.ts";
-import type { PanelDraft } from "../src/application/state.ts";
+import type { ApplicationDraft } from "../src/application/state.ts";
 import type { Materials } from "@get-hired/career-application";
 import { chooseHistoryRow, reviewFields } from "../src/application/review.ts";
 
@@ -23,7 +23,7 @@ test("switching experience drops all previous row edits including hidden fields,
 });
 
 test("a generated draft defaults to use once and any edit revokes earlier replacement consent", () => {
-    const draft: PanelDraft = {
+    const draft: ApplicationDraft = {
         key: "page",
         remember: {},
         rows: {},
@@ -52,7 +52,7 @@ test("a generated draft defaults to use once and any edit revokes earlier replac
 });
 
 test("combined sponsorship memory offers a country choice without authorizing a write", () => {
-    const draft: PanelDraft = { key: "", memory: {}, edits: {}, remember: {}, rows: {}, matches: {} };
+    const draft: ApplicationDraft = { key: "", memory: {}, edits: {}, remember: {}, rows: {}, matches: {} };
     const job = { id: "job", location: "Remote within Canada or United States", employer: "Example" } as Materials;
     const review = (label: string, until?: string) =>
         reviewFields(

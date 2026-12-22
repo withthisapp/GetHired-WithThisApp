@@ -6,6 +6,7 @@
  */
 
 import { inspectPage } from "./page.ts";
+import { previewMenu, type Field } from "@get-hired/career-application";
 import { createNavigation } from "./application/navigation.ts";
 import { attachDocument } from "./application/attachments.ts";
 import { materials, preparationTarget } from "./application/materials.ts";
@@ -124,6 +125,25 @@ export function createAssistant(
                 throw new AssistantError("Wait for the current request to finish.");
             }
             pending = controller;
+            if (request.action === "choices") {
+                // Read only ordinary, empty Workday dropdowns requested by the expanded indicator.
+                const scan = await inspectPage(page, { action: "scan" });
+                check();
+                const options: Record<string, string[]> = {};
+                if (scan?.platform === "Workday") {
+                    for (const field of scan.fields as Field[]) {
+                        if (!request.ids.includes(field.id) || !previewMenu(field)) {
+                            continue;
+                        }
+                        const choices = await inspectPage(page, { action: "focusMenu", id: field.id, preview: true });
+                        check();
+                        if (Array.isArray(choices)) {
+                            options[field.id] = choices;
+                        }
+                    }
+                }
+                return { kind: "choices", options };
+            }
             if (request.action === "forget") {
                 preparation.forget(request.jobId);
                 return { kind: "forgotten" };

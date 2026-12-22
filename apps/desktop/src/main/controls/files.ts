@@ -5,6 +5,7 @@
  * @description Files
  */
 
+import type { FileReceipt } from "@get-hired/agent-assistant";
 import type { ControlRuntime } from "./runtime.ts";
 import type { createUpload } from "./upload.ts";
 
@@ -30,11 +31,16 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
             });
         }
     }
-    let letterAttached = false;
-    let workdayAttached = false;
+    let letterStatus: FileReceipt | undefined;
+    let resumeStatus: FileReceipt | undefined;
     let workdayPending = false;
     function inspect(element: HTMLInputElement, label: string, meta: ReturnType<ControlRuntime["metadata"]>) {
-        if (element.id === "cover_letter") {
+        if (
+            element.id === "cover_letter" ||
+            /^(?:(?:please )?upload (?:your |a )?)?cover letter(?: \((?:optional|required)\))?[.:*]*$/i.test(
+                label.trim(),
+            )
+        ) {
             label = "Cover Letter";
         }
         const wrapperParent = element.closest(".file-upload__wrapper")?.parentElement;
@@ -45,7 +51,10 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
         const documents = workdayGroup(element);
         if (documents && applying && visible(documents)) {
             if (receipt(documents, "Resume.pdf")) {
-                workdayAttached = true;
+                resumeStatus = upload.status(element, "Resume.pdf");
+                if (resumeStatus === "review") {
+                    workdayPending = true;
+                }
                 return;
             }
             if (
@@ -73,11 +82,17 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
             files.push({ element, label: hint, required: meta.required });
         } else if (
             applying &&
-            visible(element.closest(".ashby-application-form-field-entry,.field") ?? element) &&
+            visible(
+                element.closest(".ashby-application-form-field-entry,.field,.file-upload,.application-question") ??
+                    element,
+            ) &&
             /cover letter|portfolio/i.test(label) &&
             fields.length < 100
         ) {
             if (element.files?.length && (siteError || element.matches("[aria-invalid=true]"))) {
+                if (/^cover letter$/i.test(label)) {
+                    letterStatus = "review";
+                }
                 fields.push({
                     id: identify(element, "unverifiedFile"),
                     label,
@@ -89,7 +104,9 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                     options: [],
                 });
             } else if (element.files?.length) {
-                letterAttached ||= /^cover letter$/i.test(label);
+                if (/^cover letter$/i.test(label)) {
+                    letterStatus = upload.status(element, "Cover Letter.pdf");
+                }
                 count(meta.required);
             } else {
                 const letter =
@@ -129,7 +146,6 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
     }
 
     function finish() {
-        let resumeAttached = workdayAttached;
         let pendingUpload = workdayPending;
         if (platform === "Greenhouse" && applying) {
             for (const group of area.querySelectorAll(".file-upload[role=group]")) {
@@ -144,13 +160,18 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                 const required = group.matches("[aria-required=true]");
                 if (receipt(group, letter ? "Cover Letter.pdf" : "Resume.pdf")) {
                     if (letter) {
-                        letterAttached = true;
+                        letterStatus = "selected";
                         count(required);
                     } else {
-                        resumeAttached = true;
+                        resumeStatus = "selected";
                     }
                 } else if (group.querySelector(busy + "," + failed)) {
                     pendingUpload = true;
+                    if (letter) {
+                        letterStatus = "review";
+                    } else {
+                        resumeStatus = "review";
+                    }
                     if (letter && fields.length < 100) {
                         fields.push({
                             id: identify(group, "pendingLetter"),
@@ -178,6 +199,7 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
             const { element, label } = files[0]!;
             if (element.files?.length) {
                 ids.delete(element);
+                resumeStatus = siteError ? "review" : upload.status(element, "Resume.pdf");
             } else {
                 resume = identify(element, JSON.stringify(["resume", label, element.accept]));
                 if (operation.action === "upload" && !operation.letter && resume === operation.id) {
@@ -187,10 +209,10 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
         }
         return {
             resume,
-            pendingUpload,
-            letterAttached,
+            pendingUpload: pendingUpload || resumeStatus === "review" || letterStatus === "review",
+            letterStatus,
             resumeRequired: files.length === 1 && !!files[0]?.required,
-            resumeAttached: !siteError && (resumeAttached || (files.length === 1 && !!files[0]?.element.files?.length)),
+            resumeStatus,
         };
     }
     return { inspect, finish, success };

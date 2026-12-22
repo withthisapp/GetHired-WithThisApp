@@ -45,10 +45,21 @@ export function inspectStep(
     if (result instanceof Promise) {
         return result;
     }
-    const { resume, pendingUpload, resumeRequired, resumeAttached } = result;
+    const { resume, pendingUpload, resumeRequired, resumeStatus } = result;
     const add: AddRow[] = [];
-    for (const button of area.querySelectorAll<HTMLButtonElement>('button[type="button"]')) {
-        if (!available(button) || button.form?.querySelector('input[type="password"]')) {
+    // Workday renders Add and Add Another without a type or a form owner.
+    // Never accept an implicit submitter inside a form.
+    const addButtons = runtime.workdayStep
+        ? 'button[type="button"],button[data-automation-id=add-button]:not([type])'
+        : 'button[type="button"]';
+    for (const button of area.querySelectorAll<HTMLButtonElement>(addButtons)) {
+        const standalone =
+            !button.hasAttribute("type") &&
+            !button.form &&
+            !button.closest("form,a,[role=link],[formaction],[form]") &&
+            visible(button) &&
+            !button.matches(":disabled,[aria-disabled=true]");
+        if ((!standalone && !available(button)) || button.form?.querySelector('input[type="password"]')) {
             continue;
         }
         const label = (button.innerText || button.getAttribute("aria-label") || "")
@@ -100,8 +111,8 @@ export function inspectStep(
     );
     const unchecked = Array.from(
         area.querySelectorAll("input[type=checkbox]:not(:checked),[role=checkbox]:not([aria-checked=true])"),
-    ).some((c) => !workday || !optionalPreference(c));
-    // A plain, empty profile link can stay blank. Check both the scanned
+    ).some((c) => !workday || (!optionalPreference(c) && !runtime.endedJob(c)));
+    // Only known optional inputs may stay blank. Verify both the scanned
     // field and its live input. Unknown controls and failed edits still block.
     const skippable = new Set<Element>();
     for (const field of fields) {
@@ -111,18 +122,17 @@ export function inspectStep(
                 skippable.add(control);
             }
         }
-        if (
-            !field.required &&
-            !field.siteOnly &&
-            !field.unverified &&
-            !field.section &&
-            !field.custom &&
-            /^(?:(?:personal )?website|portfolio|linkedin|github|other website)(?: (?:url|profile|link))?(?: \(optional\))?$/i.test(
-                field.label,
-            )
-        ) {
+        if (!field.required && !field.siteOnly && !field.unverified && !field.section && !field.custom) {
             const input = controls.find((c) => ids.get(c)?.id === field.id);
+            const link =
+                /^(?:(?:personal )?website|portfolio|linkedin|github|other website)(?: (?:url|profile|link))?(?: \(optional\))?$/i.test(
+                    field.label,
+                );
+            const secondary =
+                workday &&
+                input?.matches("input[aria-required=false]:is(#address--addressLine2,#phoneNumber--extension)");
             if (
+                (link || secondary) &&
                 input instanceof HTMLInputElement &&
                 ["url", "text"].includes(input.type) &&
                 !input.value &&
@@ -179,7 +189,7 @@ export function inspectStep(
             ),
         ) &&
         !area.querySelector(":invalid,[aria-invalid=true],[aria-busy=true]") &&
-        Array.from(area.querySelectorAll("[role=alert]")).every((node) => resumeAttached && files.success(node)) &&
+        Array.from(area.querySelectorAll("[role=alert]")).every((node) => resumeStatus && files.success(node)) &&
         !controls.some(
             (c) =>
                 visible(c) &&
@@ -190,9 +200,13 @@ export function inspectStep(
                         "value" in c &&
                         !c.value &&
                         !skippable.has(c) &&
+                        !runtime.workDate(c)?.value &&
                         !(
                             c instanceof HTMLInputElement &&
-                            (c.matches("[role=combobox]") || (workday && c.id === "phoneNumber--countryPhoneCode")) &&
+                            (c.matches("[role=combobox]") ||
+                                (workday &&
+                                    (c.id === "phoneNumber--countryPhoneCode" ||
+                                        /^education-\d+--fieldOfStudy$/.test(c.id)))) &&
                             selected(c)
                         ))),
         )
@@ -221,17 +235,22 @@ export function inspectStep(
     if (operation.action === "reveal") {
         const field = fields.find((item) => item.id === operation.id);
         const target = runtime.revealTarget();
-        if (!field || !target?.isConnected) {
+        if ((!field && operation.id !== resume) || !target?.isConnected) {
             return "unavailable";
         }
         const label = target instanceof HTMLInputElement && Array.from(target.labels ?? []).find(visible);
-        const anchor = label || target.closest(runtime.wrapperSelector) || target;
+        const anchor =
+            label ||
+            target.closest(runtime.wrapperSelector + ",.file-upload,.resume-upload,[data-qa=resume-upload]") ||
+            target;
         if (!visible(anchor)) {
             return "unavailable";
         }
         anchor.scrollIntoView({ block: "center" });
-        anchor.animate([{ outline: "3px solid #188464" }, { outline: "3px solid transparent" }], 1800);
-        if (!field.unverified || !(target instanceof HTMLElement) || target.matches('input[type="file"]')) {
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            anchor.animate([{ outline: "3px solid #188464" }, { outline: "3px solid transparent" }], 1800);
+        }
+        if (!field?.unverified || !(target instanceof HTMLElement) || target.matches('input[type="file"]')) {
             return "revealed";
         }
         // A grouped question is identified by its wrapper, not a particular answer.
@@ -281,6 +300,8 @@ export function inspectStep(
         !Array.from(area.querySelectorAll("[role=alert]")).some(visible)
             ? runtime.boardDocument
             : undefined;
+    fields.sort((a, b) => runtime.compare(a.id, b.id));
+    const resumeIndex = resume ? fields.filter((field) => runtime.compare(field.id, resume) < 0).length : undefined;
     const token = identify(
         document.documentElement,
         JSON.stringify([kind, fields.map((f) => f.id), add, resume, next, guest, final, editableDocument]),
@@ -290,9 +311,10 @@ export function inspectStep(
         add,
         resume,
         ...runtime.totals(),
+        resumeIndex,
         resumeRequired,
-        resumeAttached,
-        letterAttached: result.letterAttached,
+        resumeStatus,
+        letterStatus: result.letterStatus,
         next,
         nextLabel: next && candidates[0]?.innerText.trim(),
         step,

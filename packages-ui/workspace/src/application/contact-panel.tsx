@@ -26,11 +26,10 @@ export function ContactPanel({
     busy: boolean;
     onSaved(): void;
 }) {
-    const { details, warning } = contactInfo;
+    const { details } = contactInfo;
     return (
         <>
             {active && <ApplicationPreferences answers={answers} />}
-            {active && warning && <p role="alert">{warning}</p>}
             {active && details === undefined && <p role="status">Loading contact details…</p>}
             {active && details === null && (
                 <>

@@ -31,7 +31,6 @@ export const labels = {
     technology: "Technology",
     skill: "Skill",
     competency: "Competency",
-    unclassified: "Unclassified",
 };
 const examples = { technology: "Redis, PostgreSQL", skill: "Performance optimization", competency: "Teamwork" };
 
@@ -512,9 +511,6 @@ export function FactEditor({
                     >
                         {problem}
                     </small>
-                )}
-                {associated.some((t) => t.type === "unclassified") && (
-                    <small>Unclassified tags stay attached. Assign their types in Skills.</small>
                 )}
             </fieldset>
             <div className="cp-fields">

@@ -162,6 +162,7 @@ const common = new Map<string, Contact>([
     ["address line 1", "street"],
     ["street address", "street"],
     ["country phone code", "phoneCountry"],
+    ["phone device type", "phoneType"],
     ["phone extension", "extension"],
     ["current location", "fullLocation"],
     ["where are you located?", "fullLocation"],
@@ -178,11 +179,14 @@ const common = new Map<string, Contact>([
     ["github url", "github"],
     ["github", "github"],
     ["portfolio url", "portfolio"],
+    ["online portfolio or website url", "portfolio"],
     ["portfolio", "portfolio"],
     ["other website", "otherWebsite"],
     ["current company", "currentCompany"],
     ["current employer", "currentCompany"],
     ["current job title", "currentJobTitle"],
+    ["current or most recent title", "currentJobTitle"],
+    ["current or most recent job title", "currentJobTitle"],
     ["current title", "currentJobTitle"],
     ["years of experience", "yearsExperience"],
     ["earliest start date", "startDate"],
@@ -207,6 +211,8 @@ const common = new Map<string, Contact>([
     ["first name", "firstName"],
     ["last name", "lastName"],
     ["full name", "fullName"],
+    ["legal name", "fullName"],
+    ["full legal name", "fullName"],
     ["your name", "fullName"],
     ["email", "email"],
     ["email address", "email"],
@@ -280,10 +286,29 @@ export function jobPreference(contact?: Contact) {
     );
 }
 
+// Only dedicated, empty letter controls qualify. A generic "Additional
+// information" box may mention a letter without requesting one.
+export function letterField(field: Field) {
+    if (field.unverified || field.appendable || field.section) {
+        return false;
+    }
+    if (field.kind === "file") {
+        return !!field.letter;
+    }
+    return (
+        field.kind === "textarea" &&
+        !privacy(field) &&
+        /^(?:(?:please )?(?:(?:cut and )?paste|enter|provide|write|insert) )?(?:your |a )?cover letter(?: (?:here|below))?(?: \((?:optional|required)\))?[.:*]*$/i.test(
+            field.label.trim(),
+        )
+    );
+}
+
 export function localMapping(field: Field): Contact | "manual" | undefined {
     const label = field.label
         .toLowerCase()
         .replace(/[＊*✱]/g, "")
+        .replace(/\s*(?:\(optional\)|[:：])\s*$/, "")
         .trim();
     if (privacy(field)) {
         return "manual";
@@ -293,6 +318,11 @@ export function localMapping(field: Field): Contact | "manual" | undefined {
     }
     if (label === "name" && /^(name|_systemfield_name) /i.test(field.hint ?? "")) {
         return "fullName";
+    }
+    // The profile has one street line. Never repeat it into an apartment
+    // or suite field when a board displays both lines.
+    if (label === "address line 2") {
+        return "manual";
     }
     if (field.phoneCountry) {
         return "phoneCountry";
@@ -331,7 +361,7 @@ export function historyColumn(field: Field): FieldDecision["column"] {
         if (/^(major|field of study|area of study)$/.test(name)) {
             return "area";
         }
-        if (/^(gpa|grade)$/.test(name)) {
+        if (/^(gpa|grade|overall result \(gpa\))$/.test(name)) {
             return "score";
         }
     }
@@ -367,7 +397,16 @@ export function direct(field: Field, local?: Contact | "manual") {
         !!local &&
         (local === "manual" ||
             field.phoneCountry ||
+            (local === "street" &&
+                field.kind === "text" &&
+                !field.help &&
+                !field.group &&
+                /^address line 1$/i.test(field.label)) ||
             standard.get(field.autocomplete) === local ||
+            (local === "currentJobTitle" &&
+                !field.help &&
+                !field.group &&
+                /^current or most recent /i.test(field.label)) ||
             (!jobPreference(local) && field.label.trim().toLowerCase() === contacts[local].toLowerCase()) ||
             [
                 "firstName",
@@ -392,6 +431,21 @@ export function direct(field: Field, local?: Contact | "manual") {
 
 export function questionnaireField(field: Field) {
     return field.questionnaire && !field.decision?.ordinary;
+}
+
+// Only empty, ordinary list buttons can be opened to preview their choices.
+// The desktop still checks the live platform, control and document identity.
+export function previewMenu(field: Field) {
+    return !!(
+        field.required &&
+        field.custom &&
+        field.control === "dropdown" &&
+        !field.unverified &&
+        !field.questionnaire &&
+        !field.section &&
+        !field.appendable &&
+        !privacy(field)
+    );
 }
 
 export function skillMenu(field: Field) {

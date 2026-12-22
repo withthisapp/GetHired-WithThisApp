@@ -8,6 +8,7 @@
     "start": "electron .",
     "build": "node scripts/build.ts",
     "dev": "node scripts/build.ts --dev",
+    "test-ai": "node scripts/test-ai.ts",
     "package": "node scripts/package.ts --dir",
     "dist": "node scripts/package.ts"
   },

@@ -52,12 +52,6 @@
     font-size: 12px;
     color: var(--muted-foreground);
 }
-.gh-shell main.gh-with-assistant {
-    grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 420px);
-}
-.gh-with-assistant .gh-bar {
-    grid-column: 1/-1;
-}
 .gh-assist-toggle,
 .ga-link {
     display: flex;
@@ -87,6 +81,16 @@
     flex-direction: column;
     min-height: 0;
     background: var(--background);
-    border-left: 1px solid var(--border);
     overflow-wrap: anywhere;
+}
+
+.gh-viewport,
+.gh-shell main > .ga,
+.gh-shell main > .gh-loading {
+    grid-area: 2 / 1;
+}
+.gh-shell main > .ga {
+    position: relative;
+    width: min(100%, 800px);
+    justify-self: center;
 }

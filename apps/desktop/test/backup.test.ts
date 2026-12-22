@@ -14,7 +14,7 @@ import { test } from "node:test";
 import { openCareerStore } from "@get-hired/career-storage";
 import { prepareProfile } from "../src/main/backup.ts";
 
-test("upgrade rotates committed WAL snapshots and abandoned copies only after an exclusive, successful trial", (t) => {
+test("upgrade rotates committed WAL snapshots and abandoned copies only after an exclusive, successful check", (t) => {
     const root = mkdtempSync(join(tmpdir(), "update-test-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const file = join(root, "career.sqlite");
@@ -36,7 +36,7 @@ test("upgrade rotates committed WAL snapshots and abandoned copies only after an
         try {
             lock.exec("BEGIN EXCLUSIVE");
             const pending = mkdtempSync(join(backups, ".pending-"));
-            copyFileSync(join(backups, snapshot, "career.sqlite"), join(pending, "migration.sqlite"));
+            copyFileSync(join(backups, snapshot, "career.sqlite"), join(pending, "career.sqlite"));
             assert.throws(() => prepareProfile(root, "2.0.0"), /locked/);
         } finally {
             lock.close();

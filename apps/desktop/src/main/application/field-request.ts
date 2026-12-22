@@ -89,8 +89,8 @@ export async function runFieldRequest(
             return { kind: "progress", ...(await fillBatch(request.values, job, client, snapshot)) };
         } else {
             const available = snapshot().experiences.filter((e) => e.kind === request.section).length;
-            count = await addRows(client, tools, request, available, () =>
-                inspectPage(page, { action: "add", id: request.id, section: request.section }),
+            count = await addRows(client, tools, request, available, (id) =>
+                inspectPage(page, { action: "add", id, section: request.section }),
             );
         }
         return { kind: "progress", count };

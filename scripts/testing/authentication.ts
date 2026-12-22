@@ -20,7 +20,6 @@ export async function checkSignIn({ app, shell, current, action, replace, storag
     await action("Create account").click();
     if (storage) {
         const auth = shell.getByRole("region", { name: "Sign-in assistant" });
-        await auth.getByText("Engineer", { exact: true }).waitFor();
         await auth.getByText("Enter credentials manually").click();
         await auth.getByLabel("Account email").fill("candidate@example.test");
         await auth.getByText("Generate password").click();
@@ -95,6 +94,9 @@ export async function checkSignIn({ app, shell, current, action, replace, storag
     }
     await replace('<h2>Verification code</h2><input autocomplete="one-time-code">');
     await action("Verification needed").waitFor();
+    await replace('<input id="answer"><button>Sign out</button>');
+    await action("Assistant").waitFor();
+    await current('document.querySelector("#answer").value = "application draft"');
 }
 
 export async function checkAccounts({ shell, open, storage }: Session) {

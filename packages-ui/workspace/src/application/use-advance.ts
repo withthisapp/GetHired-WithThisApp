@@ -5,7 +5,7 @@
  * @description Use Advance
  */
 
-import { useEffectEvent, useLayoutEffect, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { FormSession } from "../applications.ts";
 import type { Scan } from "./state.ts";
@@ -15,6 +15,7 @@ export function useAdvance({
     session,
     scan,
     enabled,
+    fresh,
     active,
     assistant,
     application,
@@ -24,6 +25,7 @@ export function useAdvance({
     session: FormSession["autofill"];
     scan: Scan | undefined;
     enabled: boolean;
+    fresh: boolean;
     active: FormSession["formRun"];
     assistant: Pick<AssistantAPI, "run">;
     application: Pick<FormSession, "autofillStats" | "recordAdvance">;
@@ -32,34 +34,33 @@ export function useAdvance({
 }) {
     const next = scan?.next;
     const [advancing, setAdvancing] = useState(false);
+    const current = useEffectEvent(() => fresh);
+    const afterScan = useRef<(() => void) | undefined>(undefined);
     const advance = useEffectEvent(async (id: string) => {
-        const meter = measureAutofill(assistant, [], application.autofillStats);
+        const meter = measureAutofill(assistant, application.autofillStats);
         const result = await meter.run({ action: "next", id }).catch(() => undefined);
         application.recordAdvance(meter.snapshot());
         return result;
     });
     useLayoutEffect(() => {
-        if (
-            !session ||
-            session.frame !== scan?.frame ||
-            !enabled ||
-            !next ||
-            active.busy ||
-            session.seen.has("review")
-        ) {
+        if (!session || session.frame !== scan?.frame || !enabled || !next || active.busy) {
             return;
         }
-        const key = JSON.stringify([scan.step, "next"]);
-        if (session.seen.has(key) || session.remaining <= 0) {
+        // Reserve the step here. Changing the enable flag on dispatch would
+        // make a later render cancel the request it just started.
+        if (session.tasks.advanced.has(scan.step)) {
             return;
         }
         report("");
         setAdvancing(true);
         let deciding = false;
-        const timer = setTimeout(() => {
+        // Ordinary observer versions do not restart the grace period. If
+        // expiry overlaps a read, wait for its receipt before dispatching.
+        const proceed = () => {
+            afterScan.current = undefined;
             void active.execute(
                 async (signal) => {
-                    session.seen.add(key);
+                    session.tasks.advanced.add(scan.step);
                     const result = await advance(next);
                     if (!signal.aborted && result?.kind !== "progress") {
                         warn("Check this step and continue manually.");
@@ -70,14 +71,27 @@ export function useAdvance({
                     setAdvancing(busy);
                 },
             );
+        };
+        const timer = setTimeout(() => {
+            if (current()) {
+                proceed();
+            } else {
+                afterScan.current = proceed;
+            }
         }, 2000);
         return () => {
             clearTimeout(timer);
+            afterScan.current = undefined;
             setAdvancing(false);
             if (deciding) {
                 active.cancel();
             }
         };
-    }, [session, enabled, next, scan?.step, scan?.frame, active, report, warn]);
+    }, [session, enabled, next, scan?.step, scan?.frame, scan?.token, active, report, warn]);
+    useLayoutEffect(() => {
+        if (fresh) {
+            afterScan.current?.();
+        }
+    }, [fresh]);
     return advancing;
 }

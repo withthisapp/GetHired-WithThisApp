@@ -46,7 +46,6 @@ export function ProfileHome({
         <>
             {!asking && (
                 <>
-                    {contactInfo.warning && <p role="alert">{contactInfo.warning}</p>}
                     <PersonalInfo
                         info={contactInfo}
                         edit={() => void navigate("details")}

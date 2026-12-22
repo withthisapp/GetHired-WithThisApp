@@ -11,7 +11,12 @@ import type { controlAdapters } from "./adapters.ts";
 
 export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof controlAdapters>) {
     const { available, visible } = runtime;
-    const list = "[role=listbox],[role=tree]";
+    // Workday renders selected chips in a second listbox. They are
+    // receipts for this widget, never options in an open popup.
+    const list =
+        runtime.platform === "Workday"
+            ? "[role=listbox]:not([data-automation-id=selectedItemList]),[role=tree]"
+            : "[role=listbox],[role=tree]";
     const options =
         "[role=option],[role=treeitem],.dropdown-results > *,.select__option,[data-automation-id=promptOption],.location-result";
     const tokens = "[data-token-input],.token-input,.tags-input";
@@ -44,6 +49,34 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
     function referenced(id: string) {
         const matches = document.querySelectorAll<HTMLElement>("#" + CSS.escape(id));
         return matches.length === 1 ? matches[0] : undefined;
+    }
+
+    // Workday portals a single-select prompt outside its field. It is
+    // owned by a widget ID, not by the currently focused input.
+    function studyWidget(element: Control) {
+        if (
+            runtime.platform !== "Workday" ||
+            !/^education-\d+--fieldOfStudy$/.test(element.id) ||
+            !element.matches("input[data-uxi-multiselect-id][data-uxi-widget-type=selectinput]")
+        ) {
+            return;
+        }
+        const id = element.dataset.uxiMultiselectId;
+        return id && referenced(id) === element.closest("[data-automation-id=multiSelectContainer]") ? id : undefined;
+    }
+    function studyList(element: Control) {
+        const id = studyWidget(element);
+        if (!id) {
+            return;
+        }
+        const lists = Array.from(
+            document.querySelectorAll<HTMLElement>(
+                '[data-automation-id=responsiveMonikerPrompt][data-uxi-prompt-type=singleselect][data-associated-widget="' +
+                    CSS.escape(id) +
+                    '"] [role=listbox][data-automation-id=activeListContainer]',
+            ),
+        ).filter(visible);
+        return lists.length === 1 ? lists[0] : undefined;
     }
 
     function popup(element: Control, readClosed = false) {
@@ -79,6 +112,10 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
                 document.querySelectorAll("[aria-controls~=" + id + "],[aria-owns~=" + id + "]"),
             ).some((node) => node !== root && !root.contains(node) && !target.contains(node));
             return shared ? undefined : target;
+        }
+        const study = studyList(element);
+        if (study) {
+            return study;
         }
         const active = attribute("aria-activedescendant");
         const scope = container(element);
@@ -116,7 +153,7 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
     }
 
     function searchInput(element: Control) {
-        if (calendar(element)) {
+        if (calendar(element) || studyWidget(element)) {
             return;
         }
         if (element instanceof HTMLInputElement && element.matches(editable)) {
@@ -208,7 +245,33 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
         return inputs.length === 1 ? inputs[0] : undefined;
     }
 
+    // Each virtual row wraps a radio and a separate prompt label.
+    // The option's aria-label also contains the current checked state.
+    function studyOption(node: HTMLElement) {
+        if (
+            runtime.platform !== "Workday" ||
+            !node.matches("[role=option][data-automation-id=menuItem]") ||
+            !node.closest("[data-automation-id=activeListContainer]")
+        ) {
+            return;
+        }
+        const label = node.querySelector<HTMLElement>(
+            "[data-automation-id=promptLeafNode] [data-automation-id=promptOption]",
+        );
+        if (
+            label &&
+            label.dataset.automationLabel === label.innerText.trim() &&
+            label.innerText.trim() === node.innerText.trim()
+        ) {
+            return label;
+        }
+        return;
+    }
     function text(node: HTMLElement) {
+        const study = studyOption(node);
+        if (study) {
+            return study.innerText.trim();
+        }
         if (node.matches("button[type=button][data-date]") && node.closest("[role=dialog]")) {
             return node.dataset.date ?? "";
         }
@@ -255,6 +318,43 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
                 .map((o) => o.label.trim());
         }
         const scope = container(element);
+        if (runtime.platform === "Workday" && scope?.matches("[data-automation-id=multiselectInputContainer]")) {
+            const selectedList = scope.querySelector("[data-automation-id=selectedItemList]");
+            if (selectedList) {
+                const items = Array.from(
+                    selectedList.querySelectorAll<HTMLElement>(
+                        "[data-automation-id=selectedItem] [data-automation-id=promptOption]",
+                    ),
+                ).filter(visible);
+                const item = items[0];
+                const description = scope.querySelector<HTMLElement>("[data-automation-id=promptAriaInstruction]");
+                // Workday can keep announcing "Minimized" after a successful
+                // choice. Require one retained chip in this exact field.
+                const widget = studyWidget(element);
+                const pill = item?.closest(
+                    '[role=option][data-automation-id=selectedItem][aria-posinset="1"][aria-setsize="1"]',
+                );
+                const retained =
+                    widget &&
+                    selectedList.getAttribute("data-uxi-multiselect-id") === widget &&
+                    pill?.id &&
+                    pill.closest("[data-automation-id=menuItem][data-automation-selected=true]") &&
+                    selectedList.querySelectorAll("[role=option]").length === 1 &&
+                    !studyList(element) &&
+                    description?.innerText.trim() === "Minimized";
+                if (
+                    item &&
+                    items.length === 1 &&
+                    description?.id &&
+                    element.getAttribute("aria-describedby") === description.id &&
+                    (retained || description.innerText.trim() === "1 item selected, " + item.innerText.trim()) &&
+                    item.innerText.trim() === item.dataset.automationLabel
+                ) {
+                    return [item.innerText.trim()];
+                }
+                return [];
+            }
+        }
         const selector = element.closest(tokens) ? labels + ",.token,.tag" : labels;
         const selectedLabels = Array.from(scope?.querySelectorAll<HTMLElement>(selector) ?? [])
             .filter((node) => visible(node) && !node.closest(list) && !node.parentElement?.closest(selector))
@@ -320,6 +420,23 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
         const scope = popup(element);
         if (!scope) {
             return [];
+        }
+        if (scope === studyList(element)) {
+            return Array.from(scope.querySelectorAll<HTMLElement>("[role=option]")).filter((node) => {
+                const leaf = node.querySelector<HTMLElement>("[data-automation-id=promptLeafNode]");
+                const radio = leaf?.querySelector<HTMLInputElement>("input[type=radio][data-automation-id=radioBtn]");
+                return (
+                    available(node) &&
+                    leaf?.dataset.uxiMultiselectId === element.dataset.uxiMultiselectId &&
+                    !!studyOption(node) &&
+                    radio &&
+                    !radio.form &&
+                    !radio.disabled &&
+                    !node.closest("[aria-disabled=true]") &&
+                    !node.querySelector("a,button,label,[formaction]") &&
+                    node.querySelectorAll("input").length === 1
+                );
+            });
         }
         const selector = calendar(element) ? "button[type=button][data-date]" : options;
         return Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(
@@ -408,9 +525,17 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
         return false;
     }
 
-    async function focus(element: Control) {
+    async function focus(element: Control, preview = false) {
         const questionnaire = adapters.questionnaire(element);
-        if (questionnaire || workdaySource(element)) {
+        if (
+            preview &&
+            (runtime.platform !== "Workday" ||
+                !element.matches("button[type=button][aria-haspopup=listbox]") ||
+                !available(element))
+        ) {
+            return [];
+        }
+        if (preview || questionnaire || workdaySource(element)) {
             const url = location.href;
             const identity = runtime.ids.get(element);
             const valid = () =>
@@ -424,7 +549,7 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
                 element.click();
             }
             const ready = await settle(element, 1200, valid);
-            if (!questionnaire) {
+            if (!questionnaire && !preview) {
                 return ready;
             }
             const choices = (ready ? menuItems(element) : []).map(text).filter((t) => t && t.length <= 500);
@@ -456,6 +581,9 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
         busy,
         settle,
         menuItems,
+        studyList,
+        studyWidget,
+        studyOption,
         focus,
         workdaySource,
         lever,

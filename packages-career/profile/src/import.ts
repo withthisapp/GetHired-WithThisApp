@@ -80,17 +80,13 @@ export const folderSchema = z
 export type FolderInput = z.infer<typeof folderSchema>;
 
 const page = z.int().min(1).max(maxPages);
-const bullet = z
-    .strictObject({
-        sourceId: originId.optional(),
-        keywords: searchTerms.optional(),
-        statement: z.string().trim().min(1).max(1500),
-        page,
-        tags: z.array(tagName).max(10),
-        // Older pending reviews may still carry this field.
-        alternate: z.literal(true).optional(),
-    })
-    .transform(({ alternate, ...values }) => values);
+const bullet = z.strictObject({
+    sourceId: originId.optional(),
+    keywords: searchTerms.optional(),
+    statement: z.string().trim().min(1).max(1500),
+    page,
+    tags: z.array(tagName).max(10),
+});
 const role = z
     .strictObject({
         fields: experienceFields,

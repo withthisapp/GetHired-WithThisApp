@@ -53,8 +53,9 @@ export function createUpload(runtime: ControlRuntime) {
             visible(group) &&
             !group.querySelector(busy) &&
             !rejected(group) &&
-            Array.from(group.querySelectorAll<HTMLElement>("*")).some(
-                (node) => visible(node) && node.innerText.trim() === name,
+            // Ashby puts SVG icons alongside the filename. Only HTML elements expose innerText.
+            Array.from(group.querySelectorAll("*")).some(
+                (node) => node instanceof HTMLElement && visible(node) && node.innerText.trim() === name,
             )
         );
     }
@@ -83,14 +84,56 @@ export function createUpload(runtime: ControlRuntime) {
         return current;
     }
 
-    async function attach(element: HTMLInputElement, pdf: string, name: string) {
-        const originalURL = location.href;
+    function fileControl(element: HTMLInputElement) {
         const documents = workdayGroup(element);
         const group =
             documents ??
             element.closest(
-                ".file-upload[role=group],.ashby-application-form-field-entry,[data-automation-id=resumeUpload],[data-qa=resume-upload]",
+                ".file-upload[role=group],.ashby-application-form-field-entry,[data-automation-id=resumeUpload],[data-qa=resume-upload],.resume-upload,.application-question.resume",
             );
+        return { documents, group };
+    }
+    // Lever keeps hidden labels for every outcome in the same control.
+    function leverState(group: Element | null | undefined) {
+        if (platform !== "Lever" || !group?.matches(".application-question.resume")) {
+            return;
+        }
+        const shown = (selector: string) => Array.from(group.querySelectorAll(selector)).some(visible);
+        if (shown(".resume-upload-failure,.resume-upload-oversize")) {
+            return "review";
+        }
+        if (shown(".resume-upload-working")) {
+            return "pending";
+        }
+        if (shown(".resume-upload-success")) {
+            return "confirmed";
+        }
+        return undefined;
+    }
+    function status(element: HTMLInputElement, name: string) {
+        const { documents, group } = fileControl(element);
+        if (element.matches(":invalid,[aria-invalid=true]")) {
+            return "review";
+        }
+        if (group && (group.querySelector(busy) || rejected(group))) {
+            return "review";
+        }
+        if (
+            documents &&
+            receipt(documents, name) &&
+            Array.from(documents.querySelectorAll("[role=alert]")).some(success)
+        ) {
+            return "confirmed";
+        }
+        const lever = name === "Resume.pdf" && leverState(group);
+        if (lever) {
+            return lever === "pending" ? "review" : lever;
+        }
+        return "selected";
+    }
+    async function attach(element: HTMLInputElement, pdf: string, name: string) {
+        const originalURL = location.href;
+        const { documents, group } = fileControl(element);
         const label = group?.getAttribute("aria-labelledby");
         if (group?.querySelector(busy) || (group && receipt(group, name))) {
             return false;
@@ -122,14 +165,19 @@ export function createUpload(runtime: ControlRuntime) {
                     Array.from(current.querySelectorAll("[role=alert]")).some(success)
                 ) {
                     if (++stable >= 3) {
-                        return true;
+                        return "confirmed";
                     }
                 } else {
                     stable = 0;
                 }
                 continue;
             }
-            if (current && rejected(current)) {
+            const lever = leverState(current);
+            if (lever === "pending") {
+                stable = 0;
+                continue;
+            }
+            if (lever === "review" || (current && rejected(current))) {
                 return false;
             }
             const selected =
@@ -143,7 +191,7 @@ export function createUpload(runtime: ControlRuntime) {
             }
             if (!current?.querySelector(busy) && (selected || (current && receipt(current, name)))) {
                 if (++stable >= 3) {
-                    return true;
+                    return selected ? status(element, name) : "selected";
                 }
             } else {
                 stable = 0;
@@ -152,5 +200,5 @@ export function createUpload(runtime: ControlRuntime) {
         return false;
     }
 
-    return { busy, failed, workdayGroup, success, receipt, attach };
+    return { busy, failed, workdayGroup, success, receipt, status, attach };
 }

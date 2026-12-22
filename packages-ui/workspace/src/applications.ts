@@ -31,7 +31,7 @@ function toolbarLabel(
             return "Applied";
         case "application":
         case "step":
-            return "Review & fill";
+            return undefined;
         case undefined:
         case "ordinary":
             break;
@@ -75,15 +75,12 @@ export function useApplications(
     const origin = session.scope?.origin;
     const tracking = useTracking(assistant, page, kind, context.expired ?? context.posting, context.materials, session);
     const intent = opening.current;
+    const openingJob = intent && intent.tab === tab && intent.origin === origin && id === intent.jobId;
+    const path = openingJob && page ? new URL(page.url).pathname : undefined;
     const fromPosting =
         intent &&
-        intent.tab === tab &&
-        intent.origin === origin &&
-        id === intent.jobId &&
-        page &&
-        ["/apply", "/application", "/apply/applyManually"].some(
-            (suffix) => new URL(page.url).pathname === intent.path + suffix,
-        );
+        path !== undefined &&
+        ["/apply", "/application", "/apply/applyManually"].some((suffix) => path === intent.path + suffix);
     const login = kind === "sign-in" || kind === "register" || kind === "verify";
     useEffect(() => {
         if (
@@ -114,6 +111,8 @@ export function useApplications(
         detach,
         form,
         fromPosting,
+        // The launch guard flips immediately. Keep the controller that owns the pending request mounted.
+        openingPosting: kind === "ordinary" && path !== undefined && path.replace(/\/$/, "") === intent?.path,
         autoOpen:
             automaticJob &&
             !!context.entry &&
@@ -121,7 +120,8 @@ export function useApplications(
             !tracking.duplicate &&
             !error &&
             opened.current.get(tab) !== id,
-        autoFillJob: automaticJob && form,
+        paused: tab !== undefined && paused.current.has(tab),
+        autoFillJob: !!id && context.automaticJobId === id && form,
         documents: !!(fromPosting && intent.documents),
         async openApplication(documents = false) {
             if (!context.posting || !context.entry || !page || tab === undefined || !origin || tracking.duplicate) {
@@ -155,6 +155,7 @@ export function useApplications(
         autofill,
         formRun: session.run,
         autofillStats: session.stats,
+        checkpoint: session.checkpoint,
         recordAdvance: session.recordAdvance,
         startAutofill(...args: Parameters<typeof session.resume>) {
             opening.current = undefined;
@@ -195,10 +196,13 @@ export type FormSession = Pick<
     | "documents"
     | "autofill"
     | "autofillStats"
+    | "checkpoint"
+    | "paused"
+    | "error"
     | "recordAdvance"
     | "formRun"
     | "startAutofill"
     | "stopAutofill"
     | "accept"
 > & { tracking: Pick<ApplicationState["tracking"], "ready" | "duplicate" | "begin" | "error"> };
-export type AssistantPanelState = Omit<ApplicationState, "label" | "login">;
+export type ApplicationContext = Omit<ApplicationState, "label" | "login">;

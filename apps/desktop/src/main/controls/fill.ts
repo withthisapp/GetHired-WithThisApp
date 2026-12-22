@@ -7,7 +7,54 @@
 
 import type { ControlRuntime } from "./runtime.ts";
 import type { InspectedControl } from "./describe.ts";
-import type { Operation } from "./operation.ts";
+import type { ControlInteraction, Operation } from "./operation.ts";
+
+// The work-history date editor commits on keyboard navigation. Yield
+// before each digit so a cancellation or a lost target stops the write.
+export async function* fillWorkDate(
+    runtime: ControlRuntime,
+    element: HTMLInputElement,
+    value: string,
+): ControlInteraction["iterator"] {
+    const part = runtime.workDate(element);
+    if (
+        !part ||
+        part.value ||
+        window !== window.top ||
+        !(part.month ? /^(0[1-9]|1[0-2])$/ : /^[1-9]\d{3}$/).test(value)
+    ) {
+        return false;
+    }
+    runtime.world.watch?.delete(element);
+    element.focus({ preventScroll: true });
+    if (runtime.workDate(element)?.value) {
+        return false;
+    }
+    const stillHere = () =>
+        document.activeElement === element &&
+        runtime.area.contains(element) &&
+        runtime.workDate(element)?.label === part.label;
+    for (const dateKey of value) {
+        if (!stillHere()) {
+            break;
+        }
+        yield { dateKey };
+        await runtime.wait(65);
+    }
+    if (stillHere() && Number(runtime.workDate(element)?.value) === Number(value)) {
+        yield { dateKey: "Tab" };
+    }
+    const ok = await runtime.verify(
+        element,
+        () =>
+            Number(element.value) === Number(value) && Number(element.getAttribute("aria-valuetext")) === Number(value),
+        160,
+    );
+    if (ok) {
+        runtime.ids.delete(element);
+    }
+    return ok;
+}
 
 export async function fillControl(
     runtime: ControlRuntime,
@@ -54,6 +101,10 @@ export async function fillControl(
         match.click();
         return verify(element, () => match.checked);
     }
+    const roleDescription =
+        runtime.workdayStep &&
+        element instanceof HTMLTextAreaElement &&
+        /^workExperience-\d+--roleDescription$/.test(element.id);
     const previous =
         element instanceof HTMLSelectElement && element.multiple ? Array.from(element.selectedOptions) : [];
     let value = operation.value;
@@ -89,6 +140,14 @@ export async function fillControl(
         }
         if (element instanceof HTMLButtonElement) {
             return false;
+        }
+        // Workday commits a role description on blur. Assigning the DOM
+        // value alone leaves it visible but absent from the saved history.
+        if (roleDescription) {
+            element.focus({ preventScroll: true });
+            if (document.activeElement !== element || !area.contains(element) || element.value) {
+                return false;
+            }
         }
         inputValue(element, value);
         if (!element.validity.valid || element.value !== value) {
@@ -130,6 +189,9 @@ export async function fillControl(
     const url = location.href;
     const originalLabel = labelOf(element);
     notify(element);
+    if (roleDescription && document.activeElement === element) {
+        element.blur();
+    }
     await wait(control.control === "date" || element instanceof HTMLSelectElement ? 160 : 75);
     let current = element;
     // Workday remounts controlled text inputs on change. A replacement

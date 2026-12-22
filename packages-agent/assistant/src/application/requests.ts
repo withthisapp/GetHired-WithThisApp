@@ -30,6 +30,7 @@ export const applicationRequest = z.discriminatedUnion("action", [
         profile: z.literal(true).optional(),
     }),
     z.strictObject({ action: z.literal("reveal"), id }),
+    z.strictObject({ action: z.literal("choices"), ids: z.array(id).min(1).max(6) }),
     z.strictObject({ action: z.literal("next"), id }),
     z.strictObject({
         action: z.literal("add"),

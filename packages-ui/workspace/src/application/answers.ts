@@ -27,7 +27,7 @@ export function dynamicSource({ field, policy, raw }: Suggestion, platform: stri
     );
 }
 
-export async function fillChoices(
+export async function fillChoice(
     items: Suggestion[],
     platform: string | undefined,
     { request, write, warn }: AnswerActions,
@@ -56,17 +56,21 @@ export async function fillChoices(
             await write([{ id: field.id, value }]);
         } else if (dynamic) {
             warn("Check the application source on the site.");
+        } else if (result.kind === "error") {
+            warn(result.message);
         }
+        return { field, failed: result.kind === "error" };
     }
+    return undefined;
 }
 
-export async function answerQuestions(
+export async function answerQuestion(
     prepared: Suggestion[],
     additional: Details["additional"],
     jobId: string | undefined,
     { request, write, warn }: AnswerActions,
 ) {
-    const questions = prepared.filter(
+    const question = prepared.find(
         ({ field, policy, value, saved }) =>
             !field.section &&
             !saved &&
@@ -75,31 +79,26 @@ export async function answerQuestions(
                 ? !!additional && jobId !== undefined && policy.allowDraft
                 : policy.skill || (policy.mapping === "question" && policy.allowDraft)),
     );
-    let drafted = false;
-    for (const [i, { field, policy }] of questions.entries()) {
-        const step = i + 1 + " of " + questions.length + "…";
-        const result = await request(
-            policy.skill ? { action: "option", id: field.id } : { action: "draft", id: field.id, jobId },
-            (policy.skill ? "Choosing option " : "Sol is answering ") + step,
-        );
-        if (result.kind === "error") {
-            warn(result.message);
-            continue;
-        }
-
-        let value = "";
-        if (result.kind === "answer") {
-            drafted = true;
-            value = result.text;
-        } else if (result.kind === "option") {
-            value = result.value;
-        }
-        if (!policy.canBatch(value)) {
-            warn("An answer did not fit. Review the remaining fields.");
-            continue;
-        }
+    if (!question) {
+        return;
+    }
+    const { field, policy } = question;
+    const result = await request(
+        policy.skill ? { action: "option", id: field.id } : { action: "draft", id: field.id, jobId },
+        policy.skill ? "Choosing a skill…" : "Sol is drafting an answer…",
+    );
+    let value = "";
+    if (result.kind === "answer") {
+        value = result.text;
+    } else if (result.kind === "option") {
+        value = result.value;
+    }
+    if (result.kind === "error") {
+        warn(result.message);
+    } else if (!policy.canBatch(value)) {
+        warn("An answer did not fit. Review the remaining fields.");
+    } else {
         await write([{ id: field.id, value }]);
     }
-
-    return drafted;
+    return { field, drafted: result.kind === "answer", failed: result.kind === "error" };
 }

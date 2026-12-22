@@ -6,36 +6,41 @@
  */
 
 import type { ControlRuntime } from "./runtime.ts";
-import type { MenuInteraction } from "./operation.ts";
+import type { ControlInteraction } from "./operation.ts";
 
-// Keep DOM references and search text inside this frame. A one-use token
+// Keep DOM references and field state inside this frame. A one-use token
 // returns control to the main process before the next side effect.
-export async function advanceMenu(runtime: ControlRuntime, start?: Pick<MenuInteraction, "element" | "iterator">) {
+export async function advanceInteraction(
+    runtime: ControlRuntime,
+    start?: Pick<ControlInteraction, "element" | "iterator">,
+) {
     const { world, operation, identityStep, posting } = runtime;
-    let pending = world.menu;
+    let pending = world.interaction;
     if (start) {
         if (pending) {
             return false;
         }
         pending = { token: "", step: identityStep, posting, ...start, timer: 0 };
-    } else if (operation.action !== "resumeMenu" || !pending || pending.token !== operation.token) {
+    } else if (operation.action !== "resumeInteraction" || !pending || pending.token !== operation.token) {
         return false;
     }
     window.clearTimeout(pending.timer);
     pending.token = "";
     if (
-        (operation.action === "resumeMenu" && operation.cancel) ||
+        (operation.action === "resumeInteraction" && operation.cancel) ||
         pending.step !== identityStep ||
         pending.posting !== posting
     ) {
-        world.menu = undefined;
+        world.interaction = undefined;
         await pending.iterator.return(false);
         return false;
     }
-    world.menu = pending;
+    world.interaction = pending;
     let sample;
     try {
-        const result = await pending.iterator.next(operation.action === "resumeMenu" ? operation.decision : undefined);
+        const result = await pending.iterator.next(
+            operation.action === "resumeInteraction" ? operation.decision : undefined,
+        );
         if (result.done) {
             return result.value;
         }
@@ -43,17 +48,19 @@ export async function advanceMenu(runtime: ControlRuntime, start?: Pick<MenuInte
         pending.token = crypto.randomUUID();
     } finally {
         if (!pending.token) {
-            world.menu = undefined;
+            world.interaction = undefined;
         }
     }
     pending.timer = window.setTimeout(
         () => {
-            if (world.menu === pending) {
-                world.menu = undefined;
+            if (world.interaction === pending) {
+                world.interaction = undefined;
                 void pending.iterator.return(false);
             }
         },
         sample ? 12000 : 5000,
     );
-    return { menu: pending.token, sample };
+    return sample && "dateKey" in sample
+        ? { interaction: pending.token, dateKey: sample.dateKey }
+        : { interaction: pending.token, sample };
 }

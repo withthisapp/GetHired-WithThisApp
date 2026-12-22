@@ -20,6 +20,7 @@ type AuthorizationProps = Pick<ReturnType<typeof useAutofill>, "warn" | "saveCou
     questions: FieldReview["questions"];
     edits: FormProps["draft"]["edits"];
     reuse: boolean;
+    busy: boolean;
 };
 export function WorkAuthorization({
     country,
@@ -29,6 +30,7 @@ export function WorkAuthorization({
     edits,
     reuse,
     saveCountry,
+    busy,
     warn,
 }: AuthorizationProps) {
     const { row, issue: countryIssue } = countryRecord(details, country, job.employer);
@@ -81,6 +83,7 @@ export function WorkAuthorization({
             />
             <CountryFields row={row ?? {}} />
             <SudoButton
+                isDisabled={busy}
                 type="submit"
                 size="small"
             >

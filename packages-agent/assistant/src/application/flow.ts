@@ -50,6 +50,9 @@ export function flowInput(
         fields: [
             ...fields.slice(0, 100).map((f) => ({ label: redact(f.label).slice(0, 180), kind: f.kind })),
             ...(page.upload ? [{ label: "Resume (empty verified PDF input)", kind: "file" }] : []),
+            ...((page.fields ?? []).some((f) => f.kind === "file" && f.letter)
+                ? [{ label: "Cover letter (empty verified PDF input)", kind: "file" }]
+                : []),
         ],
     };
 }

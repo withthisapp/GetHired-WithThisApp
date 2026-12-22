@@ -53,6 +53,7 @@ export interface Requests {
 }
 
 export interface Commands {
+    "application:present": BrowserAPI["present"];
     "assistant:cancel": AssistantAPI["cancel"];
     "career:cancel-chat": CareerAPI["cancelChat"];
     "career:cancel-check": CareerAPI["cancelProfileCheck"];
@@ -69,6 +70,7 @@ export interface Commands {
 }
 
 export interface Events {
+    "application:action": Parameters<BrowserAPI["onApplicationAction"]>[0];
     "resume:progress": Parameters<CareerAPI["onDiscovery"]>[0];
     "browser:page": Parameters<BrowserAPI["observe"]>[0];
     shortcut: Parameters<BrowserAPI["onShortcut"]>[0];

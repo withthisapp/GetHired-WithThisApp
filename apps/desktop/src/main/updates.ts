@@ -148,7 +148,7 @@ export function createUpdates(
                 pool.cancelUpdate();
                 return void publish({
                     phase: "ready",
-                    error: "Backup or migration check failed. Check disk space and retry.",
+                    error: "Backup failed or the database version is unsupported. Check your profile before updating.",
                 });
             }
             try {

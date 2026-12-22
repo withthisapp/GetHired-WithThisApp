@@ -108,8 +108,9 @@ export function ResumePreferences({
                     Fill applications when I open a job
                 </label>
                 <small>
-                    Workday, Greenhouse, Lever and Ashby · Fills fields, uploads both PDFs and advances steps. You
-                    submit. Sites may save data immediately. OpenAI charges may apply.
+                    Workday, Greenhouse, Lever and Ashby · Fills empty fields, prepares requested documents and advances
+                    completed steps. Sites may save answers and uploads immediately. You submit. OpenAI charges may
+                    apply.
                 </small>
                 <details>
                     <summary>More options</summary>

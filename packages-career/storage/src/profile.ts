@@ -41,13 +41,7 @@ export function profileStore(db: DatabaseSync, transaction: Transaction) {
         );
     }
 
-    function readDetails(legacy?: unknown) {
-        // An interrupted import must never replace newer edits, even a deliberate clear.
-        if (legacy !== undefined) {
-            db.prepare("INSERT INTO contact_details VALUES (1, ?) ON CONFLICT(id) DO NOTHING").run(
-                JSON.stringify(detailsSchema.parse(legacy)),
-            );
-        }
+    function readDetails() {
         const row = db.prepare("SELECT data FROM contact_details WHERE id = 1").get();
         return row ? detailsSchema.parse(JSON.parse(String(row.data))) : {};
     }

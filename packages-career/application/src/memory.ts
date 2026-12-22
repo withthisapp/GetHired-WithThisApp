@@ -14,6 +14,7 @@ import {
     historyColumn,
     jobPreference,
     jobQuestion,
+    letterField,
     localMapping,
     privacy,
     questionnaireField,
@@ -173,6 +174,7 @@ export function savedForField(field: Field, answers: SavedAnswer[], jobId?: stri
     const contact = contactMapping(mapping);
     if (
         field.appendable ||
+        letterField(field) ||
         questionnaireField(field) ||
         mapping === "manual" ||
         dependent(field) ||
@@ -347,10 +349,20 @@ export function fieldPolicy(field: Field, match?: Mapping) {
     const manual = (mapping === "manual" && !review) || (field.kind === "select" && mapping === "question");
     const contact = contactMapping(mapping);
     const skill = skillMenu(field);
-    const allowAI = !field.section && !protectedField && !manual && !fixed;
+    // Dedicated letters have their own job, review and freshness checks.
+    const letter = letterField(field);
+    const allowAI = !letter && !field.section && !protectedField && !manual && !fixed;
     const allowDraft = allowAI && field.kind !== "select" && (mapping === "question" || !mapping);
     const memoryScopes: Remember[] = [];
-    if (!field.appendable && !questionnaireField(field) && !field.section && !manual && !skill && !dependent(field)) {
+    if (
+        !letter &&
+        !field.appendable &&
+        !questionnaireField(field) &&
+        !field.section &&
+        !manual &&
+        !skill &&
+        !dependent(field)
+    ) {
         if (contact) {
             memoryScopes.push(contact);
             if (jobPreference(contact)) {
@@ -394,6 +406,7 @@ export function fieldPolicy(field: Field, match?: Mapping) {
         review,
         memoryScopes,
         allowMatch:
+            !letter &&
             !field.appendable &&
             !questionnaireField(field) &&
             mapping !== "question" &&
@@ -422,7 +435,7 @@ export function fieldPolicy(field: Field, match?: Mapping) {
             return !manual && (!review || confirmed) && valid(value);
         },
         canBatch(value: string, saved?: SavedAnswer, pending?: Remember, reuse = false) {
-            if (typeof mapping === "object" && (mapping.confirm || !saved)) {
+            if (letter || (typeof mapping === "object" && (mapping.confirm || !saved))) {
                 return false;
             }
             if (saved) {

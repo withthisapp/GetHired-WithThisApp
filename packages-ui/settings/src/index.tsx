@@ -19,6 +19,7 @@ const errors = {
 const labels = {
     empty: "No key saved",
     configured: "Key saved",
+    session: "Session only",
     locked: "Key locked",
     unavailable: "Storage unavailable",
 };
@@ -68,7 +69,21 @@ export function SettingsPage({
     }, [settings]);
     const configured = data?.state === "configured";
     const locked = data?.state === "locked";
-    const editable = configured || data?.state === "empty";
+    const temporary = data?.state === "session";
+    const canSave = configured || data?.state === "empty";
+    function applyKey(persist: boolean) {
+        const input = key.current;
+        if (busy || !input || !input.reportValidity()) {
+            return;
+        }
+        const apiKey = input.value;
+        input.value = "";
+        if (persist) {
+            void run(() => settings.save({ apiKey }), "API key saved on this device.");
+        } else {
+            void run(() => settings.useForSession({ apiKey }));
+        }
+    }
 
     const getKeyLabel = () => {
         if (busy) {
@@ -96,7 +111,7 @@ export function SettingsPage({
                     </div>
                     {data && (
                         <span data-state={data.state}>
-                            {configured && <Check size={14} />}
+                            {(configured || temporary) && <Check size={14} />}
                             {labels[data.state]}
                         </span>
                     )}
@@ -106,17 +121,27 @@ export function SettingsPage({
                     form suggestions, checks selected bullets, analyzes jobs and drafts answers. GPT-6 Luna classifies
                     fields and ranks relevant bullets. Requests use your OpenAI account.
                 </p>
-                {editable && !removing && (
+                {temporary && (
+                    <div className="gh-settings-message">
+                        <p role="status">This key stays in memory until you quit. Any saved key is unchanged.</p>
+                        <div className="gh-settings-actions">
+                            <SudoButton
+                                type="button"
+                                variant="outline"
+                                isDisabled={busy}
+                                onClick={() => void run(settings.endSession)}
+                            >
+                                Clear session key
+                            </SudoButton>
+                        </div>
+                    </div>
+                )}
+                {data && !temporary && !removing && (
                     <form
                         autoComplete="off"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            if (busy || !key.current) {
-                                return;
-                            }
-                            const apiKey = key.current.value;
-                            key.current.value = "";
-                            void run(() => settings.save({ apiKey }), "API key saved on this device.");
+                            applyKey(canSave);
                         }}
                     >
                         <div className="gh-setting">
@@ -158,11 +183,21 @@ export function SettingsPage({
                                     Remove key
                                 </SudoButton>
                             )}
+                            {canSave && (
+                                <SudoButton
+                                    type="button"
+                                    variant="outline"
+                                    isDisabled={busy}
+                                    onClick={() => void applyKey(false)}
+                                >
+                                    Use until quit
+                                </SudoButton>
+                            )}
                             <SudoButton
                                 type="submit"
                                 isDisabled={busy}
                             >
-                                {getKeyLabel()}
+                                {canSave ? getKeyLabel() : "Use until quit"}
                             </SudoButton>
                         </div>
                     </form>
@@ -194,13 +229,13 @@ export function SettingsPage({
                         </div>
                     </div>
                 )}
-                {!editable && !removing && (
+                {!canSave && !temporary && !removing && (
                     <div className="gh-settings-message">
                         {data && (
                             <p role="alert">
                                 {locked
-                                    ? "Your saved settings could not be decrypted. Unlock your system key store and retry, or remove the saved settings."
-                                    : "Secure storage is unavailable. Unlock your system key store before saving a key."}
+                                    ? "Your saved key is locked. Use a temporary key above or retry after unlocking your system key store."
+                                    : "You can use a temporary key while secure storage is unavailable."}
                             </p>
                         )}
                         {!data && busy && <p role="status">Reading local settings…</p>}
@@ -221,7 +256,7 @@ export function SettingsPage({
                                     type="button"
                                     variant="outline"
                                     isDisabled={busy}
-                                    onClick={() => void run(settings.read)}
+                                    onClick={() => void run(settings.retry)}
                                 >
                                     Retry
                                 </SudoButton>
@@ -248,7 +283,10 @@ export function SettingsPage({
             </section>
             <div className="gh-settings-privacy">
                 <LockKeyhole size={16} />
-                <p>Your key is encrypted on this device. Saving it makes no API request and does not verify the key.</p>
+                <p>
+                    Use until quit skips system storage. Saved keys are encrypted on this device. Neither option makes
+                    an API request.
+                </p>
             </div>
             <section>
                 <header>

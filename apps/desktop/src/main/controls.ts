@@ -14,7 +14,7 @@ import { beginScan } from "./controls/scan.ts";
 import { createLabels } from "./controls/labels.ts";
 import { createUpload } from "./controls/upload.ts";
 import { createMenuWriter } from "./controls/menu-write.ts";
-import { advanceMenu } from "./controls/interaction.ts";
+import { advanceInteraction } from "./controls/interaction.ts";
 import { controlAdapters } from "./controls/adapters.ts";
 import { findCandidate } from "./controls/candidates.ts";
 import { selectionReceipt } from "./controls/receipt.ts";
@@ -24,12 +24,12 @@ import { inspectStep } from "./controls/step.ts";
 import { createFiles } from "./controls/files.ts";
 import { createInspector } from "./controls/describe.ts";
 import { watchEdit } from "./controls/learning.ts";
-import { fillControl } from "./controls/fill.ts";
+import { fillControl, fillWorkDate } from "./controls/fill.ts";
 
 // Serialize the same named functions in both top-level and embedded forms.
 const helpers = {
     controlAdapters,
-    advanceMenu,
+    advanceInteraction,
     optionPlan,
     findCandidate,
     selectionReceipt,
@@ -45,6 +45,7 @@ const helpers = {
     createInspector,
     watchEdit,
     fillControl,
+    fillWorkDate,
 };
 export const controlHelpers =
     "({" +
@@ -64,8 +65,8 @@ export async function inspectControls(
     protect?: typeof privacy,
 ) {
     const runtime = tools.createRuntime(operation, context, tools, posting);
-    if (operation.action === "resumeMenu") {
-        return tools.advanceMenu(runtime);
+    if (operation.action === "resumeInteraction") {
+        return tools.advanceInteraction(runtime);
     }
 
     const { area, platform, rejected, identify, visible, fields, count, labelOf, metadata, clean, ids, source } =
@@ -83,6 +84,23 @@ export async function inspectControls(
             "input[type=checkbox]:is([name=preferredCheck][aria-required=false],[data-automation-id=phone-sms-opt-in]):not(:required):not([aria-required=true])",
         );
     const handled = new Set<Element>();
+    // Greenhouse leaves Attach in the DOM when the applicant chooses
+    // Enter manually. Only the visible editor in the same group owns the slot.
+    const manualDocuments = new Map<Element, string>();
+    if (platform === "Greenhouse" && runtime.applying) {
+        for (const name of ["cover_letter", "resume"]) {
+            const group = area.querySelector('.file-upload[role=group][aria-labelledby="upload-label-' + name + '"]');
+            const editor = group?.querySelector<HTMLTextAreaElement>("textarea#" + name + "_text");
+            const file = group?.querySelector<HTMLInputElement>("input[type=file]#" + name);
+            const title = group?.querySelector<HTMLElement>("#upload-label-" + name)?.innerText;
+            if (editor && visible(editor) && title) {
+                if (file) {
+                    handled.add(file);
+                }
+                manualDocuments.set(editor, title);
+            }
+        }
+    }
     const grouped = await tools.inspectGroups(runtime, handled);
     if (grouped !== undefined) {
         return grouped;
@@ -91,9 +109,9 @@ export async function inspectControls(
         if (handled.has(element) || optionalPreference(element)) {
             continue;
         }
-        // Overlapping scans must not replace a live ID or count the query
+        // Overlapping scans must not replace a live ID or count a partial edit
         // as complete while the site is still resolving the selection.
-        if (runtime.world.menu?.element === element) {
+        if (runtime.world.interaction?.element === element) {
             const identity = ids.get(element);
             if (identity && fields.length < 100) {
                 const raw = labelOf(element);
@@ -151,8 +169,12 @@ export async function inspectControls(
         ) {
             continue;
         }
-        const raw = labelOf(element);
+        const manual = manualDocuments.get(element);
+        const raw = manual ?? labelOf(element);
         const meta = metadata(element, raw);
+        if (manual) {
+            meta.required ||= !!element.closest(".file-upload[aria-required=true]");
+        }
         if (element instanceof HTMLInputElement && element.type === "file") {
             const attached = files.inspect(element, clean(raw), meta);
             if (attached !== undefined) {
@@ -192,6 +214,9 @@ export async function inspectControls(
         if (!control) {
             continue;
         }
+        if (manual && element.id === "resume_text") {
+            control.siteOnly = true;
+        }
         tools.watchEdit(runtime, control, protect);
         const {
             occupied,
@@ -220,13 +245,23 @@ export async function inspectControls(
         }
         const id = identify(element, fingerprint);
 
+        const phoneCountry = platform === "Greenhouse" && element.id === "country" && !!area.querySelector("#phone");
         if (operation.action === "focusMenu" && id === operation.id && !siteOnly && custom) {
-            const result = await menus.focus(element);
+            if (operation.preview && (occupied || invalid || rejected.has(element))) {
+                return [];
+            }
+            const result = await menus.focus(element, operation.preview);
             if (result !== undefined) {
                 return result;
             }
         }
         if (operation.action === "fill" && id === operation.id) {
+            if (control.datePart && element instanceof HTMLInputElement && !siteOnly) {
+                return tools.advanceInteraction(runtime, {
+                    element,
+                    iterator: tools.fillWorkDate(runtime, element, operation.value),
+                });
+            }
             if (custom && !siteOnly) {
                 const choose = tools.createMenuWriter(
                     runtime,
@@ -236,11 +271,13 @@ export async function inspectControls(
                     tools.findCandidate,
                     tools.selectionReceipt,
                 );
-                return tools.advanceMenu(runtime, { element, iterator: choose(element, operation.value, label) });
+                return tools.advanceInteraction(runtime, {
+                    element,
+                    iterator: choose(element, operation.value, phoneCountry ? "Country phone code" : label),
+                });
             }
             return tools.fillControl(runtime, control, operation);
         }
-        const phoneCountry = platform === "Greenhouse" && element.id === "country" && !!area.querySelector("#phone");
         fields.push({
             id,
             label,

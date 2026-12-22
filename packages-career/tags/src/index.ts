@@ -7,7 +7,6 @@
 
 export const tagTypes = ["technology", "skill", "competency"] as const;
 export type TagType = (typeof tagTypes)[number];
-export type TagKind = TagType | "unclassified";
 export const tagLimit = 30;
 export const nameLimit = 80;
 
@@ -53,7 +52,7 @@ export function names(input: string) {
     return [...unique.values()];
 }
 
-export type TagName = { type: TagKind; name: string };
+export type TagName = { type: TagType; name: string };
 export function matchesTag(tag: TagName & { aliases: string[] }, query: TagName) {
     return tag.type === query.type && [tag.name, ...tag.aliases].some((word) => nameKey(word) === nameKey(query.name));
 }

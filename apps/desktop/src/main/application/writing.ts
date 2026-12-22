@@ -152,24 +152,46 @@ export function fieldTools(
                 (entry) => entry.id === field.id && (entry.profile || entry.memory || entry.resolveOption),
             );
         let result: unknown = await inspectPage(page, { action: "fill", id: field.id, value, capture, adaptive });
-        // Each yielded menu action is scoped to the original isolated frame.
+        // Each yielded control action is scoped to the original isolated frame.
         // Stop, tab switches, and profile changes must win over late results.
-        while (result && typeof result === "object" && "menu" in result && typeof result.menu === "string") {
-            const token = result.menu;
+        while (
+            result &&
+            typeof result === "object" &&
+            "interaction" in result &&
+            typeof result.interaction === "string"
+        ) {
+            const token = result.interaction;
             let decision;
             try {
                 check();
-                if (adaptive && "sample" in result && result.sample) {
+                if ("dateKey" in result) {
+                    const keyCode = result.dateKey;
+                    if (
+                        typeof keyCode !== "string" ||
+                        !/^(?:[0-9]|Tab)$/.test(keyCode) ||
+                        field.section !== "work" ||
+                        page.focusedFrame !== page.mainFrame
+                    ) {
+                        await inspectPage(page, { action: "resumeInteraction", token, cancel: true });
+                        return false;
+                    }
+                    page.focus();
+                    page.sendInputEvent({ type: "keyDown", keyCode });
+                    if (keyCode !== "Tab") {
+                        page.sendInputEvent({ type: "char", keyCode });
+                    }
+                    page.sendInputEvent({ type: "keyUp", keyCode });
+                } else if (adaptive && "sample" in result && result.sample) {
                     decision = await recover(field, value, result.sample as MenuSample);
                     check();
                 }
             } catch (error) {
                 if (!page.isDestroyed()) {
-                    await inspectPage(page, { action: "resumeMenu", token, cancel: true }).catch(() => {});
+                    await inspectPage(page, { action: "resumeInteraction", token, cancel: true }).catch(() => {});
                 }
                 throw error;
             }
-            result = await inspectPage(page, { action: "resumeMenu", token, decision });
+            result = await inspectPage(page, { action: "resumeInteraction", token, decision });
         }
         check();
         const ok = result === true;
@@ -185,96 +207,116 @@ export function fieldTools(
         client: Parameters<typeof runAssistant>[0],
         snapshot: () => CareerProfile,
     ) {
-        let count = 0;
-        let failed;
-        for (const value of values) {
-            check();
-            if (value.profile) {
-                const live = (await tools.inspectFields())?.fields.find((f: Field) => f.id === value.id);
+        const verified: string[] = [];
+        const missing: string[] = [];
+        let started = 0;
+        try {
+            for (const value of values) {
                 check();
-                if (
-                    !live ||
-                    !store.preferences().reuse ||
-                    value.memory ||
-                    (record?.jobId && job?.id !== record.jobId) ||
-                    (live.decision?.context && live.decision.context.job !== job?.id) ||
-                    savedForField(live, store.answers(), job?.id, known.get(live.id), job)
-                ) {
-                    failed ??= value.id;
+                started++;
+                // Only a missing target before dispatch is safe to reconsider.
+                // A refused or unconfirmed write may already have reached the site.
+                async function inspectFields() {
+                    const scan = await tools.inspectFields();
+                    check();
+                    if (scan && !scan.fields.some((field: Field) => field.id === value.id)) {
+                        missing.push(value.id);
+                    }
+                    return scan;
+                }
+                if (value.profile) {
+                    const live = (await inspectFields())?.fields.find((f: Field) => f.id === value.id);
+                    check();
+                    if (
+                        !live ||
+                        !store.preferences().reuse ||
+                        value.memory ||
+                        (record?.jobId && job?.id !== record.jobId) ||
+                        (live.decision?.context && live.decision.context.job !== job?.id) ||
+                        savedForField(live, store.answers(), job?.id, known.get(live.id), job)
+                    ) {
+                        continue;
+                    }
+                    const rule = profileSuggestion(live, store.readDetails(), job);
+                    if (rule?.value && rule.value === value.value && (await write(live, rule.value))) {
+                        verified.push(value.id);
+                    }
                     continue;
                 }
-                const rule = profileSuggestion(live, store.readDetails(), job);
-                if (rule?.value && rule.value === value.value && (await write(live, rule.value))) {
-                    count++;
-                } else {
-                    failed ??= value.id;
+                let answer = value.value;
+                let observed: Field["options"] | undefined;
+                if (value.resolveOption) {
+                    const live: Field | undefined = (await inspectFields())?.fields.find(
+                        (f: Field) => f.id === value.id,
+                    );
+                    check();
+                    if (
+                        request.action !== "batch" ||
+                        !request.adaptive ||
+                        !live ||
+                        live.control !== "dropdown" ||
+                        value.memory ||
+                        !recoveryTopic(live) ||
+                        savedForField(live, store.answers(), job?.id, known.get(live.id), job)
+                    ) {
+                        continue;
+                    }
+                    const choice = await recover(live, value.value, {
+                        labels: live.options.map((o) => o.text),
+                        searchable: false,
+                    });
+                    check();
+                    const option = choice?.action === "select_option" && live.options[choice.index];
+                    if (!option) {
+                        continue;
+                    }
+                    observed = live.options;
+                    answer = option.text;
                 }
-                continue;
-            }
-            let answer = value.value;
-            let observed: Field["options"] | undefined;
-            if (value.resolveOption) {
-                const live: Field | undefined = (await tools.inspectFields())?.fields.find(
-                    (f: Field) => f.id === value.id,
-                );
-                check();
-                if (
-                    request.action !== "batch" ||
-                    !request.adaptive ||
-                    !live ||
-                    live.control !== "dropdown" ||
-                    value.memory ||
-                    !recoveryTopic(live) ||
-                    savedForField(live, store.answers(), job?.id, known.get(live.id), job)
-                ) {
-                    failed ??= value.id;
-                    continue;
-                }
-                const choice = await recover(live, value.value, {
-                    labels: live.options.map((o) => o.text),
-                    searchable: false,
-                });
-                check();
-                const option = choice?.action === "select_option" && live.options[choice.index];
-                if (!option) {
-                    failed ??= value.id;
-                    continue;
-                }
-                observed = live.options;
-                answer = option.text;
-            }
-            const fill = { action: "fill" as const, id: value.id, value: answer };
-            const result = await runAssistant(
-                client,
-                fill,
-                {
-                    ...tools,
-                    fillField: async (field) => {
-                        if (
-                            observed &&
-                            (!recoveryTopic(field) || JSON.stringify(field.options) !== JSON.stringify(observed))
-                        ) {
-                            return false;
-                        }
-                        const policy = fieldPolicy(field, known.get(field.id));
-                        const saved = savedForField(field, store.answers(), job?.id, policy.mapping, job);
-                        if (value.memory !== (saved && memoryVersion(saved))) {
-                            return false;
-                        }
-                        return (
-                            policy.canBatch(answer, saved, undefined, store.preferences().reuse) && write(field, answer)
-                        );
+                const fill = { action: "fill" as const, id: value.id, value: answer };
+                const result = await runAssistant(
+                    client,
+                    fill,
+                    {
+                        ...tools,
+                        inspectFields,
+                        fillField: async (field) => {
+                            if (
+                                observed &&
+                                (!recoveryTopic(field) || JSON.stringify(field.options) !== JSON.stringify(observed))
+                            ) {
+                                return false;
+                            }
+                            const policy = fieldPolicy(field, known.get(field.id));
+                            const saved = savedForField(field, store.answers(), job?.id, policy.mapping, job);
+                            if (value.memory !== (saved && memoryVersion(saved))) {
+                                return false;
+                            }
+                            return (
+                                policy.canBatch(answer, saved, undefined, store.preferences().reuse) &&
+                                write(field, answer)
+                            );
+                        },
                     },
-                },
-                snapshot,
-            ).catch(() => undefined);
-            if (result?.kind === "filled") {
-                count++;
-            } else {
-                failed ??= value.id;
+                    snapshot,
+                ).catch(() => undefined);
+                if (result?.kind === "filled") {
+                    verified.push(value.id);
+                }
+            }
+        } catch (error) {
+            if (!client.signal.aborted) {
+                throw error;
             }
         }
-        return { count, failed };
+        // Pause may interrupt a native write. Only release the tail that
+        // never entered validation or dispatch, even if the site changed.
+        return {
+            count: verified.length,
+            verified,
+            missing,
+            ...(started < values.length && { untouched: values.slice(started).map((value) => value.id) }),
+        };
     }
     return { tools, write, fillBatch };
 }

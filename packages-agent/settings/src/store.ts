@@ -23,11 +23,13 @@ const apiKey = z
     .min(1)
     .max(1024)
     .regex(/^[!-~]+$/);
-// Older encrypted files can contain a user-selected model. Never use it for routing.
-const storedKey = z.strictObject({ apiKey, model: z.string().optional() });
+const storedKey = z.strictObject({ apiKey });
 const request = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("read") }),
-    z.strictObject({ action: z.literal("save"), input: z.strictObject({ apiKey }) }),
+    z.strictObject({ action: z.literal("retry") }),
+    z.strictObject({ action: z.literal("session"), input: storedKey }),
+    z.strictObject({ action: z.literal("endSession") }),
+    z.strictObject({ action: z.literal("save"), input: storedKey }),
     z.strictObject({ action: z.literal("remove") }),
 ]);
 export type SettingsRequest = z.input<typeof request>;
@@ -35,17 +37,31 @@ export type SettingsRequest = z.input<typeof request>;
 export function createSettingsStore(directory: string, encryption: Encryption) {
     const path = join(directory, "openai.enc");
 
-    async function load() {
-        const bytes = await readFile(path).catch((error) => {
+    let locked = false;
+    let sessionKey: string | undefined;
+
+    function readSaved() {
+        return readFile(path).catch((error) => {
             if (error.code === "ENOENT") {
                 return undefined;
             }
             throw error;
         });
+    }
+
+    // Even checking availability can initialize a system key provider.
+    // Only explicit setup should do so when there is nothing to decrypt.
+    async function load(setup = false) {
+        const bytes = await readSaved();
+        if (!bytes && !setup) {
+            return { state: "empty" } as const;
+        }
         const available = await encryption.isAsyncEncryptionAvailable().catch(() => false);
         if (!available) {
+            locked = !!bytes;
             return { state: bytes ? "locked" : "unavailable" } as const;
         }
+        locked = false;
         if (!bytes) {
             return { state: "empty" } as const;
         }
@@ -54,6 +70,7 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
             const { apiKey: storedKeyValue } = storedKey.parse(JSON.parse(result));
             return { state: "configured", apiKey: storedKeyValue } as const;
         } catch {
+            locked = true;
             return { state: "locked" } as const;
         }
     }
@@ -64,16 +81,36 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
             return { state: "error", reason: "invalidKey" };
         }
         const action = parsed.data;
+        if (action.action === "session") {
+            sessionKey = action.input.apiKey;
+            return { state: "session" };
+        }
+        if (action.action === "endSession") {
+            sessionKey = undefined;
+        }
+        // A temporary key is never persisted or returned through the bridge.
+        // A stale removal request cannot affect a saved key underneath it.
+        if (sessionKey) {
+            return { state: "session" };
+        }
+        if (action.action === "read" || action.action === "endSession") {
+            if (!(await readSaved())) {
+                locked = false;
+                return { state: "empty" };
+            }
+            return { state: locked ? "locked" : "configured" };
+        }
         if (action.action === "remove") {
             await unlink(path).catch((error) => {
                 if (error.code !== "ENOENT") {
                     throw error;
                 }
             });
+            locked = false;
             return { state: "empty" };
         }
-        const stored = await load();
-        if (action.action === "read" || stored.state === "locked" || stored.state === "unavailable") {
+        const stored = await load(true);
+        if (action.action === "retry" || stored.state === "locked" || stored.state === "unavailable") {
             return { state: stored.state };
         }
         const bytes = await encryption.encryptStringAsync(JSON.stringify(action.input));
@@ -91,7 +128,9 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
 
     // Keep reads, replacements and removal in order across screen changes.
     let pending = Promise.resolve();
+    let active: Promise<string | undefined> | undefined;
     function dispatch(input: unknown) {
+        active = undefined;
         const result = pending
             .then(() => handle(input))
             .catch((): SettingsResult => ({ state: "error", reason: "storage" }));
@@ -100,10 +139,26 @@ export function createSettingsStore(directory: string, encryption: Encryption) {
     }
     // This capability remains in the desktop main process, outside the settings bridge.
     return Object.assign(dispatch, {
-        async getKey() {
-            await pending;
-            const stored = await load();
-            return stored.state === "configured" ? stored.apiKey : undefined;
+        getKey() {
+            // Concurrent tasks share one read. A declined unlock stays local
+            // until Retry, replacing the key or removing it in Settings.
+            if (!active) {
+                const read = pending.then(async () => {
+                    if (sessionKey || locked) {
+                        return sessionKey;
+                    }
+                    const stored = await load();
+                    return stored.state === "configured" ? stored.apiKey : undefined;
+                });
+                active = read;
+                function finish() {
+                    if (active === read) {
+                        active = undefined;
+                    }
+                }
+                pending = read.then(finish, finish);
+            }
+            return active;
         },
     });
 }

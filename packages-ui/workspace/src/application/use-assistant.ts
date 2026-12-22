@@ -8,8 +8,8 @@
 import { useEffect, useRef, useCallback, useState } from "react";
 import type { AssistantAPI, Request, Result } from "@get-hired/agent-assistant";
 import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
-import type { AssistantPanelState } from "../applications.ts";
-import type { PanelDraft, UpdateDraft } from "./state.ts";
+import type { ApplicationContext } from "../applications.ts";
+import type { ApplicationDraft, UpdateDraft } from "./state.ts";
 
 const actions: Partial<Record<Request["action"], string>> = {
     analyze: "Analyzing the job and generating your resume…",
@@ -26,13 +26,8 @@ const actions: Partial<Record<Request["action"], string>> = {
 };
 
 function progressNote(request: Request, count: number) {
-    if (request.action === "upload") {
-        return "Resume attached. Check the file on the site.";
-    }
     let total;
-    if (request.action === "letter") {
-        total = 1;
-    } else if (request.action === "batch") {
+    if (request.action === "batch") {
         total = request.values.length;
     } else if (request.action === "add") {
         total = request.count;
@@ -57,10 +52,10 @@ export function useAssistant({
     update,
 }: {
     assistant: Pick<AssistantAPI, "run" | "cancel">;
-    application: Pick<AssistantPanelState, "accept" | "detach" | "materials" | "openApplication">;
+    application: Pick<ApplicationContext, "accept" | "detach" | "materials" | "openApplication">;
     contactInfo: Pick<ContactInfo, "load" | "save">;
     answers: Pick<SavedAnswers, "refresh">;
-    draft: Pick<PanelDraft, "matches">;
+    draft: Pick<ApplicationDraft, "matches">;
     update: UpdateDraft;
 }) {
     const job = application.materials;
@@ -175,6 +170,22 @@ export function useAssistant({
                     application.detach(true);
                     await answers.refresh();
                     break;
+                case "document":
+                    if (result.saveFailed) {
+                        setError("The document was added to the form. Could not save it to application history.");
+                    }
+                    if (result.receipt === "review") {
+                        setError("Check the document on the site before retrying.");
+                    } else if (result.receipt === "text") {
+                        setNote("Cover letter filled.");
+                    } else {
+                        setNote(
+                            result.receipt === "confirmed"
+                                ? "The site confirmed the PDF."
+                                : "PDF selected. Check the upload on the site.",
+                        );
+                    }
+                    break;
                 case "progress":
                     setNote(progressNote(request, result.count));
                     break;
@@ -186,17 +197,19 @@ export function useAssistant({
                 case "revealed":
                     setNote(result.focused ? "Field focused on the site." : "Field highlighted on the site.");
                     break;
+                case "choices":
                 case "categories":
                 case "context":
                 case "fields":
                 case "option":
                 case "plan":
+                case "rescan":
                     // These results are consumed directly by the requesting control.
                     break;
             }
             return result;
         } catch {
-            const message = "Assistant unavailable. Try reopening the panel.";
+            const message = "Assistant unavailable. Try again on the current page.";
             if (!signal?.aborted) {
                 setError(message);
             }

@@ -19,7 +19,7 @@ import {
     type Materials,
 } from "@get-hired/career-application";
 import type { Details } from "@get-hired/career-profile";
-import type { Scan, PanelDraft } from "./state.ts";
+import type { Scan, ApplicationDraft } from "./state.ts";
 
 // Both the preview count and the automatic pass use the same write plan.
 export function batchValue({ field, policy, value, rule, saved }: ReturnType<typeof suggestField>, reuse?: boolean) {
@@ -37,7 +37,7 @@ type Suggestion = ReturnType<typeof suggestField>;
 
 function memoryPlan(
     { field, policy, value, saved }: Suggestion,
-    { remember, edits, memory }: Pick<PanelDraft, "remember" | "edits" | "memory">,
+    { remember, edits, memory }: Pick<ApplicationDraft, "remember" | "edits" | "memory">,
     learn: boolean | undefined,
     answers: SavedAnswer[],
     job?: Materials,
@@ -138,7 +138,7 @@ function reviewChoices(item: Suggestion, details?: Details | null, job?: Materia
 
 export function reviewFields(
     scan: Scan | undefined,
-    draft: PanelDraft,
+    draft: ApplicationDraft,
     answers: SavedAnswer[],
     job?: Materials,
     details?: Details | null,
@@ -171,11 +171,12 @@ export function reviewFields(
         ({ field, policy, saved }) =>
             (policy.allowMatch || (job && contextKind(field) && field.decision?.context?.job !== job.id)) &&
             !saved &&
-            !edits[field.id],
+            edits[field.id] === undefined &&
+            !Object.hasOwn(remember, field.id),
     );
     const values = prepared.flatMap((item) => {
         const id = item.field.id;
-        if (edits[id] !== undefined || remember[id] || item.prompt) {
+        if (edits[id] !== undefined || Object.hasOwn(remember, id) || item.prompt) {
             return [];
         }
         return batchValue(item, settings?.reuse) ?? [];
@@ -192,7 +193,7 @@ export type ReviewedField = FieldReview["prepared"][number];
 export function filterReview(
     prepared: FieldReview["prepared"],
     filter: string,
-    { edits, remember }: Pick<PanelDraft, "edits" | "remember">,
+    { edits, remember }: Pick<ApplicationDraft, "edits" | "remember">,
     confirmRequired = false,
 ) {
     const shown = prepared
@@ -223,7 +224,7 @@ export function filterReview(
 }
 
 export function chooseHistoryRow(
-    { edits, rows }: Pick<PanelDraft, "edits" | "rows">,
+    { edits, rows }: Pick<ApplicationDraft, "edits" | "rows">,
     prepared: Pick<ReviewedField, "group" | "field">[],
     group: string,
     selection: number,

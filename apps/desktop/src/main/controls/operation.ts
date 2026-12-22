@@ -8,18 +8,18 @@
 import type { HistoryKind } from "@get-hired/career-application";
 import type { MenuDecision, MenuSample } from "@get-hired/agent-assistant/service";
 
-export interface MenuInteraction {
+export interface ControlInteraction {
     element: Element;
     token: string;
     step: string;
     posting: string | undefined;
-    iterator: AsyncGenerator<void | MenuSample, boolean, MenuDecision | undefined>;
+    iterator: AsyncGenerator<void | MenuSample | { dateKey: string }, boolean, MenuDecision | undefined>;
     timer: number;
 }
 
 export type Operation =
-    | { action: "resumeMenu"; token: string; cancel?: boolean; decision?: MenuDecision | undefined }
-    | { action: "focusMenu"; id: string }
+    | { action: "resumeInteraction"; token: string; cancel?: boolean; decision?: MenuDecision | undefined }
+    | { action: "focusMenu"; id: string; preview?: true }
     | { action: "upload"; id: string; pdf: string; letter?: true }
     | { action: "reveal"; id: string }
     | { action: "next"; id: string }

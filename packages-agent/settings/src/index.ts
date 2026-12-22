@@ -11,7 +11,7 @@ export const resumeModel = {
     reasoning: { effort: "medium" },
 } as const;
 
-export type SettingsState = { state: "empty" | "locked" | "unavailable" | "configured" };
+export type SettingsState = { state: "empty" | "locked" | "unavailable" | "configured" | "session" };
 export type SettingsResult = SettingsState | { state: "error"; reason: "invalidKey" | "storage" };
 
 export type Feature =
@@ -103,6 +103,9 @@ export function addLunaUsage(previous: LunaUsage | undefined, next: LunaUsage): 
 export interface SettingsAPI {
     usage(since: number): Promise<UsageRow[] | null>;
     read(): Promise<SettingsResult>;
+    retry(): Promise<SettingsResult>;
+    useForSession(input: { apiKey: string }): Promise<SettingsResult>;
+    endSession(): Promise<SettingsResult>;
     save(input: { apiKey: string }): Promise<SettingsResult>;
     remove(): Promise<SettingsResult>;
 }

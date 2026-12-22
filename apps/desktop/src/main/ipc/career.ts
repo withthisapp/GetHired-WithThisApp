@@ -137,9 +137,9 @@ export function careerRoutes(ipc: ShellIPC, { getCareer, getKey, pool, record, i
                     return null;
                 }
             },
-            "career:read-details": (legacy) => {
+            "career:read-details": () => {
                 try {
-                    return getCareer().readDetails(legacy);
+                    return getCareer().readDetails();
                 } catch {
                     return null;
                 }

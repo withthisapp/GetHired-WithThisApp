@@ -39,47 +39,25 @@ export function lunaUsage(event: UsageEvent): LunaUsage | undefined {
     };
 }
 
+export const usageSchemaVersion = 4;
+
 export function openUsageStore(file: string) {
     const db = new DatabaseSync(file);
     try {
+        db.exec("BEGIN IMMEDIATE");
         const version = db.prepare("PRAGMA user_version").get()!.user_version;
-        if (version === 0) {
+        if (version === 0 && !db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
             db.exec(`
-            BEGIN IMMEDIATE;
             CREATE TABLE ai_usage (
                 id INTEGER PRIMARY KEY, started_at INTEGER NOT NULL, duration_ms INTEGER NOT NULL,
                 model TEXT NOT NULL, endpoint TEXT NOT NULL, feature TEXT NOT NULL,
                 outcome TEXT NOT NULL, http_status INTEGER,
                 input_tokens INTEGER, output_tokens INTEGER, cached_tokens INTEGER,
-                cache_write_tokens INTEGER, reasoning_tokens INTEGER, estimated_usd REAL
+                cache_write_tokens INTEGER, reasoning_tokens INTEGER, estimated_usd REAL,
+                agent TEXT, task_id TEXT
             ) STRICT;
             CREATE INDEX usage_by_time ON ai_usage(started_at);
-            PRAGMA user_version = 1;
-            COMMIT;
-        `);
-        }
-        if (version === 0 || version === 1) {
-            db.exec(`
-            BEGIN IMMEDIATE;
-            ALTER TABLE ai_usage ADD COLUMN agent TEXT;
-            ALTER TABLE ai_usage ADD COLUMN task_id TEXT;
-            PRAGMA user_version = 2;
-            COMMIT;
-        `);
-        } else if (version !== 2 && version !== 3 && version !== 4) {
-            throw new Error("Unsupported operations database version");
-        }
-        if (version < 3) {
-            db.exec(`
-            BEGIN IMMEDIATE;
             CREATE TABLE reviewed_documents (fingerprint TEXT PRIMARY KEY) STRICT;
-            PRAGMA user_version = 3;
-            COMMIT;
-        `);
-        }
-        if (version < 4) {
-            db.exec(`
-            BEGIN IMMEDIATE;
             CREATE TABLE task_settings (
                 id INTEGER PRIMARY KEY CHECK(id=1), concurrency INTEGER NOT NULL CHECK(concurrency BETWEEN 1 AND 8),
                 paused INTEGER NOT NULL CHECK(paused IN (0,1))
@@ -89,10 +67,12 @@ export function openUsageStore(file: string) {
                 id TEXT PRIMARY KEY, label TEXT NOT NULL, job_id TEXT, revision INTEGER, requests INTEGER NOT NULL,
                 status TEXT NOT NULL CHECK(status IN ('queued','running','failed','completed','cancelled','interrupted'))
             ) STRICT;
-            PRAGMA user_version = 4;
-            COMMIT;
+            PRAGMA user_version = ${usageSchemaVersion};
         `);
+        } else if (version !== usageSchemaVersion) {
+            throw new Error("Unsupported operations database version");
         }
+        db.exec("COMMIT");
         const insert = db.prepare(`INSERT INTO ai_usage (
             started_at, duration_ms, model, endpoint, feature, outcome, http_status,
             input_tokens, output_tokens, cached_tokens, cache_write_tokens, reasoning_tokens, estimated_usd, agent, task_id

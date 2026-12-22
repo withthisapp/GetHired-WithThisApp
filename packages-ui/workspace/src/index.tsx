@@ -15,7 +15,7 @@ import { BrowserToolbar, Environment, Sidebar, SidebarToggle } from "@get-hired/
 import { ChevronRight, HardDrive, Sparkles } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useReminders } from "./tracker/use-reminders.ts";
-import { usePanel, PagePanel } from "./application/panel.tsx";
+import { useApplicationView, ApplicationView } from "./application/panel.tsx";
 import { useApplications } from "./applications.ts";
 import { useBrowserSession } from "./browser-session.ts";
 import "./workspace.css";
@@ -54,7 +54,11 @@ export function Workspace({
     );
 
     const { record, due, today, refreshDue } = useReminders(assistant, state?.screen, application.tracking);
-    const { toggle, assisting, setAssisting, documentKey } = usePanel(state?.page, application, session);
+    const { toggle, details, showDetails, documentKey } = useApplicationView(
+        state?.screen === "Browser" ? state.page : undefined,
+        application,
+        browser,
+    );
     if (!state) {
         return null;
     }
@@ -69,7 +73,7 @@ export function Workspace({
                 browser={browser}
                 state={state}
             />
-            <main className={browsing && assisting ? "gh-with-assistant" : undefined}>
+            <main>
                 <header className="gh-bar">
                     <SidebarToggle
                         collapsed={collapsed}
@@ -105,14 +109,14 @@ export function Workspace({
                             </span>
                         </>
                     )}
-                    {browsing && page && (
+                    {browsing && page && application.page && application.label && (
                         <button
                             type="button"
                             className="gh-assist-toggle"
                             ref={toggle}
-                            aria-expanded={assisting}
-                            aria-pressed={assisting}
-                            onClick={() => void setAssisting(!assisting)}
+                            aria-expanded={details}
+                            aria-pressed={details}
+                            onClick={() => void showDetails(!details)}
                         >
                             <Sparkles size={15} />
                             {application.label}
@@ -203,35 +207,28 @@ export function Workspace({
                         )}
                     </Suspense>
                 </div>
-                <Suspense
-                    fallback={
-                        <p
-                            className="gh-loading"
-                            role="status"
-                        >
-                            Opening assistant…
-                        </p>
-                    }
-                >
-                    {browsing && page && assisting && (
-                        <PagePanel
-                            page={page}
-                            application={application}
-                            documentKey={documentKey}
-                            browser={browser}
-                            contactInfo={contactInfo}
-                            drafts={drafts.current}
-                            answers={answers}
-                            career={career}
-                            assistant={assistant}
-                            tailor={(report) => {
-                                setTailored(report.selection);
-                                browser.show("Resumes");
-                            }}
-
-                            close={() => void setAssisting(false)}
-                        />
-                    )}
+                <Suspense fallback={null}>
+                    {browsing &&
+                        page &&
+                        (application.form || application.autoOpen || application.openingPosting || details) && (
+                            <ApplicationView
+                                details={details}
+                                showDetails={showDetails}
+                                page={page}
+                                application={application}
+                                documentKey={documentKey}
+                                browser={browser}
+                                contactInfo={contactInfo}
+                                drafts={drafts.current}
+                                answers={answers}
+                                career={career}
+                                assistant={assistant}
+                                tailor={(report) => {
+                                    setTailored(report.selection);
+                                    browser.show("Resumes");
+                                }}
+                            />
+                        )}
                 </Suspense>
             </main>
         </div>

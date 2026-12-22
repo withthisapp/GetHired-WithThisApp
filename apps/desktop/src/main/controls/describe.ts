@@ -23,6 +23,7 @@ export function createInspector(
     const { menuItems, selected } = menus;
     const groups = { work: new Set<Element>(), project: new Set<Element>(), education: new Set<Element>() };
     const counts = new Map<string, number>();
+    const workdayRows = new Map<string, number>();
     const totals = { work: 0, education: 0, project: 0 };
     const radioText = (node: HTMLInputElement) =>
         clean(node.labels?.[0]?.innerText || node.getAttribute("aria-label") || node.value);
@@ -30,6 +31,18 @@ export function createInspector(
     function rowFor(element: Control, label: string, section: ReturnType<typeof classify>) {
         let row: number | undefined;
         if (section) {
+            // From and To are separate fieldsets in the same Workday row.
+            // Group by the site's row ID, including occupied controls.
+            const record = runtime.workdayStep && /^(workExperience|education)-\d+(?=--)/.exec(element.id);
+            if (record && section === (record[1] === "workExperience" ? "work" : "education")) {
+                const known = workdayRows.get(record[0]);
+                if (known !== undefined) {
+                    return known;
+                }
+                const index = totals[section]++;
+                workdayRows.set(record[0], index);
+                return index;
+            }
             const key =
                 section +
                 ":" +
@@ -71,6 +84,26 @@ export function createInspector(
         if (wrapper?.matches("[aria-required=true]")) {
             meta.required = true;
         }
+        const datePart = runtime.workDate(element);
+        const current = runtime.currentJob(element);
+        if (datePart) {
+            label = datePart.label;
+            // The segment label already includes its date range. Keep any
+            // other instructions for classification and privacy checks.
+            if (meta.group === (label.startsWith("Start") ? "From" : "To")) {
+                meta.group = undefined;
+            }
+            if (meta.help === "use right and left arrows to navigate spin buttons") {
+                meta.help = undefined;
+            }
+        }
+        if (
+            runtime.workdayStep &&
+            /^education-\d+--fieldOfStudy$/.test(element.id) &&
+            meta.help === "0 items selected"
+        ) {
+            meta.help = undefined;
+        }
         const select = element instanceof HTMLSelectElement;
         const toggle = element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type);
         const control = toggle && element.type === "radio" ? "radio" : menus.kind(element);
@@ -83,6 +116,8 @@ export function createInspector(
         if (
             !["text", "email", "tel", "url", "textarea", "select", "month", "number", "date"].includes(kind) ||
             (!hiddenRadio &&
+                !datePart &&
+                !current &&
                 (!available(element) || element.clientWidth < (custom ? 1 : 8) || element.clientHeight < 8))
         ) {
             return;
@@ -115,9 +150,11 @@ export function createInspector(
         }
         const standaloneSchool = /^(university|school|school or university)( name)?:?$/i.test(label);
         const section =
-            classify(element.getAttribute("name") ?? "") ??
-            sectionOf(element) ??
-            (standaloneSchool ? "education" : undefined);
+            datePart || current
+                ? "work"
+                : (classify(element.getAttribute("name") ?? "") ??
+                  sectionOf(element) ??
+                  (standaloneSchool ? "education" : undefined));
         if (!section && kind === "month") {
             return;
         }
@@ -130,7 +167,7 @@ export function createInspector(
         ]
             .join(" ")
             .slice(0, 500);
-        if (section && /month|year/i.test(label + hint)) {
+        if (section && !datePart && /month|year/i.test(label + hint)) {
             const group = element.closest("[data-automation-id^=formField],fieldset,[role=group]");
             const period = [
                 label,
@@ -179,7 +216,9 @@ export function createInspector(
         const multiple = control === "multi" || control === "tokens";
         let occupied;
         if (toggle) {
-            occupied = !!checked || element.checked;
+            occupied = !!checked || element.checked || !!(current && runtime.endedJob(element));
+        } else if (datePart) {
+            occupied = !!datePart.value;
         } else if (custom) {
             occupied = !!selected(element);
         } else if (select && multiple) {
@@ -206,7 +245,14 @@ export function createInspector(
                     ("validity" in element && !element.validity.valid) ||
                     element.matches("[aria-invalid=true]")));
         const appendable = multiple && occupied && !invalid;
-        const siteOnly = invalid || radios.some((r) => !available(r)) || hiddenRadio;
+        const siteOnly =
+            invalid ||
+            radios.some((r) => !available(r)) ||
+            hiddenRadio ||
+            !!(
+                runtime.workdayStep &&
+                /\b(voluntary disclosures?|self.identif\w*|review)\b/i.test(runtime.workdayStep.innerText)
+            );
         const fingerprint = JSON.stringify([
             pageKind,
             label,
@@ -225,6 +271,7 @@ export function createInspector(
 
         return {
             element,
+            datePart,
             raw,
             meta,
             label,

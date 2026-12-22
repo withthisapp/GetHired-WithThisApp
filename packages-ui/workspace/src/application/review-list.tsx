@@ -47,13 +47,14 @@ export function ReviewList({
     openDetails,
 }: ReviewListProps) {
     const { edits, remember } = draft;
+    const locked = busy || loading || scanError;
     const fields = scan?.fields ?? [];
     const adding = scan?.add ?? [];
     const settings = scan?.settings;
-    if (loading || scanError || !scan || (!fields.length && (inSession || scan.final || scan.completed))) {
+    if (!scan || (!fields.length && (inSession || scan.final || scan.completed))) {
         return null;
     }
-    if (!fields.length && !adding.length && !scan.resume && !scan.resumeAttached) {
+    if (!fields.length && !adding.length && !scan.resume && !scan.resumeStatus) {
         return (
             <div className="ga-empty">
                 <h3>No empty fields found</h3>
@@ -93,9 +94,8 @@ export function ReviewList({
                     <label className="ga-source">
                         {field.section} row {(field.row ?? 0) + 1}
                         <select
-                            disabled={busy}
+                            disabled={locked}
                             value={entries[index] ? index : -1}
-
                             onChange={(event) =>
                                 void update(chooseHistoryRow(draft, prepared, group, Number(event.target.value)))
                             }
@@ -134,7 +134,7 @@ export function ReviewList({
                         details={details}
                         draft={draft}
                         update={update}
-                        busy={busy}
+                        busy={locked}
                         run={run}
                         reuse={settings?.reuse}
                     />
@@ -148,7 +148,7 @@ export function ReviewList({
                         employer={job?.employer}
                         edited={edits[field.id] !== undefined}
                         edits={changes}
-                        busy={busy}
+                        busy={locked}
                         run={run}
                         openDetails={openDetails}
                     />
@@ -158,7 +158,7 @@ export function ReviewList({
                         <SudoButton
                             type="button"
                             size="small"
-                            isDisabled={busy || !fresh || batch.some((p) => p.plan.blocked)}
+                            isDisabled={locked || !fresh || batch.some((p) => p.plan.blocked)}
                             onClick={confirm}
                         >
                             Confirm &amp; fill {batch.length} answers
@@ -169,7 +169,7 @@ export function ReviewList({
                     <button
                         type="button"
                         className="ga-link"
-                        disabled={busy}
+                        disabled={locked}
                         onClick={changes.createRule}
                     >
                         Create a reusable rule

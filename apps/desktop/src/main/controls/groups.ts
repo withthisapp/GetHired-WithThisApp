@@ -26,22 +26,32 @@ export async function inspectGroups(runtime: ControlRuntime, handled: Set<Elemen
         verify,
         rejected,
     } = runtime;
-    // Workday renders a single question as a virtualized group of checkboxes.
-    // A partial option list cannot be answered or learned as a boolean.
-    if (platform === "Workday" && applying) {
-        for (const group of area.querySelectorAll<HTMLElement>(
-            'fieldset[id^="primaryQuestionnaire--"][data-automation-id$="-CheckboxGroup"]',
-        )) {
-            if (!visible(group)) {
+    // A virtualized Workday list and Lever's multi-select answers each
+    // represent one question. An individual "No" must never map to "Yes".
+    if (applying && (platform === "Workday" || platform === "Lever")) {
+        const lever = platform === "Lever";
+        const selector = lever
+            ? ".application-question:has(.application-label.multiple-select)"
+            : 'fieldset[id^="primaryQuestionnaire--"][data-automation-id$="-CheckboxGroup"]';
+        for (const group of area.querySelectorAll<HTMLElement>(selector)) {
+            const boxes = Array.from(group.querySelectorAll<HTMLInputElement>("input[type=checkbox]"));
+            if (!visible(group) || !boxes.length) {
                 continue;
             }
-            group.querySelectorAll("input[type=checkbox]").forEach((input) => handled.add(input));
-            const raw = group.closest("[data-automation-id^=formField]")?.querySelector("legend")?.innerText;
+            boxes.forEach((input) => handled.add(input));
+            const raw = lever
+                ? group.querySelector<HTMLElement>(".application-label")?.innerText
+                : group.closest("[data-automation-id^=formField]")?.querySelector("legend")?.innerText;
             if (!raw || fields.length >= 100) {
                 continue;
             }
             const meta = metadata(group, raw);
-            if (group.querySelector("input:checked") && !group.matches("[aria-invalid=true]")) {
+            meta.required ||= boxes.some((box) => box.required);
+            if (
+                boxes.some((box) => box.checked) &&
+                !group.matches("[aria-invalid=true]") &&
+                !group.querySelector("[aria-invalid=true],input:invalid")
+            ) {
                 count(meta.required);
             } else {
                 fields.push({

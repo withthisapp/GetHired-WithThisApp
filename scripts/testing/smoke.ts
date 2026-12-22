@@ -13,9 +13,6 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { _electron, type ElectronApplication, type Page } from "playwright";
 import { checkAccounts, checkSignIn } from "./authentication.ts";
-import { checkApplication, checkFields } from "./forms.ts";
-import { checkControls } from "./controls.ts";
-import { benchmark } from "./benchmark/runner.ts";
 import { checkChat, checkProfile, checkSettings } from "./profile.ts";
 
 function session(app: ElectronApplication, shell: Page, storage: boolean) {
@@ -26,16 +23,52 @@ function session(app: ElectronApplication, shell: Page, storage: boolean) {
             const child = view.children.at(-1) as Electron.WebContentsView | undefined;
             return (child ?? view).webContents.executeJavaScript(testScript, true);
         }, script);
-    const panel = shell.getByRole("region", { name: "Application assistant" });
     const action = (name: string) => shell.locator(".gh-bar").getByRole("button", { name, exact: true });
     const replace = (html: string) => current("document.body.innerHTML = " + JSON.stringify(html));
-    return { app, shell, storage, open, current, panel, action, replace };
+    return { app, shell, storage, open, current, action, replace };
 }
 export type Session = ReturnType<typeof session>;
 
+async function checkTracker({ shell, open }: Session) {
+    const saved = await shell.evaluate(() =>
+        window.assistant.track({
+            action: "save",
+            source: {
+                title: "Engineer",
+                employer: "Example",
+                location: "",
+                url: "https://apply.example/job",
+                description: "",
+            },
+        }),
+    );
+    assert.ok(saved.match);
+    const applied = await shell.evaluate(
+        (id) => window.assistant.track({ action: "edit", id, status: "Applied", resume: "Local CV" }),
+        saved.match.id,
+    );
+    assert.ok(!applied.error);
+    await open("Applications");
+    const tracker = shell.locator(".at");
+    const dialog = tracker.getByRole("dialog");
+    await tracker.getByLabel("Search applications").fill("Engineer");
+    await tracker.locator("td button").click();
+    await dialog.getByRole("combobox", { name: "Status", exact: true }).selectOption("Interview");
+    await dialog.getByLabel("Notes").fill("Recruiter call");
+    await dialog.getByLabel("Follow up on").fill("2020-01-01");
+    await dialog.getByText("Save changes").click();
+    await dialog.getByText("Changes saved.").waitFor();
+    await dialog.getByLabel("Close application").click();
+    await tracker.getByText("1 follow-up due").click();
+    await tracker.getByText("Board", { exact: true }).click();
+    await tracker.locator("article select").selectOption("Offer");
+    await tracker.getByText("Insights", { exact: true }).click();
+    await tracker.getByText("Resume performance").waitFor();
+    assert.equal(await tracker.locator("tbody td").nth(3).innerText(), "100%");
+    assert.equal(await tracker.locator("tbody td").nth(5).innerText(), "100%");
+}
+
 const desktop = resolve("apps/desktop");
-const controlsOnly = process.argv.includes("--controls");
-const benchmarkOnly = process.argv.includes("--benchmark");
 const executablePath = createRequire(join(desktop, "package.json"))("electron");
 const profile = await mkdtemp(join(tmpdir(), "get-hired-smoke-"));
 
@@ -81,21 +114,11 @@ async function run(reopen: boolean) {
             await linkedIn.click();
         }
         await waitForPage(home);
-        if (benchmarkOnly) {
-            await benchmark(desktopSession, process.argv.includes("--live-luna"), waitForPage);
-            return;
-        }
-        if (controlsOnly) {
-            await checkControls(desktopSession);
-            return;
-        }
         if (!reopen) {
-            await shell.evaluate(
-                () => void localStorage.setItem("assistant-contact-v1", JSON.stringify({ city: "Madison" })),
-            );
+            assert.equal(await shell.evaluate(() => window.career.saveDetails({ city: "Madison" })), true);
             await shell.reload();
             await waitForPage(home);
-            await shell.waitForFunction(() => localStorage.getItem("assistant-contact-v1") === null);
+            assert.equal((await shell.evaluate(() => window.career.readDetails()))?.city, "Madison");
         }
         const agent = await checkAgent();
         // The local shell's CSP requires a separately emitted image.
@@ -109,78 +132,18 @@ async function run(reopen: boolean) {
         if (reopen) {
             assert.equal(await current("document.cookie"), "fixture=ok");
             assert.equal(await current('localStorage.getItem("example")'), "active");
-            assert.equal((await shell.evaluate(() => window.career.readDetails()))?.city, "Chicago");
-            const posting = "https://example.myworkdayjobs.com/job/Engineer_R42";
-            await shell.evaluate((url) => void window.browser.tab({ action: "new", url }), posting);
-            assert.equal((await shell.evaluate(() => window.career.preferences())).applyOnOpen, true);
-            await waitForPage(posting + "/apply/applyManually");
-            await desktopSession.panel.getByText("1 required answer", { exact: true }).waitFor();
-            await desktopSession.panel.getByLabel("Email", { exact: true }).filter({ visible: true }).waitFor();
-            assert.equal(await current("document.querySelector('input').value"), "Chicago");
-            await desktopSession.replace(
-                '<main><div data-automation-id="progressBar"><div data-automation-id="progressBarActiveStep">current step 1 of 5</div></div>' +
-                    '<div data-automation-id="jobApplicationPage"><h2>My Information</h2><input aria-label="City" value="Chicago">' +
-                    '<input type="checkbox" name="preferredCheck" aria-required="false"></div>' +
-                    '<button data-automation-id="pageFooterNextButton">Next</button></main>',
-            );
-            const step = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(step.kind === "fields" && step.next, JSON.stringify(step));
-            await current('document.querySelector("main button").setAttribute("form", "application")');
-            const unsafe = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(unsafe.kind === "fields" && !unsafe.next);
-            await current(`document.querySelector("main button").removeAttribute("form");
-                document.querySelector("[data-automation-id=jobApplicationPage]").replaceChildren()`);
-            const loading = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(loading.kind === "fields" && !loading.next && !loading.fields.length);
-            await current(`
-                document.querySelector("[data-automation-id=jobApplicationPage]").innerHTML =
-                    '<section data-automation-id="formField-">Upload a file*<div data-automation-id="attachments-FileUpload">' +
-                    '<input type="file" multiple style="display:none" data-automation-id="file-upload-input-ref">' +
-                    '<button type="button" data-automation-id="select-files" id="resumeAttachments--attachments">Select files</button></div></section>'`);
-            const upload = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(upload.kind === "fields" && upload.resume && upload.resumeRequired && !upload.next);
-            await current('document.querySelector("section").insertAdjacentHTML("beforeend", "<h3>Alerts Found</h3>")');
-            const rejected = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(rejected.kind === "fields" && rejected.step === upload.step && !rejected.next);
-            await current('document.querySelector("section h3").outerHTML = "<span>Resume.pdf</span>"');
-            const attached = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(attached.kind === "fields" && attached.resumeAttached && !attached.resume);
-            await current(`document.querySelector("section").insertAdjacentHTML("beforeend",
-                '<div role="alert" data-automation-id="ariaLiveMessage">Resume.pdf: Successfully Uploaded!</div>')`);
-            const receipt = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(receipt.kind === "fields" && receipt.resumeAttached && receipt.next);
-            await current(`document.querySelector('[role=alert]').textContent = "Resume.pdf: Upload failed"`);
-            const failure = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(failure.kind === "fields" && !failure.resumeAttached && !failure.next);
-            await current(`document.querySelector('section').innerHTML =
-                '<fieldset><legend>Teaching language*</legend>' +
-                '<button type="button" aria-haspopup="listbox" id="primaryQuestionnaire--123" aria-label=" Select One Required">Select One</button></fieldset>'`);
-            await current(`document.querySelector("section").insertAdjacentHTML("afterend",
-                '<section data-automation-id="formField-group"><legend>Current employment*</legend>' +
-                '<fieldset id="primaryQuestionnaire--group" data-automation-id="1-CheckboxGroup" aria-required="true">' +
-                '<input type="checkbox"><input type="checkbox"></fieldset></section>')`);
-            const questionnaire = await shell.evaluate(() => window.assistant.run({ action: "scan" }));
-            assert.ok(
-                questionnaire.kind === "fields" &&
-                    questionnaire.fields.length === 2 &&
-                    !questionnaire.next &&
-                    questionnaire.fields.some(
-                        (f) => f.label === "Teaching language" && f.required && f.questionnaire,
-                    ) &&
-                    questionnaire.fields.some((f) => f.label === "Current employment" && f.required && f.siteOnly),
-                JSON.stringify(questionnaire),
-            );
-            const records = (await shell.evaluate(() => window.assistant.track({ action: "list" }))).records!;
-            assert.equal(records.filter((row) => row.url === posting && row.status === "Applying").length, 1);
+            assert.equal((await shell.evaluate(() => window.career.readDetails()))?.city, "Madison");
             return;
         }
         const shortcut = (key: string) =>
             app.evaluate(({ BrowserWindow }, testKey) => {
                 const view = BrowserWindow.getAllWindows()[0]!.contentView.children.at(-1) as Electron.WebContentsView;
                 const modifier = process.platform === "darwin" ? "meta" : "control";
-                view.webContents.focus();
+                const child = view.children.at(-1) as Electron.WebContentsView | undefined;
+                const page = (child ?? view).webContents;
+                page.focus();
                 for (const type of ["keyDown", "keyUp"] as const) {
-                    view.webContents.sendInputEvent({ type, keyCode: testKey, modifiers: [modifier] });
+                    page.sendInputEvent({ type, keyCode: testKey, modifiers: [modifier] });
                 }
             }, key);
         await shortcut("L");
@@ -209,7 +172,6 @@ async function run(reopen: boolean) {
             }
             assert.deepEqual(await bounds(), area);
         }
-        await checkFields(desktopSession);
         const privileges = await current(`
             document.cookie = "fixture=ok; Path=/; Secure; SameSite=Lax; Max-Age=600";
             localStorage.setItem("example", "active");
@@ -223,8 +185,7 @@ async function run(reopen: boolean) {
         await waitForPage("https://apply.example/form");
         assert.equal(await checkAgent(), agent);
         await checkSignIn(desktopSession);
-        await checkApplication(desktopSession);
-        await checkControls(desktopSession);
+        await checkTracker(desktopSession);
         await checkAccounts(desktopSession);
         await open("Job search");
         await waitForPage(home);
@@ -299,12 +260,10 @@ async function verify(reopen: boolean) {
 
 try {
     await verify(false);
-    if (!controlsOnly && !benchmarkOnly) {
-        await verify(true);
-        console.log(
-            "Verified sign-in isolation, application detection, panel drafts, field review and revalidation, desktop UA, notification denial, page isolation, address focus, sidebar resizing, Environment shortcuts, tab reordering, tab shortcuts, independent drafts, same-window and sign-in popup return, BYOK settings, contact migration, resume consent, profile review, usage statistics, career profile review and restart persistence.",
-        );
-    }
+    await verify(true);
+    console.log(
+        "Verified browser isolation, navigation, accounts, settings, local resume review, tracker and restart persistence.",
+    );
 } finally {
     await rm(profile, { recursive: true, force: true });
 }

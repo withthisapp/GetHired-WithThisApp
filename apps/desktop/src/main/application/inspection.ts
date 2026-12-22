@@ -12,6 +12,7 @@ import type { openCareerStore } from "@get-hired/career-storage";
 import type { CareerProfile } from "@get-hired/career-profile";
 import {
     applicationHistory,
+    letterField,
     type Field,
     type Application,
     type Posting,
@@ -107,7 +108,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
     }
 
     async function fields({ page, store, url, check }: Context, snapshot: () => CareerProfile): Promise<Result> {
-        const { learn, autoStart, autoNext, upload, reuse } = store.preferences();
+        const { learn, applyOnOpen, autoStart, autoNext, upload, reuse } = store.preferences();
         const scan = await inspectPage(page, { action: "scan", learn: !!learn });
         check();
         if (!scan) {
@@ -116,6 +117,9 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         const decisions = metadata.get(page);
         for (const f of [...scan.fields, ...scan.learned.map((item: { field: Field }) => item.field)]) {
             f.decision = decisions?.get(f.id);
+            if (letterField(f)) {
+                f.letter = true;
+            }
         }
         const learning = learnSiteChanges(
             store,
@@ -146,7 +150,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             ...scan,
             ...learning,
             history,
-            settings: { autoStart, autoNext, upload, reuse, learn },
+            settings: { applyOnOpen, autoStart, autoNext, upload, reuse, learn },
         };
     }
 

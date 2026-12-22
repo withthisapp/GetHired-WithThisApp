@@ -9,29 +9,11 @@ import type { AnswerChange, SavedAnswer } from "@get-hired/career-profile/answer
 import type { CareerAPI, CareerChange, CareerProfile, Details, ProfileReply } from "@get-hired/career-profile";
 import { useEffect, useRef, useState, type RefObject, useCallback } from "react";
 
-const storageKey = "assistant-contact-v1";
-
 export function useDetails(career: CareerAPI) {
     const [details, setDetails] = useState<Details | null>();
     const generation = useRef(0);
-    const [warning, setWarning] = useState("");
     const load = useCallback(async () => {
         setDetails(undefined);
-        setWarning("");
-        try {
-            const raw = localStorage.getItem(storageKey);
-            if (raw !== null) {
-                const imported = await career.readDetails(JSON.parse(raw));
-                if (imported) {
-                    setDetails(imported);
-                    localStorage.removeItem(storageKey);
-                    return;
-                }
-                setWarning("Could not import previous details. The original is still on this device.");
-            }
-        } catch {
-            setWarning("Could not migrate previous details. Check the saved values before editing.");
-        }
         setDetails(await career.readDetails().catch(() => null));
     }, [career]);
     useEffect(() => {
@@ -45,7 +27,7 @@ export function useDetails(career: CareerAPI) {
         setDetails(values);
         return true;
     }
-    return { details, load, save, warning };
+    return { details, load, save };
 }
 
 export function useSavedAnswers(career: CareerAPI) {

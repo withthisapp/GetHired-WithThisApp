@@ -18,5 +18,3 @@ jobs:
       - run: make validate
       - name: Exercise built desktop with an isolated profile
         run: node scripts/testing/smoke.ts
-      - name: Check captured form controls and Luna request budgets offline
-        run: node scripts/testing/smoke.ts --benchmark

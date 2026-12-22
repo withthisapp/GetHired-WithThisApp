@@ -66,13 +66,7 @@ export function Appearance({
                 {select("paper", "Paper", ["Letter", "A4"])}
                 {select("dates", "Dates", ["Short", "Numeric", "Long"])}
             </div>
-            {select("font", "Font", [
-                "XCharter",
-                "Heros",
-                "Termes",
-                "Pagella",
-                ...["Times New Roman", "Georgia", "Arial", "Helvetica"].filter((font) => font === value.font),
-            ])}
+            {select("font", "Font", ["XCharter", "Heros", "Termes", "Pagella"])}
             <div className="rv-pair">
                 <label>
                     Font size · {value.size} pt

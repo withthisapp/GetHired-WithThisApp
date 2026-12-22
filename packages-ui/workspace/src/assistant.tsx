@@ -7,26 +7,25 @@
 
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { Report } from "@get-hired/career-application";
-import { ApplicationForm } from "./application/form.tsx";
-import { usePanelDraft, type DraftCache } from "./application/state.ts";
-import type { AssistantPanelState } from "./applications.ts";
+import type { BrowserAPI } from "@get-hired/browser-core";
+import { useApplicationIndicator } from "./application/use-application-indicator.ts";
+import { useAutofill } from "./application/use-autofill.ts";
+import { useApplicationDraft, type DraftCache } from "./application/state.ts";
+import type { ApplicationContext } from "./applications.ts";
 import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
 import type { CareerAPI } from "@get-hired/career-profile";
-import { SudoButton } from "@sudoui-react/button/styled";
-import { AssistantHeader, RequestStatus } from "./application/assistant-header.tsx";
-import { ContactPanel } from "./application/contact-panel.tsx";
-import { lazy, Suspense, useDeferredValue, useEffectEvent, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffectEvent, useEffect, useState } from "react";
 import { useAssistant } from "./application/use-assistant.ts";
-import { TrackingCard } from "./application/tracking-card.tsx";
-import { JobDescription } from "./application/job-description.tsx";
-import "./assistant.css";
 
-const Resume = lazy(() => import("./application/materials.tsx"));
+const ApplicationDetails = lazy(() => import("./application/details.tsx"));
 
-export default function AssistantPanel({
+export default function ApplicationController({
+    visible,
+    showDetails,
+    browser,
+    pageId,
     assistant,
     loading,
-    close,
     contactInfo,
     tailor,
     application,
@@ -36,23 +35,24 @@ export default function AssistantPanel({
     documentKey,
     answers,
 }: {
+    visible: boolean;
+    showDetails(visible: boolean): void;
+    browser: BrowserAPI;
+    pageId: number;
     answers: SavedAnswers;
     cache: DraftCache;
     tabId: number;
     documentKey: string;
-    application: AssistantPanelState;
+    application: ApplicationContext;
     career: CareerAPI;
     tailor: (report: Report) => void;
     assistant: AssistantAPI;
     loading: boolean;
-    close: () => void;
     contactInfo: ContactInfo;
 }) {
-    const scroll = useRef<HTMLDivElement>(null);
     const { materials: job, posting, expired, tracking } = application;
-    const showMaterials = useDeferredValue(!!job, false);
     const jobId = job?.id ?? expired?.id ?? posting?.id;
-    const { draft, update } = usePanelDraft(cache, tabId, documentKey, jobId);
+    const { draft, update } = useApplicationDraft(cache, tabId, documentKey, jobId);
     const kind = application.page?.kind;
     let primary;
     if (kind === "submitted") {
@@ -66,26 +66,12 @@ export default function AssistantPanel({
     } else {
         primary = "Assistant";
     }
-    const [tab, setTab] = useState<string>(primary);
-    const { details } = contactInfo;
-    const text = draft.text ?? job?.description ?? expired?.description ?? posting?.description ?? "";
-
-    const {
-        busy,
-        requestPending,
-        autofilling,
-        setAutofilling,
-        error,
-        note,
-        run,
-        openApplication,
-        saveContacts,
-        clearMessages,
-    } = useAssistant({ assistant, application, contactInfo, answers, draft, update });
+    const [tab, setTab] = useState(primary);
+    const actions = useAssistant({ assistant, application, contactInfo, answers, draft, update });
+    const { busy, error, run, setAutofilling, openApplication } = actions;
     useEffect(() => {
         setTab(primary);
-        scroll.current?.scrollTo(0, 0);
-    }, [primary, kind]);
+    }, [primary]);
     const shouldOpen = application.autoOpen && tracking.ready && !busy && !loading && !error && tab === "Job & resume";
     const beginApplication = useEffectEvent(() => openApplication());
     useEffect(() => {
@@ -95,150 +81,47 @@ export default function AssistantPanel({
         const timer = setTimeout(() => void beginApplication().catch(reportError), 500);
         return () => void clearTimeout(timer);
     }, [shouldOpen, jobId]);
-    function changeTab(name: string) {
-        scroll.current?.scrollTo(0, 0);
-        if (name !== "Form") {
-            application.stopAutofill();
-        }
-        if (name === "Form") {
-            update({ manual: true });
-        }
-        setTab(name);
-        clearMessages();
+    const form = {
+        application,
+        draft,
+        update,
+        details: contactInfo.details,
+        answers,
+        busy,
+        loading: loading || (!application.form && !(visible && tab === "Form")),
+        async run(...args: Parameters<typeof run>) {
+            const result = await run(...args);
+            if (result.kind === "revealed") {
+                showDetails(false);
+            }
+            return result;
+        },
+    };
+    const status = useAutofill({
+        ...form,
+        assistant,
+        error,
+        setAutofilling,
+        saveDetails: contactInfo.save,
+        refreshDetails: contactInfo.load,
+    });
+    useApplicationIndicator({ browser, assistant, form, pageId, application, status, visible, showDetails });
+    if (!visible) {
+        return null;
     }
     return (
-        <section
-            className="ga"
-            aria-label="Application assistant"
-        >
-            <AssistantHeader
-                application={application}
+        <Suspense fallback={<p role="status">Opening application details…</p>}>
+            <ApplicationDetails
+                form={form}
+                status={status}
+                actions={actions}
+                contactInfo={contactInfo}
+                career={career}
+                tailor={tailor}
                 tab={tab}
-                busy={busy}
-                run={run}
-                close={close}
-                changeTab={changeTab}
+                setTab={setTab}
+                close={() => void showDetails(false)}
             />
-            <RequestStatus
-                application={application}
-                error={error}
-                note={note}
-                requestPending={requestPending}
-            />
-            <div
-                className="ga-scroll"
-                ref={scroll}
-            >
-                {tab === "Form" && (
-                    <ApplicationForm
-                        application={application}
-                        autofilling={autofilling}
-                        draft={draft}
-                        update={update}
-                        assistant={assistant}
-                        setAutofilling={setAutofilling}
-                        details={details}
-                        saveDetails={contactInfo.save}
-                        refreshDetails={contactInfo.load}
-                        answers={answers}
-                        busy={busy}
-                        loading={loading}
-                        run={run}
-                        openDetails={() => void changeTab("My details")}
-                    />
-                )}
-                {tab === "Job & resume" &&
-                    (!application.entry || application.autoOpen) &&
-                    !tracking.duplicate &&
-                    !application.form &&
-                    posting &&
-                    !busy &&
-                    !application.preparing &&
-                    !application.error &&
-                    !error && (
-                        <div
-                            className="ga-activity"
-                            role="status"
-                        >
-                            <div>
-                                <strong>
-                                    {application.autoOpen ? "Opening application…" : "Open the form on the site"}
-                                </strong>
-                                {application.autoOpen && <small>Autofill and PDF uploads are on.</small>}
-                            </div>
-                        </div>
-                    )}
-                {!application.autoOpen && tab !== "My details" && (
-                    <TrackingCard
-                        tracking={tracking}
-                        viewRecord={application.viewRecord}
-                        stopAutofill={application.stopAutofill}
-                        busy={busy}
-                    />
-                )}
-                {application.entry &&
-                    posting &&
-                    !application.autoOpen &&
-                    !application.form &&
-                    !tracking.duplicate &&
-                    tab === "Job & resume" && (
-                        <div className="ga-card">
-                            <div className="ga-start">
-                                <SudoButton
-                                    type="button"
-                                    size="small"
-                                    isDisabled={busy || loading || !tracking.ready}
-                                    onClick={() => void openApplication(true).catch(reportError)}
-                                >
-                                    Fill and attach PDFs
-                                </SudoButton>
-                                <button
-                                    type="button"
-                                    className="ga-link"
-                                    disabled={busy || loading || !tracking.ready}
-                                    onClick={() => void openApplication().catch(reportError)}
-                                >
-                                    Start autofill
-                                </button>
-                            </div>
-                            <small>Uses OpenAI. Sites may save answers and PDFs immediately.</small>
-                        </div>
-                    )}
-                {tab === "Assistant" && <p>Open a job or application to begin.</p>}
-                {tab === "Applied" && <p>Check the submission confirmation on the site.</p>}
-                <div hidden={tab !== "Job & resume" || application.autoOpen}>
-                    <Suspense fallback={<p role="status">Opening job materials…</p>}>
-                        {job && showMaterials && (
-                            <Resume
-                                key={job.id}
-                                job={job}
-                                career={career}
-                                details={details}
-                                tailor={tailor}
-                            />
-                        )}
-                    </Suspense>
-                    <JobDescription
-                        job={job}
-                        expired={expired}
-                        preparing={application.preparing}
-                        text={text}
-                        update={update}
-                        run={run}
-                        busy={busy}
-                        loading={loading}
-                    />
-                </div>
-
-                <ContactPanel
-                    active={tab === "My details"}
-                    answers={answers}
-                    contactInfo={contactInfo}
-                    saveContacts={saveContacts}
-                    busy={busy}
-                    onSaved={() => void changeTab("Form")}
-                />
-            </div>
-        </section>
+        </Suspense>
     );
 }

@@ -36,6 +36,7 @@ export type FlowPlan = {
     answer: boolean;
     attach: boolean;
     local?: boolean;
+    decision?: "local" | "reused" | "initial" | "stage" | "controls" | "permissions";
 };
 export type MemoryOptions = {
     rule?: RuleInput | undefined;
@@ -60,6 +61,7 @@ export type Request =
           profile?: true | undefined;
       }
     | { action: "reveal"; id: string }
+    | { action: "choices"; ids: string[] }
     | { action: "next"; id: string }
     | {
           action: "batch";
@@ -82,6 +84,7 @@ export type Request =
     | { action: "draft"; id: string; jobId?: string | undefined }
     | { action: "option"; id: string; preferred?: string | undefined }
     | ({ action: "fill"; id: string; value: string; confirmed?: true | undefined } & MemoryOptions);
+export type FileReceipt = "selected" | "confirmed" | "review";
 export type Result =
     | FlowPlan
     | {
@@ -107,8 +110,9 @@ export type Result =
           completed?: number;
           requiredComplete?: number;
           resumeRequired?: boolean;
-          resumeAttached?: boolean;
-          letterAttached?: boolean;
+          resumeIndex?: number;
+          resumeStatus?: FileReceipt;
+          letterStatus?: FileReceipt;
           final?: boolean;
           blocked?: boolean;
           resume?: string;
@@ -118,16 +122,31 @@ export type Result =
           conflicts?: number;
           learnedDetails?: boolean;
           changedDetails?: boolean;
-          settings?: { learn?: boolean; autoStart?: boolean; autoNext?: boolean; upload?: boolean; reuse?: boolean };
+          settings?: {
+              learn?: boolean;
+              applyOnOpen?: boolean;
+              autoStart?: boolean;
+              autoNext?: boolean;
+              upload?: boolean;
+              reuse?: boolean;
+          };
       }
-    | { kind: "progress"; count: number; failed?: string | undefined }
+    | { kind: "rescan"; step: string }
+    | { kind: "progress"; count: number; verified?: string[]; missing?: string[]; untouched?: string[] }
+    | { kind: "document"; receipt: FileReceipt | "text"; saveFailed?: true }
     | { kind: "job"; text: string }
-    | { kind: "matches"; matches: Record<string, Mapping>; decisions?: Record<string, NonNullable<Field["decision"]>> }
+    | {
+          kind: "matches";
+          missing?: string[];
+          matches: Record<string, Mapping>;
+          decisions?: Record<string, NonNullable<Field["decision"]>>;
+      }
     | { kind: "report"; report: Report; materials?: Materials }
     | { kind: "answer"; text: string; sources: Source[] }
     | { kind: "categories"; choices: Record<string, string> }
     | { kind: "option"; value: string }
     | { kind: "revealed"; focused: boolean }
+    | { kind: "choices"; options: Record<string, string[]> }
     | { kind: "filled"; saveFailed?: boolean }
     | { kind: "error"; message: string };
 export interface AssistantAPI {

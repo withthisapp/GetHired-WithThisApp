@@ -73,7 +73,7 @@
     color: var(--muted-foreground);
     background: var(--muted-background);
 }
-.gh-settings [data-state="configured"] {
+.gh-settings :is([data-state="configured"], [data-state="session"]) {
     color: var(--pass);
     background: color-mix(in srgb, var(--pass) 10%, transparent);
 }
@@ -125,6 +125,7 @@
     outline-offset: 1px;
 }
 .gh-settings-actions {
+    flex-wrap: wrap;
     justify-content: flex-end;
     margin-top: 24px;
 }

@@ -9,7 +9,7 @@ import type { ApplicationKey as Contact, Details } from "@get-hired/career-profi
 import { memoryIssue, type SavedAnswer } from "@get-hired/career-profile/answers";
 import { countryName, countryRecord, sponsorship } from "./preferences/countries.ts";
 import { preference } from "./preferences.ts";
-import { historyColumn, localMapping, suggestedValue, type Field, type Mapping } from "./fields.ts";
+import { historyColumn, localMapping, placeKey, suggestedValue, type Field, type Mapping } from "./fields.ts";
 import { fieldPolicy, savedForField, savedValue } from "./memory.ts";
 import type { Application, HistoryEntry, Materials } from "./materials.ts";
 
@@ -222,6 +222,19 @@ export function suggestField(
         raw = details?.noticePeriod ?? "";
     } else {
         raw = "";
+    }
+    // Some location menus require a country suffix. Only enrich a two-part
+    // location when the independently saved city and region agree.
+    if (
+        contact === "fullLocation" &&
+        field.kind === "select" &&
+        details?.city &&
+        details.region &&
+        countryName(details.country ?? "") === "United States" &&
+        raw.split(",").length === 2 &&
+        placeKey(raw) === placeKey(details.city + ", " + details.region)
+    ) {
+        raw += ", United States";
     }
     const issue = saved && memoryIssue(saved);
     const staleDate =

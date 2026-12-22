@@ -8,12 +8,12 @@
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { WorkspaceState } from "@get-hired/browser-core";
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { AssistantPanelState } from "../applications.ts";
+import type { ApplicationContext } from "../applications.ts";
 
 export function useReminders(
     assistant: Pick<AssistantAPI, "track">,
     screen: WorkspaceState["screen"] | undefined,
-    tracking: Pick<AssistantPanelState["tracking"], "selected" | "select">,
+    tracking: Pick<ApplicationContext["tracking"], "selected" | "select">,
 ) {
     const [due, countDue] = useState(0);
     const [today, setToday] = useState("");

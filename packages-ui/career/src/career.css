@@ -563,9 +563,6 @@
 .cp [data-kind="competency"] {
     --tag-color: light-dark(#7141ad, #caacff);
 }
-.cp [data-kind="unclassified"] {
-    --tag-color: var(--muted-foreground);
-}
 .cp-tags li {
     padding: 4px 9px;
     border-radius: 6px;

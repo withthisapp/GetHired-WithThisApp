@@ -193,10 +193,7 @@ export function ResumeContent({
                                     Combine skills and certifications in one section
                                 </label>
                             </div>
-                            {ordered(
-                                profile.tags.filter((t) => t.type !== "unclassified"),
-                                version.skills,
-                            ).map((t) => (
+                            {ordered(profile.tags, version.skills).map((t) => (
                                 <SelectionItem
                                     key={t.id}
                                     id={t.id}

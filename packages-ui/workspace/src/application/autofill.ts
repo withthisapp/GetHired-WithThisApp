@@ -20,16 +20,47 @@ import {
 import { applicationFields, type ApplicationKey, type Details } from "@get-hired/career-profile";
 import { batchValue } from "./review.ts";
 import type { SavedAnswer } from "@get-hired/career-profile/answers";
-import type { Scan, PanelDraft, UpdateDraft } from "./state.ts";
+import type { Scan, ApplicationDraft, UpdateDraft } from "./state.ts";
 
-import { pendingRows, pendingUpload, emptyResume } from "./batch.ts";
-import { answerQuestions, fillChoices, dynamicSource, type AutofillRequest } from "./answers.ts";
+import type { TaskState, Outcome } from "./session.ts";
+import { fieldKey, type Batch, emptyResume } from "./batch.ts";
+import { answerQuestion, fillChoice, dynamicSource, type AutofillRequest } from "./answers.ts";
 
 const profileKeys = Object.keys(applicationFields) as ApplicationKey[];
 const binaryAnswer = (value?: string) => /^(yes|no)$/i.test(value?.trim() ?? "");
 
+// A classifier can route an existing fact but cannot supply a Yes/No
+// preference. Numeric choice IDs are never evidence of a preference.
+function needsClassification(
+    { field, policy, saved, value, rule }: ReturnType<typeof suggestField>,
+    job: Materials | undefined,
+    answers: SavedAnswer[],
+    details: Details,
+    reuse: boolean | undefined,
+) {
+    const contextual = job && contextKind(field) && field.decision?.context?.job !== job.id;
+    if (saved || (!policy.allowMatch && !contextual)) {
+        return false;
+    }
+    if (!unmappedYesNo(field) || value || rule) {
+        return true;
+    }
+    return (
+        (reuse !== false &&
+            answers.some(
+                (a) =>
+                    binaryAnswer(a.answer) &&
+                    semanticCandidate(a) &&
+                    comparisonKind(field, a.question) === "equivalent",
+            )) ||
+        profileKeys.some((key) => binaryAnswer(details[key]))
+    );
+}
+
+// A pass owns a single scan. Return to the observer whenever the next
+// operation needs controls or answers that a previous write could change.
 export async function autofill(
-    fields: Field[],
+    { fields, upload, row, letter }: Batch,
     {
         draft,
         details,
@@ -38,15 +69,15 @@ export async function autofill(
         update,
         application,
         scan,
-        seen,
+        tasks,
         plan,
         documents,
     }: {
         plan: FlowPlan;
         documents?: boolean;
         scan: Scan;
-        seen: Set<string>;
-        draft: PanelDraft;
+        tasks: TaskState;
+        draft: ApplicationDraft;
         details: Details;
         answers: SavedAnswer[];
         update: UpdateDraft;
@@ -62,13 +93,47 @@ export async function autofill(
     const { posting, expired, accept } = application;
     let job = application.materials;
     let issue = "";
-    let filled = 0;
-    let attached = false;
-    const { edits, rows, remember } = draft;
+    const considered = new Set<string>();
+    const { outcomes, matched, replaced, counted } = tasks;
+    const workKey = (field: Field) => fieldKey(field, scan.step);
+    const record = (field: Field, result: Outcome) => {
+        considered.add(field.id);
+        outcomes.set(workKey(field), result);
+    };
+    const reconsider = new Set<string>();
+    const reasons: string[] = [];
+    function finish() {
+        const completed = fields.filter((field) => {
+            if (!considered.has(field.id)) {
+                return false;
+            }
+            const key = workKey(field);
+            if (reconsider.has(field.id)) {
+                if (!replaced.has(key)) {
+                    replaced.add(key);
+                    outcomes.delete(key);
+                    return false;
+                }
+                outcomes.set(key, "review");
+                issue ||= "The site keeps replacing fields. Review the remaining questions.";
+            }
+            if (!outcomes.has(key)) {
+                outcomes.set(key, "skipped");
+            }
+            if (counted.has(key)) {
+                return false;
+            }
+            counted.add(key);
+            return true;
+        });
+        return { reasons, issue, considered: completed };
+    }
+    const { rows } = draft;
     const matches = { ...draft.matches };
     const source = expired ?? posting;
+    const needsMaterials = !!upload || !!letter;
     async function prepare() {
-        if (job || !source || !plan.prepare) {
+        if (!needsMaterials || job || !source || !plan.prepare) {
             return;
         }
         const { description, title, host, employer, url, location } = source;
@@ -83,32 +148,55 @@ export async function autofill(
             accept(result);
         } else {
             issue = result.kind === "error" ? result.message : "Could not prepare this job.";
+            if (upload) {
+                outcomes.set(upload.key, "failed");
+            }
+            if (letter) {
+                record(letter, "failed");
+            }
         }
     }
-    const eligible = fields.filter((f) => edits[f.id] === undefined && !remember[f.id]);
+    const eligible = fields
+        .filter((field) => field !== letter)
+        .sort((a, b) => Number(!!b.required) - Number(!!a.required));
+
     const resolve = (field: Field) =>
         suggestField(field, matches[field.id], undefined, rows, answers, job, details, scan.history);
-    const reasons: string[] = [];
-    const attempted = new Set<string>();
+
     async function write(values: Extract<Request, { action: "batch" }>["values"]) {
         if (!values.length) {
             return;
         }
+        // A dispatched write without a receipt cannot be safely replayed.
+        const dispatched = fields.filter((field) => values.some((value) => value.id === field.id));
+        for (const field of dispatched) {
+            record(field, "review");
+        }
         const result = await request(
             { action: "batch", jobId: job?.id, values, adaptive: plan.local ? undefined : true },
-            source && !job && plan.prepare
+            needsMaterials && source && !job && plan.prepare
                 ? "Filling contact details while preparing the resume…"
                 : "Filling empty fields…",
         );
         if (result.kind === "progress") {
-            filled += result.count;
-            if (result.count === values.length) {
+            for (const field of dispatched) {
+                if (result.verified?.includes(field.id)) {
+                    record(field, "verified");
+                }
+            }
+            for (const id of result.missing ?? []) {
+                reconsider.add(id);
+            }
+            if (result.count + (result.missing?.length ?? 0) === values.length) {
                 return;
             }
         }
-        const failed = result.kind === "progress" && fields.find((field) => field.id === result.failed);
+        const failed =
+            result.kind === "progress" &&
+            dispatched.find((field) => !result.verified?.includes(field.id) && !result.missing?.includes(field.id));
         if (failed) {
             reasons.push("Check on site · " + failed.label);
+            issue ||= "The site did not confirm every write. Review the remaining fields.";
             return;
         }
         issue ||=
@@ -118,9 +206,6 @@ export async function autofill(
     }
     async function fillReady(target: Field[]) {
         const ready = target.flatMap<Extract<Request, { action: "batch" }>["values"][number]>((field) => {
-            if (attempted.has(field.id)) {
-                return [];
-            }
             const item = resolve(field);
             if (!plan.local && !item.saved && dynamicSource(item, scan.platform)) {
                 return [];
@@ -141,117 +226,161 @@ export async function autofill(
                     // menu label as permission to write it.
                     const intended = resolve({ ...field, options: [], custom: true });
                     if (intended.policy.canBatch(intended.value)) {
-                        attempted.add(field.id);
                         return { id: field.id, value: intended.value, resolveOption: true };
                     }
                 }
                 return [];
             }
-            attempted.add(field.id);
             if (item.rule) {
                 reasons.push(field.label + " · " + item.rule.reason);
             }
             return entry;
         });
         await write(ready);
+        return !!ready.length;
     }
-    const immediate = eligible.filter((f) => plan.local || !resolve(f).policy.allowMatch);
     // Start deterministic contact fields before waiting on the shared Sol job.
-    await Promise.all([
+    const [, wroteContacts] = await Promise.all([
         prepare(),
         fillReady(
-            immediate.filter((f) => {
-                const policy = resolve(f).policy;
-                return !!policy.contact && !policy.memoryScopes.includes("job");
+            eligible.filter((f) => {
+                const { policy } = resolve(f);
+                return (plan.local || !policy.allowMatch) && !!policy.contact && !policy.memoryScopes.includes("job");
             }),
         ),
     ]);
-    const unavailable = !!source && !job;
-    // Resolve job/company overrides after preparation and before any model
-    // classification. Re-read the memory version in the desktop on every write.
-    const pending = eligible.filter((field) => {
-        if (immediate.includes(field) && (plan.local || !job || !contextKind(field))) {
-            return false;
-        }
-        const item = resolve(field);
-        if (item.saved) {
-            return false;
-        }
-        // A classifier can route a fact but cannot invent a Yes/No answer.
-        // Check possible sources locally without selecting one. Explicit
-        // matching remains available when the applicant wants guidance.
-        if (!unmappedYesNo(field) || item.value || item.rule) {
-            return true;
-        }
-        if (
-            scan.settings?.reuse !== false &&
-            answers.some(
-                (a) =>
-                    binaryAnswer(a.answer) &&
-                    semanticCandidate(a) &&
-                    comparisonKind(field, a.question) === "equivalent",
-            )
-        ) {
-            return true;
-        }
-        // Numeric option IDs such as 1 and 0 are not evidence of a Yes/No
-        // preference, even when a profile quantity happens to match an ID.
-        return profileKeys.some((key) => binaryAnswer(details[key]));
-    });
-    await fillReady(eligible.filter((f) => !pending.includes(f) && (!unavailable || !!f.section)));
-
-    for (const { key, button, count } of pendingRows(scan, seen, job?.history)) {
-        seen.add(key);
+    if (wroteContacts) {
+        return finish();
+    }
+    const unavailable = needsMaterials && !!source && !job;
+    // Adding history or attaching a resume can replace every other node.
+    // Never match questions against the snapshot from before that action.
+    if (row) {
+        const { key, button, count } = row;
+        outcomes.set(key, "review");
         const result = await request(
             { action: "add", id: button.id, section: button.section, count, jobId: job?.id },
             "Adding " + button.section + " rows…",
         );
         if (result.kind !== "progress" || result.count !== count) {
             issue ||= "Review the remaining history rows.";
+        } else {
+            outcomes.set(key, "verified");
+        }
+        return finish();
+    }
+
+    // An optional letter must never exhaust the budget before required fields.
+    const letterDue = letter && (letter.required || !eligible.some((f) => f.required));
+    if (upload && !outcomes.has(upload.key)) {
+        if (!plan.attach || unavailable || (job && emptyResume(job))) {
+            outcomes.set(upload.key, unavailable ? "failed" : "review");
+            issue ||=
+                job && emptyResume(job)
+                    ? "No matching resume content. Review your profile before attaching it."
+                    : "Check the resume on the site.";
+        } else {
+            await documentTask(
+                upload.key,
+                { action: "upload", id: upload.id, jobId: job?.id, documents },
+                "Attaching resume…",
+            );
+            return finish();
+        }
+    }
+    if (letter && letterDue && !considered.has(letter.id)) {
+        considered.add(letter.id);
+        // A current draft is bound to this job, profile revision and writing
+        // context. The desktop checks those bindings again before writing.
+        if (job && (!plan.local || job.coverLetter)) {
+            await documentTask(
+                workKey(letter),
+                { action: "letter", jobId: job.id, id: letter.id, documents },
+                details.letter === "preview"
+                    ? "Drafting your cover letter for review…"
+                    : "Preparing your cover letter…",
+            );
+            accept(await request({ action: "load", jobId: job.id }, "Updating job materials…"));
+        } else {
+            record(letter, "failed");
+            issue ||= "A verified job and AI access are needed for the cover letter.";
+        }
+        return finish();
+    }
+    async function documentTask(
+        key: string,
+        input: Extract<Request, { action: "letter" | "upload" }>,
+        message: string,
+    ) {
+        outcomes.set(key, "review");
+        const result = await request(input, message);
+        if (result.kind === "document") {
+            if (result.saveFailed) {
+                reasons.push("The document was added to the form. Could not save it to application history.");
+            }
+            if (result.receipt === "review") {
+                issue ||= "Check the document on the site before retrying.";
+            } else {
+                outcomes.set(key, result.receipt === "selected" ? "selected" : "verified");
+            }
+        } else if (result.kind === "answer") {
+            outcomes.set(key, "skipped");
+        } else {
+            outcomes.set(key, "failed");
+            issue ||= result.kind === "error" ? result.message : "Could not prepare this document.";
         }
     }
 
-    const upload = pendingUpload(scan, seen, documents);
-    // A declined or unavailable upload is also a completed decision for this step.
-
-    if (upload) {
-        seen.add(upload.key);
+    // Resolve job/company overrides after preparation and before any model
+    // classification. Re-read the memory version in the desktop on every write.
+    const pending = new Set(
+        eligible.filter(
+            (field) =>
+                !plan.local &&
+                !matched.has(field.id) &&
+                needsClassification(resolve(field), job, answers, details, scan.settings?.reuse),
+        ),
+    );
+    if (await fillReady(eligible.filter((f) => !pending.has(f) && (!unavailable || !!f.section)))) {
+        return finish();
     }
-    if (upload && plan.attach && !unavailable) {
-        const result =
-            job && emptyResume(job)
-                ? ({
-                      kind: "error",
-                      message: "No matching resume content. Review your profile before attaching it.",
-                  } as const)
-                : await request({ action: "upload", id: upload.id, jobId: job?.id, documents }, "Attaching resume…");
-        attached = result.kind === "progress";
-        if (!attached) {
-            issue ||= result.kind === "error" ? result.message : "Attach your resume manually.";
-        }
-    }
-    if (pending.length) {
+    // Bound each classification pass so a late or rejected response cannot
+    // discard the rest of a long form. Re-scan before the next group.
+    const group = [...pending].slice(0, 8);
+    const current = eligible.filter((field) => !pending.has(field) || group.includes(field));
+    if (group.length) {
         const result = await request(
-            { action: "match", jobId: job?.id, ids: pending.map((f) => f.id) },
+            { action: "match", jobId: job?.id, ids: group.map((f) => f.id) },
             "Luna is matching fields and checking memory…",
         );
         if (result.kind === "matches") {
             Object.assign(matches, result.matches);
-            for (const field of pending) {
+            for (const id of result.missing ?? []) {
+                reconsider.add(id);
+            }
+            for (const field of group) {
+                if (reconsider.has(field.id)) {
+                    considered.add(field.id);
+                    continue;
+                }
+                matched.add(field.id);
                 const decision = result.decisions?.[field.id];
                 if (decision) {
-                    eligible[eligible.indexOf(field)] = { ...field, decision };
+                    current[current.indexOf(field)] = { ...field, decision };
                 }
                 matches[field.id] ??= "ask";
             }
             update({ matches });
         } else {
-            for (const field of pending) {
+            for (const field of group) {
+                record(field, "failed");
                 matches[field.id] = "ask";
             }
             issue ||= result.kind === "error" ? result.message : "Review unmatched fields.";
+            return finish();
         }
     }
+    const live = current.filter((field) => !considered.has(field.id));
     const actions = {
         request,
         write,
@@ -259,40 +388,34 @@ export async function autofill(
             issue ||= message;
         },
     };
-    if (!plan.local) {
-        await fillReady(eligible.filter((f) => !unavailable || !!resolve(f).policy.contact));
-
-        const choices = eligible.filter((field) => !attempted.has(field.id)).map(resolve);
-        await fillChoices(choices, scan.platform, actions);
-    }
-    const letters = eligible.filter((f) => f.letter);
-    if (
-        job &&
-        !plan.local &&
-        (details.letter || documents) &&
-        details.letter !== "skip" &&
-        letters.length === 1 &&
-        !seen.has("letter:" + job.id)
-    ) {
-        seen.add("letter:" + job.id);
-        const result = await request(
-            { action: "letter", jobId: job.id, id: letters[0]!.id, documents },
-            details.letter === "preview"
-                ? "Drafting your cover letter for review…"
-                : "Preparing and attaching your cover letter…",
-        );
-        if (result.kind === "progress") {
-            filled++;
-        } else if (result.kind !== "answer") {
-            issue ||= result.kind === "error" ? result.message : "Check the cover letter.";
+    function finishAnswer({ field, failed }: { field: Field; failed: boolean }) {
+        if (failed) {
+            record(field, "failed");
+        } else {
+            considered.add(field.id);
         }
-        accept(await request({ action: "load", jobId: job.id }, "Updating job materials…"));
+        return finish();
+    }
+    if (!plan.local) {
+        if (await fillReady(live.filter((f) => !unavailable || !!resolve(f).policy.contact))) {
+            return finish();
+        }
+        const choice = await fillChoice(live.map(resolve), scan.platform, actions);
+        if (choice) {
+            return finishAnswer(choice);
+        }
     }
     if (plan.answer && !unavailable) {
-        const drafted = await answerQuestions(eligible.map(resolve), details.additional, job?.id, actions);
-        if (drafted && job) {
-            accept(await request({ action: "load", jobId: job.id }, "Updating job materials…"));
+        const answer = await answerQuestion(live.map(resolve), details.additional, job?.id, actions);
+        if (answer) {
+            if (answer.drafted && job) {
+                accept(await request({ action: "load", jobId: job.id }, "Updating job materials…"));
+            }
+            return finishAnswer(answer);
         }
     }
-    return { filled, reasons, attached, issue };
+    for (const field of current) {
+        considered.add(field.id);
+    }
+    return finish();
 }

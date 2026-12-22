@@ -9,16 +9,11 @@ import type { Line, Sheet } from "@get-hired/career-profile/layout";
 import type { Design } from "@get-hired/career-profile/resume";
 
 const raw = String.raw;
-// Old drafts keep their stored font choice. Use portable counterparts for PDF.
 const families = {
     XCharter: "XCharter",
     Heros: "texgyreheros",
     Termes: "texgyretermes",
     Pagella: "texgyrepagella",
-    "Times New Roman": "texgyretermes",
-    Arial: "texgyreheros",
-    Helvetica: "texgyreheros",
-    Georgia: "texgyrepagella",
 };
 export function fonts(design: Design) {
     const face = families[design.font];

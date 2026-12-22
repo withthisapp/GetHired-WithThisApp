@@ -31,7 +31,7 @@ export const entryLabels = { work: "Work", project: "Project", education: "Educa
 export const originId = z.string().trim().min(1).max(250);
 const entry = z
     .strictObject({
-        kind: z.enum(entryKinds).optional(),
+        kind: z.enum(entryKinds),
         sourceId: originId.optional(),
         location: label.optional(),
         summary: z.string().trim().max(2000).optional(),
@@ -55,11 +55,7 @@ const entry = z
         path: ["end"],
     });
 
-// Older saved reviews do not carry an explicit section.
-function section<T extends z.infer<typeof entry>>(e: T) {
-    return { ...e, kind: e.kind ?? (e.organization === null ? "project" : "work") } as T & { kind: EntryKind };
-}
-function validEntry(e: z.infer<typeof entry> & { kind: EntryKind }) {
+function validEntry(e: z.infer<typeof entry>) {
     if (e.organization === null && e.kind !== "project") {
         return false;
     }
@@ -77,7 +73,7 @@ function validEntry(e: z.infer<typeof entry> & { kind: EntryKind }) {
     }
     return !e.summary || hasHighlights(e);
 }
-export const experienceFields = entry.transform(section).refine(validEntry);
+export const experienceFields = entry.refine(validEntry);
 export function hasHighlights(e: { kind: EntryKind }) {
     return e.kind === "work" || e.kind === "project";
 }
@@ -88,14 +84,13 @@ const nameSchema = z
     .transform(displayName)
     .pipe(z.string().min(1).max(nameLimit));
 const typeSchema = z.enum(tagTypes);
-const kindSchema = z.enum([...tagTypes, "unclassified"]);
 export const tagName = z.strictObject({ name: nameSchema, type: typeSchema });
 const tagFields = tagName.extend({
     category: label.optional(),
     aliases: z.array(nameSchema).max(tagLimit),
     description: z.string().trim().max(500),
 });
-const tagSchema = tagFields.extend({ id: idSchema, type: kindSchema });
+const tagSchema = tagFields.extend({ id: idSchema });
 const linkSchema = z.strictObject({
     tagId: idSchema,
     origin: z.enum(["user", "agent"]),
@@ -116,7 +111,7 @@ const factFields = z.strictObject({
 });
 
 const status = z.enum(["unconfirmed", "confirmed", "disputed", "rejected"]);
-const experience = entry.safeExtend({ id: idSchema }).transform(section).refine(validEntry);
+const experience = entry.safeExtend({ id: idSchema }).refine(validEntry);
 const recordSchema = factFields.omit({ tags: true }).extend({
     id: idSchema,
     experienceId: idSchema,
@@ -167,30 +162,6 @@ export function resolveTag(tags: CareerTag[], input: TagName) {
         tags.push(tag);
     }
     return tag.id;
-}
-
-// Both historical formats are accepted only during the SQLite migration.
-export function migrateProfile(input: unknown): CareerProfile {
-    const old = z
-        .strictObject({
-            revision,
-            experiences: z.array(experience),
-            facts: z.array(
-                z.union([
-                    recordSchema.extend({ keywords: z.array(nameSchema).max(tagLimit) }),
-                    recordSchema
-                        .extend({ category: z.enum(["contribution", "outcome", "skill"]) })
-                        .transform(({ category, ...values }) => ({ ...values, keywords: [] as string[] })),
-                ]),
-            ),
-        })
-        .parse(input);
-    const tags: CareerTag[] = [];
-    const facts = old.facts.map(({ keywords, ...values }) => {
-        const ids = new Set(keywords.map((name) => resolveTag(tags, { type: "unclassified", name })));
-        return { ...values, tags: [...ids].map((tagId) => ({ tagId, origin: "user", status: "accepted" })) };
-    });
-    return profileSchema.parse({ ...old, facts, tags });
 }
 
 const changeSchema = z.discriminatedUnion("action", [
@@ -278,9 +249,7 @@ export function conversationBullet(
         };
     }
     const tags = profile.tags.flatMap(({ id, name, type }) =>
-        type !== "unclassified" && fact.tags.some((link) => link.tagId === id && link.status === "accepted")
-            ? [{ name, type }]
-            : [],
+        fact.tags.some((link) => link.tagId === id && link.status === "accepted") ? [{ name, type }] : [],
     );
     return { action: "editFact", id: fact.id, fields: { statement, source: fact.source, tags } };
 }
@@ -327,10 +296,7 @@ export function applyChange(current: CareerProfile, change: CareerChange): Caree
         const selected = new Set(inputs.map((input) => resolveTag(profile.tags, input)));
         const links: TagLink[] = [];
         for (const link of previous) {
-            const tag = find(profile.tags, link.tagId);
-            if (tag.type === "unclassified") {
-                links.push(link);
-            } else if (selected.delete(link.tagId)) {
+            if (selected.delete(link.tagId)) {
                 links.push({ ...link, status: "accepted" });
             } else if (link.origin === "agent") {
                 links.push(link.status === "accepted" ? { ...link, status: "rejected" } : link);

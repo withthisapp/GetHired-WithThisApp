@@ -2,7 +2,7 @@
 help:
 	@printf '%s\n' \
 	  'Development    install  dev  build  package  dist' \
-	  'Checks         compile  lint  test  validate  smoke  benchmark (desktop display required)' \
+	  'Checks         compile  lint  test  validate  smoke  test-ai  test-application FORM_URL=... (desktop display required)' \
 	  'Quality        format  lint-fix  lint-css  check-boundaries  check-workflows' \
 	  'Organization   organize  sort  sort-all  sort-dependencies  sort-workspace  comment  refresh-cloc  cloc' \
 	  'Dependencies   depcheck  update-dependencies  update-all  update-self  update-actions  ud  iud' \

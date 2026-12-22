@@ -68,28 +68,11 @@ test("saved answers survive restart, stay scoped and expire with their job witho
     assert.throws(() => store.answers({ action: "edit", id: shared.id, answer: "Stale" }));
 });
 
-test("v10 answers survive migration and conflicting learning cannot silently replace or resurrect a memory", (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "gh-memory-"));
-    const path = join(dir, "career.sqlite");
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const old = new DatabaseSync(path);
-    old.exec(`CREATE TABLE jobs (id TEXT PRIMARY KEY, title TEXT, employer TEXT, host TEXT);
-        CREATE TABLE application_answers (id TEXT PRIMARY KEY, question TEXT, normalized TEXT, answer TEXT,
-            review INTEGER, job_id TEXT, updated INTEGER);
-        CREATE UNIQUE INDEX answer_scope ON application_answers(normalized,review,ifnull(job_id,''));
-        PRAGMA user_version = 10;`);
-    const id = crypto.randomUUID();
-    old.prepare("INSERT INTO application_answers VALUES (?,?,?,?,0,NULL,?)").run(
-        id,
-        "Notice period",
-        "notice period",
-        "Two weeks",
-        1,
-    );
-    old.close();
-    const store = openCareerStore(path);
+test("conflicting learning cannot silently replace or resurrect a memory", (t) => {
+    const store = openCareerStore(":memory:");
     t.after(store.close);
-    assert.equal(memoryIssue(store.answers()[0]!), "expired");
+    store.rememberAnswer("Notice period", "Two weeks", false);
+    const { id } = store.answers()[0]!;
     assert.equal(store.rememberAnswer("Notice period", "One month", false, undefined, { learn: true }), "conflict");
     const pending = store.answers()[0]!;
     assert.equal(memoryIssue(pending), "conflict");
@@ -249,12 +232,10 @@ test("job history includes omitted employers and expires with its evidence", (t)
     const store = openCareerStore(":memory:");
     t.after(store.close);
     assert.equal(store.preferences().prepare, false);
-    const { learn, reuse, applyOnOpen, ...legacy } = store.preferences();
+    const { learn, reuse, applyOnOpen, ...partial } = store.preferences();
     assert.ok(learn && reuse && applyOnOpen);
-    store.savePreferences(legacy);
-    assert.ok(store.preferences().learn && store.preferences().reuse);
-    assert.equal(store.preferences().applyOnOpen, true);
-    store.savePreferences({ ...legacy, applyOnOpen: false, learn: false, reuse: false });
+    assert.throws(() => store.savePreferences(partial));
+    store.savePreferences({ ...partial, applyOnOpen: false, learn: false, reuse: false });
     assert.equal(store.preferences().learn, false);
     assert.equal(store.preferences().reuse, false);
     assert.equal(store.preferences().applyOnOpen, false);
@@ -405,93 +386,33 @@ test("aliases resolve within a type and rejected suggestions stay excluded", (t)
     assert.ok(store.read().facts.every((f) => !f.tags.some((tag) => tag.tagId === tagId)));
 });
 
-test("legacy migration rolls back invalid data, preserves reviews and classifies shared keywords once", (t) => {
-    const directory = mkdtempSync(join(tmpdir(), "career-migration-"));
+test("unsupported and unversioned nonempty career databases stay untouched", (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "career-version-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
-    const path = join(directory, "career.sqlite");
-    const experienceId = crypto.randomUUID();
-    const date = "2026-01-01T00:00:00.000Z";
-    const original = {
-        id: crypto.randomUUID(),
-        experienceId,
-        statement: fields.statement,
-        source: fields.source,
-        status: "confirmed",
-        confirmedAt: date,
-        createdAt: date,
-        updatedAt: date,
-    };
-    const legacy = new DatabaseSync(path);
-    legacy.exec("CREATE TABLE career (id INTEGER PRIMARY KEY, revision INTEGER, data TEXT)");
-    legacy.exec("INSERT INTO career VALUES (1, 5, '{}')");
-    legacy.close();
-    assert.throws(() => openCareerStore(path));
-    const repaired = new DatabaseSync(path);
-    assert.equal(repaired.prepare("PRAGMA user_version").get()?.user_version, 0);
-    assert.equal(repaired.prepare("SELECT data FROM career").get()?.data, "{}");
-    repaired.prepare("UPDATE career SET data = ?").run(
-        JSON.stringify({
-            experiences: [{ ...role, id: experienceId }],
-            facts: [
-                { ...original, category: "outcome" },
-                { ...original, id: crypto.randomUUID(), keywords: ["Redis"] },
-                { ...original, id: crypto.randomUUID(), keywords: ["redis"] },
-            ],
-        }),
-    );
-    repaired.close();
-    const store = openCareerStore(path);
-    const imported = store.read();
-    assert.equal(imported.revision, 5);
-    assert.deepEqual(imported.facts[0], { ...original, tags: [] });
-    assert.equal(imported.tags.length, 1);
-    assert.equal(imported.tags[0]!.type, "unclassified");
-    const updated = store.update({
-        revision: 5,
-        change: {
-            action: "editTag",
-            id: imported.tags[0]!.id,
-            fields: { ...tech("Redis"), aliases: ["Redis DB"], description: "" },
-        },
-    });
-    assert.ok(updated.ok);
-    store.close();
-    const reopened = openCareerStore(path);
-    t.after(reopened.close);
-    const saved = reopened.read();
-    assert.deepEqual(saved, updated.profile);
-    assert.equal(resumeEvidence(saved, tech("redis db")).experiences[0]!.facts.length, 2);
+    for (const version of [0, 1, 10, 12]) {
+        const file = join(directory, version + ".sqlite");
+        const db = new DatabaseSync(file);
+        db.exec("CREATE TABLE original(id INTEGER); INSERT INTO original VALUES (1); PRAGMA user_version=" + version);
+        db.close();
+        assert.throws(() => openCareerStore(file), /Unsupported career database version/);
+        const check = new DatabaseSync(file, { readOnly: true });
+        try {
+            assert.equal(check.prepare("PRAGMA user_version").get()?.user_version, version);
+            assert.equal(check.prepare("SELECT id FROM original").get()?.id, 1);
+            assert.equal(check.prepare("SELECT count(*) AS total FROM sqlite_schema").get()?.total, 1);
+        } finally {
+            check.close();
+        }
+    }
 });
 
-test("v1 upgrade preserves career data and a repeated contact import cannot undo a clear", (t) => {
+test("contact validation preserves saved details and clearing persists across restarts", (t) => {
     const directory = mkdtempSync(join(tmpdir(), "career-details-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
     const file = join(directory, "career.sqlite");
-    const v1 = new DatabaseSync(file);
-    v1.exec(`
-        CREATE TABLE profile(id, revision);
-        INSERT INTO profile VALUES(1,1);
-        CREATE TABLE experiences(id TEXT PRIMARY KEY,title,organization,start_date,end_date);
-        CREATE TABLE bullets(id TEXT PRIMARY KEY,experience_id,content,source_type,source_reference,review_status,confirmed_at,created_at,updated_at);
-        CREATE TABLE tags(id TEXT PRIMARY KEY,name,normalized_name,type,description);
-        CREATE TABLE tag_aliases(tag_id,alias);
-        CREATE TABLE bullet_tags(bullet_id,tag_id,origin,status);
-        PRAGMA user_version = 1;
-    `);
-    const id = crypto.randomUUID();
-    v1.prepare("INSERT INTO experiences VALUES(?,?,?,?,?)").run(
-        id,
-        role.title,
-        role.organization,
-        role.start,
-        role.end,
-    );
-    const created = { profile: { revision: 1, experiences: [{ ...role, id }], facts: [], tags: [] } };
-    v1.close();
-
     const store = openCareerStore(file);
     const contact = { city: "Chicago", postalCode: "01234" };
-    assert.deepEqual(store.readDetails(contact), contact);
+    store.saveDetails(contact);
     assert.throws(() => store.saveDetails({ city: "x".repeat(251) }));
     assert.throws(() => store.saveDetails({ unknown: "value" }));
     assert.deepEqual(store.readDetails(), contact);
@@ -499,8 +420,7 @@ test("v1 upgrade preserves career data and a repeated contact import cannot undo
     store.close();
     const reopened = openCareerStore(file);
     t.after(reopened.close);
-    assert.deepEqual(reopened.readDetails(contact), {});
-    assert.deepEqual(reopened.read(), created.profile);
+    assert.deepEqual(reopened.readDetails(), {});
 });
 
 test("review survives restart, protects concurrent edits, and only confirms selected evidence once", (t) => {

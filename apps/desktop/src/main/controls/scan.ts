@@ -6,14 +6,14 @@
  */
 
 import type { Field } from "@get-hired/career-application";
-import type { Operation, MenuInteraction } from "./operation.ts";
+import type { Operation, ControlInteraction } from "./operation.ts";
 
 export type Edit = { field: Field; value: string; url: string; fingerprint: string };
 
 // The isolated world retains DOM identities and trusted edits for one posting.
 export function beginScan(operation: Operation, applying: boolean, identityStep: string, posting?: string) {
     const world = globalThis as typeof globalThis & {
-        menu?: MenuInteraction | undefined;
+        interaction?: ControlInteraction | undefined;
         issues?: WeakMap<Element, string>;
         rejected?: WeakSet<Element>;
         fieldIds?: WeakMap<Element, { id: string; fingerprint: string }> | undefined;
@@ -83,6 +83,17 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
         }
     }
     const ids = (world.fieldIds ??= new WeakMap());
+    // Grouped questions and uploads are detected in separate passes.
+    // Keep DOM references local to this scan to restore page order.
+    const nodes = new Map<string, Element>();
+    function compare(left: string, right: string) {
+        const a = nodes.get(left);
+        const b = nodes.get(right);
+        if (!a || !b || a === b) {
+            return 0;
+        }
+        return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    }
     let target: Element | undefined;
     function identify(element: Element, fingerprint: string) {
         fingerprint = identityStep + fingerprint;
@@ -90,6 +101,9 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
         if (identity?.fingerprint !== fingerprint) {
             identity = { id: crypto.randomUUID(), fingerprint };
             ids.set(element, identity);
+        }
+        if (operation.action === "scan") {
+            nodes.set(identity.id, element);
         }
         if (operation.action === "reveal" && identity.id === operation.id) {
             target = element;
@@ -99,5 +113,5 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
     const rejected = (world.rejected ??= new WeakSet());
 
     const issues = (world.issues ??= new WeakMap());
-    return { revealTarget: () => target, world, ids, identify, rejected, issues, learning, prior, learned };
+    return { compare, revealTarget: () => target, world, ids, identify, rejected, issues, learning, prior, learned };
 }

@@ -12,11 +12,18 @@ import {
     type HistoryEntry,
     type Materials,
 } from "@get-hired/career-application";
-import type { Scan } from "./state.ts";
+import type { Details } from "@get-hired/career-profile";
+import type { TaskState } from "./session.ts";
+import type { ApplicationDraft, Scan } from "./state.ts";
 
 // A site may rebuild its controls after every change. Only a fresh scan can
 // authorize a write, but a replacement alone must not trigger another AI call.
 export function fieldKey(field: Field, step?: string) {
+    // A single letter can switch between a file and a text editor. A
+    // transient mode change never authorizes a second automatic delivery.
+    if (field.letter) {
+        return JSON.stringify([step, "letter"]);
+    }
     return JSON.stringify([
         step,
         field.section,
@@ -39,20 +46,28 @@ export function missingRows(button: AddRow, history: History) {
 }
 
 // Automatic additions require an unambiguous control. Manual review can present all of them.
-export function pendingRows(scan: Scan, seen?: ReadonlySet<string>, history: History = scan.history ?? []) {
+export function pendingRows(
+    scan: Scan,
+    outcomes?: ReadonlyMap<string, unknown>,
+    history: History = scan.history ?? [],
+) {
     return scan.add.flatMap((button) => {
         const key = JSON.stringify([scan.step, "add", button.section]);
         const { count } = missingRows(button, history);
-        if (count < 1 || seen?.has(key) || scan.add.filter((other) => other.section === button.section).length !== 1) {
+        if (
+            count < 1 ||
+            outcomes?.has(key) ||
+            scan.add.filter((other) => other.section === button.section).length !== 1
+        ) {
             return [];
         }
         return [{ key, button, count }];
     });
 }
 
-export function pendingUpload(scan: Scan, seen?: ReadonlySet<string>, documents = false) {
+export function pendingUpload(scan: Scan, outcomes?: ReadonlyMap<string, unknown>, documents = false) {
     const key = JSON.stringify([scan.step, "resume"]);
-    if (!scan.resume || (!documents && !scan.settings?.upload) || seen?.has(key)) {
+    if (!scan.resume || (!documents && !scan.settings?.upload) || outcomes?.has(key)) {
         return undefined;
     }
     return { key, id: scan.resume };
@@ -63,27 +78,59 @@ export function emptyResume(job: Materials) {
     return !entries.length && !skills.length;
 }
 
-// Only mark a dependent selector seen once its parent is resolved. A later
-// scan can then supply the new field identity and the refreshed options.
-export function batchFields(scan: Scan, seen?: ReadonlySet<string>, fields = scan.fields) {
-    const pending = fields.filter((field) => !field.appendable && !seen?.has(fieldKey(field, scan.step)));
-    // An optional selector with no saved answer must not block the city forever.
+export function letterSlot(scan: Scan) {
+    const letters = scan.fields.filter((f) => f.letter);
+    return letters.length === 1 ? letters[0] : undefined;
+}
+
+interface Options {
+    tasks?: TaskState | undefined;
+    history?: Scan["history"];
+    documents?: boolean;
+    draft?: Pick<ApplicationDraft, "edits" | "remember">;
+    mode?: Details["letter"];
+    hasOptionalValue?: (field: Field) => boolean;
+}
+
+// Derive work once per scan, before any paid plan or tracker mutation.
+// Block automatic work on edited or ambiguous controls, but keep them in review.
+export function pendingBatch(scan: Scan, { tasks, history, documents, draft, mode, hasOptionalValue }: Options = {}) {
+    const previous = tasks?.outcomes;
+    const slot = mode === "skip" || (!mode && !documents) ? undefined : letterSlot(scan);
+    const pending = scan.fields.filter(
+        (field) =>
+            !field.appendable &&
+            !field.unverified &&
+            (field.letter ? field === slot : !field.siteOnly) &&
+            draft?.edits[field.id] === undefined &&
+            (!draft || !Object.hasOwn(draft.remember, field.id)) &&
+            !previous?.has(fieldKey(field, scan.step)) &&
+            // A locally verified Next only permits known blank optional
+            // controls. Do not plan another fill when none has a value.
+            (!scan.next || field.required || !hasOptionalValue || hasOptionalValue(field)),
+    );
     const deferred = deferredLocationFields(
         scan.fields.filter((field) => field.required || field.unverified || pending.includes(field)),
     );
-    return pending.filter((field) => !deferred.has(field.id));
+    const fields = pending.filter((field) => !deferred.has(field.id));
+    const row = pendingRows(scan, previous, history)[0];
+    const upload = pendingUpload(scan, previous, documents);
+    if (!fields.length && !row && !upload) {
+        return;
+    }
+    const letter = slot && fields.includes(slot) ? slot : undefined;
+    return { fields, row, upload, letter };
 }
 
-// An empty array still starts a batch for row additions, uploads or a new step.
-// An absent batch means the observer should wait for another scan.
-export function pendingBatch(scan: Scan, seen?: ReadonlySet<string>, history?: Scan["history"], documents = false) {
-    const target = batchFields(scan, seen);
-    const add = pendingRows(scan, seen, history);
-    const attach = pendingUpload(scan, seen, documents);
-    // Workday mounts its file input after changing the heading. Do not
-    // plan an empty batch against the temporary, incomplete document.
-    const newStep =
-        seen && scan.platform && scan.platform !== "Workday" && !seen.has(JSON.stringify(["step", scan.step]));
-    const completeStep = !seen && documents && scan.next;
-    return target.length || add.length || attach || newStep || completeStep ? target : undefined;
+export type Batch = NonNullable<ReturnType<typeof pendingBatch>>;
+
+export function canAdvance(scan: Scan, tasks: TaskState | undefined, automaticJob: boolean) {
+    return (
+        !!scan.next &&
+        !scan.final &&
+        !scan.blocked &&
+        (!!scan.settings?.autoNext || automaticJob) &&
+        (tasks?.counted.size ?? 0) < 100 &&
+        !Array.from(tasks?.outcomes.values() ?? []).some((status) => status === "review" || status === "failed")
+    );
 }

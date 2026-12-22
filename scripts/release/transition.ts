@@ -38,10 +38,7 @@ export function transition(before: string) {
     }
     const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" });
     const { version, build, versions } = releaseDetails();
-    // The first manifest adopts the former desktop package version as build 1.
-    const previous: Version = git("ls-tree", before, "--", manifest)
-        ? parseVersion(git("show", before + ":" + manifest))
-        : { version: JSON.parse(git("show", before + ":" + target + "/package.json")).version, build: 1 };
+    const previous = parseVersion(git("show", before + ":" + manifest));
     if (versions.get(previous.version)?.build !== previous.build) {
         throw new Error("Missing previous release in ledger");
     }

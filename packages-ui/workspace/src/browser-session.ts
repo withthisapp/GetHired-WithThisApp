@@ -19,7 +19,6 @@ export function useBrowserSession(
     const [state, setState] = useState<WorkspaceState>();
     const [visitedProfile, setVisitedProfile] = useState(false);
     const [editorOpen, setEditorOpen] = useState(false);
-    const [panels, setPanels] = useState<Map<number, "open" | { dismissed: string }>>(() => new Map());
     const drafts = useRef<DraftCache>(new Map());
     const launcher = useRef<HTMLInputElement>(null);
     const address = useRef<HTMLInputElement>(null);
@@ -34,11 +33,6 @@ export function useBrowserSession(
                         drafts.current.delete(id);
                     }
                 }
-                setPanels((previous) =>
-                    [...previous.keys()].every((id) => alive.has(id))
-                        ? previous
-                        : new Map([...previous].filter(([id]) => alive.has(id))),
-                );
                 // Keep native tab changes immediate. Local navigation can wait for its
                 // module without committing a short-lived Suspense fallback.
                 if (next.screen === "Browser" || next.screen === "Environment") {
@@ -91,8 +85,6 @@ export function useBrowserSession(
         visitedProfile,
         editorOpen,
         setEditorOpen,
-        panels,
-        setPanels,
         drafts,
         launcher,
         address,

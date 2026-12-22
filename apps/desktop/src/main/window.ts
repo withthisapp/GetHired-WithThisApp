@@ -67,7 +67,13 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
         join(app.getPath("userData"), "preferences.sqlite"),
     );
 
-    const viewport = createViewport(win, workspace, () => void ipc.emit("shortcut", "focus-address"));
+    const viewport = createViewport(
+        win,
+        workspace,
+        () => void ipc.emit("shortcut", "focus-address"),
+        (id, action) => void ipc.emit("application:action", id, action),
+        devURL,
+    );
     const { active } = viewport;
     win.on("closed", workspace.close);
 
@@ -144,7 +150,7 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
 
     const workflow = { pool, getCareer, getKey: settings.getKey, record, invalidateTasks };
 
-    const browser = browserRoutes(workspace, active, preparation, viewport.resize);
+    const browser = browserRoutes(workspace, active, preparation, viewport.present, viewport.resize);
     const updates = updatesRoutes(ipc, win, pool);
     const tasks = assistantRoutes(ipc, assistant, pool, preparation, getUsage, publishTasks);
     const discovery = discoveryRoutes(ipc, win, getUsage, workflow);
@@ -182,4 +188,5 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
     } else {
         void win.loadFile(join(__dirname, "ui/index.html"));
     }
+    return { win, settings, active, getUsage };
 }

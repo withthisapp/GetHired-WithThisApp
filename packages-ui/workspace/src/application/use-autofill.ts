@@ -5,20 +5,23 @@
  * @description Use Autofill
  */
 
-import { useEffect, useLayoutEffect, useState, useEffectEvent } from "react";
-import type { Field } from "@get-hired/career-application";
+import { useEffect, useLayoutEffect, useState, useEffectEvent, useRef } from "react";
+import { emptyStats, taskState, type Progress } from "./session.ts";
 import type { Request, Result } from "@get-hired/agent-assistant";
 import type { Details } from "@get-hired/career-profile";
-import type { FormProps } from "./state.ts";
-import type { FieldReview } from "./review.ts";
+import type { AutofillInputs } from "./state.ts";
+import { batchValue, type FieldReview } from "./review.ts";
+import { suggestField, type Field } from "@get-hired/career-application";
 import { measureAutofill, runBatch } from "./run-batch.ts";
-import { batchFields, pendingBatch } from "./batch.ts";
+import { canAdvance, fieldKey, pendingBatch, type Batch } from "./batch.ts";
 
+import { applicationStatus } from "./status.ts";
 import { useScan } from "./use-scan.ts";
 import { useAdvance } from "./use-advance.ts";
 
 export function useAutofill({
     application,
+    error,
     draft,
     update,
     assistant,
@@ -30,18 +33,20 @@ export function useAutofill({
     loading,
     run,
     setAutofilling,
-}: Omit<FormProps, "autofilling" | "openDetails">) {
+}: AutofillInputs) {
     const { materials: job, expired, posting, autofill: session, form } = application;
     const version = application.page?.version;
     const jobId = job?.id ?? expired?.id ?? posting?.id;
     const active = application.formRun;
     const [sources, explain] = useState<string[]>([]);
-    const [progress, report] = useState<string | number>("");
-    const [stage, setStage] = useState("AI is working");
+    const [progress, report] = useState("");
+    const [stage, setStage] = useState("Checking form");
     const [log, setLog] = useState<string[]>([]);
     const [issue, warn] = useState("");
+    const [local, setLocal] = useState(false);
+    const pending = useRef<Progress | undefined>(undefined);
 
-    const { scan, fresh, scanError, invalidate } = useScan({
+    const { scan, fresh, scanError, checking, invalidate } = useScan({
         assistant,
         paused: loading || busy,
         version,
@@ -51,52 +56,114 @@ export function useAutofill({
     });
     const settings = scan?.settings;
     const automaticJob = application.autoFillJob && !!scan?.platform && !scan.frame;
-    const documents = session?.documents ?? ((automaticJob || application.documents) && !scan?.frame);
+    // A tab can be resumed after preferences changed in another workspace screen.
+    const revoked = !!session?.automatic && !settings?.[session.automatic];
+    const checkpoint = application.checkpoint;
+    const saved =
+        session ??
+        (checkpoint && checkpoint.frame === scan?.frame && (!checkpoint.automatic || settings?.[checkpoint.automatic])
+            ? checkpoint
+            : undefined);
+    const documents = saved?.documents ?? ((automaticJob || application.documents) && !scan?.frame);
+    const options = {
+        history: job?.history,
+        draft,
+        mode: details?.letter,
+        documents,
+        hasOptionalValue(field: Field) {
+            const item = suggestField(
+                field,
+                draft.matches[field.id],
+                undefined,
+                draft.rows,
+                answers.items,
+                job,
+                details,
+                scan?.history,
+            );
+            return !!batchValue(item, settings?.reuse);
+        },
+    };
+    let automatic = saved?.automatic;
+    if (!saved && automaticJob) {
+        automatic = "applyOnOpen";
+    } else if (!saved && !application.fromPosting && settings?.autoStart) {
+        automatic = "autoStart";
+    }
+    const editsPending = scan?.fields.some(
+        (f) => draft.edits[f.id] !== undefined || Object.hasOwn(draft.remember, f.id),
+    );
+    function pause() {
+        application.stopAutofill(undefined, pending.current ?? session);
+        report("");
+    }
     useLayoutEffect(() => {
         report("");
         warn("");
         explain([]);
+        setLog([]);
+        setLocal(false);
         return active.cancel;
     }, [jobId, form, active]);
 
-    async function start(fields: Field[], attach = documents, seen = new Set<string>(), remaining = 100) {
+    async function start(attach = documents, scheduled?: Batch) {
         if (active.busy || busy || !details || answers.error || !answers.ready || !scan?.token || !fresh) {
             return;
         }
-        const target = batchFields(scan, seen, fields);
-        if (target.length > remaining) {
+        const tasks = taskState(saved?.tasks, !scheduled);
+        const target = scheduled ?? pendingBatch(scan, { ...options, documents: attach, tasks });
+        const current: Progress = {
+            tasks,
+            documents: attach,
+            frame: scan.frame,
+            automatic: scheduled ? automatic : undefined,
+        };
+        if (!target) {
+            if (form && (!scan.final || scan.next)) {
+                application.startAutofill(current, application.autofillStats ?? emptyStats());
+            }
+            return;
+        }
+        const keys = new Set([...tasks.counted, ...target.fields.map((f) => fieldKey(f, scan.step))]);
+        if (keys.size > 100) {
             application.stopAutofill();
             warn("Autofill paused after scanning up to 100 fields. Review this step before restarting.");
             return;
         }
         invalidate();
         report("Checking the form…");
-        warn("");
-        setStage("Checking application…");
+        if (!scheduled || !session) {
+            warn("");
+        }
+        if (!saved) {
+            explain([]);
+            setLog([]);
+        }
+        setStage("Checking form");
 
         await active.execute(async (signal) => {
-            const meter = measureAutofill(assistant, target, session ? application.autofillStats : undefined);
+            pending.current = current;
+            const meter = measureAutofill(assistant, saved && application.autofillStats);
             try {
                 const batch = await runBatch(
                     target,
-                    { draft, details, answers: answers.items, update, application, scan, seen, documents: attach },
+                    { draft, details, answers: answers.items, update, application, scan, tasks, documents: attach },
                     {
                         run: meter.run,
                         begin: application.tracking.begin,
                         jobId,
                         signal,
                         report(message, action) {
-                            if (
-                                action === "analyze" ||
-                                action === "refresh" ||
-                                action === "letter" ||
-                                action === "draft"
-                            ) {
-                                setStage("Generating materials");
+                            if (action === "letter") {
+                                setStage("Cover letter…");
+                            } else if (action === "draft") {
+                                setStage("Writing…");
+                            } else if (action === "analyze" || action === "refresh") {
+                                setStage(scan.resume ? "Resume…" : "Reading job…");
                             } else if (action === "batch" || action === "upload" || action === "add") {
-                                setStage("Filling application");
+                                setStage(action === "upload" ? "Attaching…" : "Filling…");
                             } else {
-                                setStage("AI is working");
+                                setStage(action === "plan" ? "Checking form" : "Matching answers");
                             }
                             report(message);
                         },
@@ -105,37 +172,28 @@ export function useAutofill({
                 );
                 signal.throwIfAborted();
                 if (batch.paused) {
-                    application.stopAutofill(meter.snapshot());
+                    application.stopAutofill(meter.snapshot(), current);
                     report("");
                     warn(batch.reason);
                     return;
                 }
                 const { result } = batch;
                 explain((previous) => [...previous, ...result.reasons].slice(-100));
-                report(result.filled || "");
-                warn(
-                    result.issue ||
-                        (batch.local
-                            ? "Local autofill only. Save or unlock your OpenAI API key for Luna and Sol."
-                            : ""),
-                );
+                report("");
+                setLocal(!!batch.local);
                 if (result.issue) {
-                    seen.add("review");
+                    warn(result.issue);
                 }
-                application.startAutofill(
-                    {
-                        seen,
-                        remaining: remaining - target.length,
-                        documents: attach,
-                        frame: scan.frame,
-                    },
-                    meter.snapshot(),
-                );
+                application.startAutofill(current, meter.snapshot(result.considered));
             } catch {
                 if (!signal.aborted) {
-                    application.stopAutofill(meter.snapshot());
+                    application.stopAutofill(meter.snapshot(), current);
                     report("");
                     warn("Could not finish autofill. Check the site before trying again.");
+                }
+            } finally {
+                if (pending.current === current) {
+                    pending.current = undefined;
                 }
             }
         }, setAutofilling);
@@ -145,42 +203,56 @@ export function useAutofill({
         (settings?.autoStart || application.fromPosting || automaticJob) &&
         scan?.platform
     );
-    const begin = useEffectEvent(start);
-    const stop = useEffectEvent(application.stopAutofill);
-    useEffect(() => {
-        if (!scan || !fresh || loading || busy || !details || answers.error || !answers.ready) {
+    // One decision for the current snapshot. Pending work always takes
+    // precedence over Next, including on steps with only optional fields.
+    const target =
+        scan && (session || automaticStart) ? pendingBatch(scan, { ...options, tasks: session?.tasks }) : undefined;
+    const advanceAllowed = !!scan && !editsPending && canAdvance(scan, session?.tasks, automaticJob);
+    const retryable =
+        !!scan &&
+        (application.paused || (!!saved && [...saved.tasks.outcomes.values()].includes("failed"))) &&
+        (!!pendingBatch(scan, { ...options, tasks: taskState(saved?.tasks, true) }) ||
+            (application.paused && advanceAllowed && !saved?.tasks.advanced.has(scan.step)));
+    const available =
+        !loading &&
+        !busy &&
+        !!details &&
+        !answers.error &&
+        answers.ready &&
+        !application.tracking.duplicate &&
+        application.tracking.ready &&
+        !scanError;
+    const dispatch = useEffectEvent(() => {
+        if (!scan || !fresh || !available) {
+            return;
+        }
+        if (revoked) {
+            application.stopAutofill();
+            warn("Autofill paused after your preferences changed.");
             return;
         }
         if (session && session.frame !== scan.frame) {
-            stop();
+            application.stopAutofill();
             warn("The form moved to a different frame. Check the site before restarting autofill.");
             return;
         }
-        if (application.tracking.duplicate || !application.tracking.ready) {
-            return;
-        }
-        if (!session && !automaticStart) {
-            return;
-        }
-        const target = pendingBatch(scan, session?.seen, job?.history, documents);
         if (target) {
-            void begin(target, documents, session?.seen, session?.remaining);
+            void start(documents, target);
+        } else if (!session && automaticStart && advanceAllowed) {
+            // An already completed intermediate step needs no fill plan.
+            application.startAutofill({ tasks: taskState(), documents, automatic, frame: scan.frame }, emptyStats());
         }
-    }, [
-        session,
-        scan,
-        fresh,
-        job,
-        busy,
-        loading,
-        details,
-        answers.error,
-        answers.ready,
-        automaticStart,
-        documents,
-        application.tracking.duplicate,
-        application.tracking.ready,
-    ]);
+    });
+    useEffect(() => {
+        // Workday mounts contact groups in several waves. Wait for a
+        // quiet initial scan before asking the planner about a partial step.
+        if (!session && automaticStart && scan.platform === "Workday" && fresh && available) {
+            const timer = setTimeout(() => void dispatch(), 800);
+            return () => void clearTimeout(timer);
+        }
+        dispatch();
+        return undefined;
+    }, [scan, session, fresh, available, automaticStart, documents, job, advanceAllowed, draft, details]);
 
     const advancing = useAdvance({
         session,
@@ -190,24 +262,18 @@ export function useAutofill({
         application,
         report,
         warn,
-        enabled:
-            fresh &&
-            application.tracking.ready &&
-            !application.tracking.duplicate &&
-            (!!settings?.autoNext || automaticJob) &&
-            !busy &&
-            !loading &&
-            !scan?.fields.some((f) => draft.edits[f.id] !== undefined || draft.remember[f.id]),
+        fresh,
+        enabled: available && !revoked && !target && !checking && advanceAllowed,
     });
 
     async function applyEdits(edited: FieldReview["prepared"]) {
-        if (active.busy || busy) {
+        if (active.busy || busy || !fresh) {
             return;
         }
         setStage("Filling application");
         report("Filling your answers…");
         let filled = 0;
-        await active.execute(async (signal) => {
+        return active.execute(async (signal) => {
             for (const { field, value, plan, policy } of edited) {
                 if (plan.blocked) {
                     return;
@@ -225,32 +291,36 @@ export function useAutofill({
                 if (signal.aborted) {
                     return;
                 }
-                if (result.kind !== "filled") {
+                if (result.kind !== "filled" || result.saveFailed) {
+                    const message =
+                        result.kind === "filled"
+                            ? "Filled but could not save “" + field.label + "”. Check My details."
+                            : "Check “" + field.label + "” on the site. Remaining answers were not sent.";
+                    report("");
+                    warn(message);
                     application.stopAutofill();
-                    break;
+                    return message;
                 }
                 filled++;
-                if (result.saveFailed) {
-                    application.stopAutofill();
-                    break;
-                }
+                session?.tasks.outcomes.set(fieldKey(field, scan?.step), "verified");
             }
             report(filled + " of " + edited.length + " answers filled. Check the site.");
+            return "";
         }, setAutofilling);
     }
 
     function saveCountry(data: Details, values: Extract<Request, { action: "batch" }>["values"]) {
-        if (busy || active.busy || !job) {
+        if (busy || active.busy || !fresh || !job) {
             return;
         }
         setStage("Saving country preferences");
         report("");
         return active.execute(async (signal) => {
-            const saved = await saveDetails(data).catch(() => false);
+            const stored = await saveDetails(data).catch(() => false);
             if (signal.aborted) {
                 return;
             }
-            if (!saved) {
+            if (!stored) {
                 return void warn("Could not save. Check My details.");
             }
             warn("");
@@ -264,26 +334,49 @@ export function useAutofill({
     }
 
     async function runAction(request: Request): Promise<Result> {
+        if (!fresh || active.busy || busy) {
+            const message = "Wait for the current form check to finish.";
+            warn(message);
+            return { kind: "error", message };
+        }
         if (!["fill", "batch", "add", "upload", "letter"].includes(request.action)) {
             return run(request);
         }
-        if (busy || active.busy) {
-            return { kind: "error", message: "Wait for the current action to finish." };
-        }
-        setStage(request.action === "upload" || request.action === "letter" ? "Attaching PDF" : "Filling application");
+        setStage(request.action === "upload" ? "Attaching PDF" : "Filling application");
         report("");
         warn("");
         const result = await active.execute((signal) => run(request, signal), setAutofilling);
         return result ?? { kind: "error", message: "Wait for the current action to finish." };
     }
 
+    const starting = !!target && available;
+    const state = applicationStatus(application, scan, {
+        working: busy || starting || advancing,
+        stage: busy ? stage : "Filling…",
+        progress,
+        advancing,
+        profileReady: !!details && answers.ready && !answers.error,
+        scanError,
+        problem:
+            error ||
+            application.error ||
+            application.tracking.error ||
+            (retryable ||
+            scan?.blocked ||
+            scan?.fields.some((f) => f.unverified) ||
+            scan?.resume ||
+            scan?.fields.some((f) => f.letter)
+                ? issue
+                : ""),
+        reviewLetter: details?.letter === "preview",
+    });
     return {
+        state,
         scan,
         fresh,
         scanError,
-        starting: automaticStart && !!pendingBatch(scan, undefined, job?.history, documents),
+        starting,
         advancing,
-        stage,
         sources,
         progress,
         issue,
@@ -292,6 +385,24 @@ export function useAutofill({
         applyEdits,
         run: runAction,
         start,
+        local,
+        documents,
+        retryable,
+        pause,
+        retry() {
+            if (available && fresh && retryable) {
+                void start();
+            }
+        },
+        async reveal(id: string) {
+            if (!fresh || busy || active.busy) {
+                return;
+            }
+            const result = await assistant.run({ action: "reveal", id }).catch(() => undefined);
+            if (result?.kind !== "revealed") {
+                warn("Could not locate the field. Check the site.");
+            }
+        },
         saveCountry,
         report,
         warn,

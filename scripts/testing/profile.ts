@@ -17,30 +17,22 @@ export async function checkSettings({ shell, open, storage }: Session, profile: 
     await shell.getByText(/GPT-6\.2 Sol with medium reasoning effort/).waitFor();
     assert.equal(await shell.getByLabel("Model ID").count(), 0);
     const usage = shell.getByRole("region", { name: "AI usage" });
-    if (storage && reopen) {
-        await usage.getByLabel("Usage period").selectOption({ label: "All time" });
-        await usage.getByRole("row", { name: /Analyze job gpt-6-luna/ }).waitFor();
-        await usage.getByRole("row", { name: /Match fields gpt-6-luna/ }).waitFor();
-        await usage.getByText("Import resume").waitFor();
-        await usage.getByText("Profile chat").waitFor();
-        await usage.getByText("Explore folder").waitFor();
-        const rows = await shell.evaluate(() => window.aiSettings.usage(0));
-        assert.ok(rows);
-        const flow = rows.find((row) => row.feature === "flow");
-        assert.ok(flow && flow.requests >= 4 && !flow.failed);
-        const decisions = usage.getByRole("row", { name: /Autofill decisions gpt-6-luna/ });
-        await decisions.getByText(Math.round(flow.duration / flow.requests) + " ms").waitFor();
-        const successful = rows.reduce((n, r) => n + r.requests - r.failed - r.cancelled, 0);
-        const tokens = rows.reduce((n, r) => n + (r.input ?? 0) + (r.output ?? 0), 0);
-        assert.ok(tokens > 0 && successful > flow.requests);
-        await usage.getByText(successful + " successful", { exact: false }).waitFor();
-        await usage.getByText(tokens.toLocaleString(), { exact: true }).waitFor();
-    } else {
-        await usage.getByText("No AI requests recorded for this period.").waitFor();
+    await usage.getByText("No AI requests recorded for this period.").waitFor();
+    if (!reopen) {
+        await key.fill(fixtureKey);
+        await shell.getByRole("button", { name: "Use until quit", exact: true }).click();
+        await shell.getByText("Session only", { exact: true }).waitFor();
+        assert.deepEqual(await shell.evaluate(() => window.aiSettings.read()), { state: "session" });
+        await assert.rejects(readFile(join(profile, "openai.enc")), { code: "ENOENT" });
+        await shell.getByRole("button", { name: "Clear session key" }).click();
+        await shell.getByText("No key saved", { exact: true }).waitFor();
     }
     if (!storage) {
+        await shell.getByText("No key saved", { exact: true }).waitFor();
+        await key.fill(fixtureKey);
+        await shell.getByRole("button", { name: "Save key" }).click();
         await shell.getByText("Storage unavailable", { exact: true }).waitFor();
-        assert.equal(await key.count(), 0);
+        await shell.getByRole("button", { name: "Use until quit", exact: true }).waitFor();
     } else if (!reopen) {
         await key.fill(fixtureKey);
         await shell.getByRole("button", { name: "Save key" }).click();
@@ -58,7 +50,7 @@ export async function checkSettings({ shell, open, storage }: Session, profile: 
     }
 }
 
-export async function checkProfile({ app, shell, open, storage }: Session, reopen: boolean) {
+export async function checkProfile({ app, shell, open }: Session, reopen: boolean) {
     await open("Career profile");
     const statement = "Designed a cache with a teammate.";
     const imported = "Built a queue.";
@@ -128,9 +120,6 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         assert.ok(await shell.getByRole("button", { name: /Confirm & import/ }).isDisabled());
         await shell.getByRole("button", { name: "Discard review" }).click();
         await shell.getByRole("button", { name: "Discard suggestions" }).click();
-        if (storage) {
-            await checkExploration(app, shell, folder);
-        }
         await shell.getByRole("button", { name: "Import resume" }).click();
         const quote = fields.title + " | " + fields.organization;
         const text = quote + "\n- " + imported;
@@ -145,51 +134,7 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
         await shell.locator(".cp-import textarea").fill(text);
         assert.equal(await consent.isChecked(), false);
         assert.equal(await send.isDisabled(), true);
-        if (storage) {
-            await app.evaluate(
-                (_, { text: testText, fields: testFields, quote: testQuote, imported: testImported }) => {
-                    globalThis.fetch = async (_url, init) => {
-                        const body = JSON.parse(typeof init?.body === "string" ? init.body : "");
-                        if (
-                            body.input !== JSON.stringify([{ page: 1, text: testText }]) ||
-                            /private\.md|private@example|Private note/.test(
-                                typeof init?.body === "string" ? init.body : "",
-                            )
-                        ) {
-                            throw new Error("Unexpected input");
-                        }
-                        const args = {
-                            contacts: [],
-                            skills: [],
-                            experiences: [
-                                {
-                                    fields: testFields,
-                                    page: 1,
-                                    quote: testQuote,
-                                    bullets: [{ statement: testImported, page: 1, tags: [] }],
-                                },
-                            ],
-                        };
-                        return Response.json({
-                            status: "completed",
-                            usage: { input_tokens: 20, output_tokens: 10 },
-                            output: [
-                                {
-                                    type: "function_call",
-                                    name: "propose_profile_change",
-                                    arguments: JSON.stringify(args),
-                                },
-                            ],
-                        });
-                    };
-                },
-                { text, fields, quote, imported },
-            );
-            await consent.check();
-            await send.click();
-        } else {
-            await shell.getByRole("button", { name: "Review locally" }).click();
-        }
+        await shell.getByRole("button", { name: "Review locally" }).click();
         await shell.getByRole("button", { name: "Review later" }).click();
         await shell.getByRole("button", { name: "Review import" }).waitFor();
     } else {
@@ -217,182 +162,9 @@ export async function checkProfile({ app, shell, open, storage }: Session, reope
     }
 }
 
-async function checkExploration(app: Session["app"], shell: Session["shell"], folder: string) {
-    const root = join(folder, "agent");
-    await mkdir(root);
-    const content = "Career ".repeat(12000) + "end of document";
-    await writeFile(
-        join(root, "resume.json"),
-        JSON.stringify({
-            metadata: content,
-            projects: [{ name: "Index", highlights: ["Shipped offline search."] }],
-        }),
-    );
-    await writeFile(join(root, "notes.md"), "Project: Index\n- Documented search syntax.");
-    await app.evaluate(
-        ({ dialog }, { root: testRoot, content: testContent }) => {
-            const picker = dialog.showOpenDialog;
-            dialog.showOpenDialog = async () => {
-                dialog.showOpenDialog = picker;
-                return { canceled: false, filePaths: [testRoot] };
-            };
-            const turns = [
-                ["list_directory", { directory: 0, offset: 0 }],
-                ["read_documents", { files: [1] }],
-                ["read_documents", { files: [2] }],
-                ["propose_profile_change", { sources: [] }],
-            ] as const;
-            let call = 0;
-            globalThis.fetch = async (_url, init) => {
-                const body = typeof init?.body === "string" ? init.body : "";
-                const [name, args] = turns[call++]!;
-                if (
-                    body.includes(testRoot) ||
-                    body.includes("Private note") ||
-                    (call === 4 && (!body.includes(testContent) || !body.includes("Documented search syntax.")))
-                ) {
-                    throw new Error("Unexpected discovery input");
-                }
-                const item = {
-                    type: "function_call",
-                    id: "fc_" + call,
-                    call_id: "read_" + call,
-                    name,
-                    arguments: JSON.stringify(args),
-                };
-                const response = { status: "completed", output: [item] };
-                const events = [
-                    { type: "response.output_item.done", output_index: 0, item },
-                    { type: "response.completed", response },
-                ];
-                return new Response(events.map((event) => "data: " + JSON.stringify(event) + "\n\n").join(""), {
-                    headers: { "Content-Type": "text/event-stream" },
-                });
-            };
-        },
-        { root, content },
-    );
-    const button = (name: string) => shell.getByRole("button", { name, exact: true });
-    await button("Explore folder").click();
-    await button("Explore with OpenAI instead").click();
-    await button("Choose a folder").click();
-    await button("Allow & start exploration").click();
-    await shell.getByText("Shipped offline search.").waitFor();
-    await button("Discard review").click();
-    await button("Discard suggestions").click();
-}
-
-export async function checkChat({ app, shell, open, storage }: Session) {
+export async function checkChat({ shell }: Session) {
     const link = shell.getByLabel("Open a link or ask Profile Agent");
     await link.fill("https:/broken?token=private-link");
     await link.press("Enter");
     await shell.getByText("Check the HTTPS link or remove it from your message.").waitFor();
-    if (storage) {
-        await app.evaluate(() => {
-            let calls = 0;
-            globalThis.fetch = async (_url, init) => {
-                calls++;
-                const body = typeof init?.body === "string" ? init.body : "";
-                if (/private-link|Private note|Chicago/.test(body) || /Designed a cache/.test(body) !== (calls === 3)) {
-                    throw new Error("Unexpected input");
-                }
-                const project = {
-                    entry: 0,
-                    kind: "project",
-                    title: "Offline search",
-                    organization: null,
-                    start: "",
-                    end: "",
-                    summary: "",
-                };
-                let args;
-                if (calls === 1) {
-                    args = { reply: "Review this project.", bullets: [], entries: [project] };
-                } else if (calls === 2) {
-                    args = {};
-                } else {
-                    args = {
-                        reply: "Review these changes.",
-                        entries: [
-                            { ...project, entry: 1, title: "Local search" },
-                            {
-                                ...project,
-                                entry: 2,
-                                kind: "work",
-                                title: "Engineer",
-                                organization: "Example",
-                                summary: "Cache design",
-                            },
-                        ],
-                        bullets: [{ entry: 1, bullet: 0, statement: "Built offline search." }],
-                    };
-                }
-                const item = {
-                    type: "function_call",
-                    id: "fc_chat" + calls,
-                    call_id: "call_chat" + calls,
-                    name: calls === 2 ? "review_profile" : "reply_to_profile_chat",
-                    arguments: JSON.stringify(args),
-                };
-                const response = {
-                    status: "completed",
-                    output: [item],
-                    usage: { input_tokens: 200, output_tokens: 50, total_tokens: 250 },
-                };
-                const events = [
-                    { type: "response.output_item.done", output_index: 0, item },
-                    { type: "response.completed", response },
-                ];
-                return new Response(events.map((event) => "data: " + JSON.stringify(event) + "\n\n").join(""), {
-                    headers: { "Content-Type": "text/event-stream" },
-                });
-            };
-        });
-        await link.fill("添加独立项目 Offline search");
-        await shell.getByRole("button", { name: "Send", exact: true }).waitFor();
-        await link.press("Enter");
-        const confirm = shell.getByRole("button", { name: "Confirm update" });
-        await confirm.waitFor();
-        const before = await shell.evaluate(() => window.career.read());
-        assert.ok(before.ok && !before.profile.experiences.some((e) => e.kind === "project"));
-        await confirm.click();
-        await shell.getByText("Saved to profile", { exact: true }).waitFor();
-        assert.equal(await link.inputValue(), "");
-        await link.fill("帮我优化整个 profile，并为刚才的项目添加一条要点");
-        await link.press("Enter");
-        await confirm.waitFor();
-        await shell.getByText("Suggestion 1 of 3").waitFor();
-        await confirm.click();
-        await shell.getByText("Suggestion 2 of 3").waitFor();
-        const partial = await shell.evaluate(() => window.career.read());
-        assert.ok(
-            partial.ok &&
-                partial.profile.experiences[0]!.title === "Local search" &&
-                partial.profile.facts.length === 1,
-        );
-        await shell.getByRole("button", { name: "Skip", exact: true }).click();
-        await shell.getByText("Suggestion 3 of 3").waitFor();
-        await shell.getByRole("heading", { name: /Add bullet.*Local search/ }).waitFor();
-        await confirm.click();
-        await shell.getByText("2 saved · 1 skipped · 0 pending").waitFor();
-        const updated = await shell.evaluate(() => window.career.read());
-        assert.ok(updated.ok);
-        assert.equal(updated.profile.revision, partial.profile.revision + 1);
-        assert.ok(!updated.profile.experiences.find((e) => e.kind === "work")?.summary);
-        assert.equal(updated.profile.facts.find((f) => f.statement === "Built offline search.")?.status, "unconfirmed");
-        await link.fill("www.linkedin.com/jobs/search");
-        await link.press("Enter");
-        await shell.waitForFunction(
-            () =>
-                document.querySelector<HTMLInputElement>(".address input")?.value ===
-                "https://www.linkedin.com/jobs/search",
-        );
-        await shell.getByRole("button", { name: "Close Job search", exact: true }).click();
-        await open("New tab");
-        await shell.getByText("2 saved · 1 skipped · 0 pending").waitFor();
-        await shell.getByRole("button", { name: "End chat" }).click();
-        await open("Career profile");
-        await shell.getByRole("button", { name: /^Projects.*1$/ }).waitFor();
-        await open("New tab");
-    }
 }

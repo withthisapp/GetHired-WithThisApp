@@ -18,7 +18,8 @@ import { SudoNativeSelect } from "@sudoui-react/native-select/styled";
 import { Check, Pencil, Plus, Star } from "lucide-react";
 import { useState } from "react";
 import { labels, sources, type Controls } from "./editors.tsx";
-import { BulletTags, kinds } from "./tags.tsx";
+import { tagTypes } from "@get-hired/career-tags";
+import { BulletTags } from "./tags.tsx";
 
 const states = { unconfirmed: "Needs review", confirmed: "Confirmed", disputed: "Disputed", rejected: "Rejected" };
 
@@ -75,7 +76,7 @@ export function Preview({
                             onChange={(e) => void setTagId(e.currentTarget.value)}
                         >
                             <option value="">All bullets</option>
-                            {kinds.map(
+                            {tagTypes.map(
                                 (type) =>
                                     options.some((t) => t.type === type) && (
                                         <optgroup

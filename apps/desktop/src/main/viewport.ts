@@ -6,7 +6,9 @@
  */
 
 import { liveContents, type createBrowserWorkspace } from "@get-hired/browser-navigation";
-import { View, type BrowserWindow, type WebContentsView } from "electron";
+import type { BrowserWindow, WebContentsView } from "electron";
+import type { BrowserAPI, ApplicationAction } from "@get-hired/browser-core";
+import { createIndicator } from "./indicator.ts";
 
 type Bounds = { left: number; top: number; width: number };
 export function createViewport(
@@ -16,15 +18,15 @@ export function createViewport(
         "inEnvironment" | "toggleSidebar" | "command" | "show" | "selectNumber"
     >,
     focusAddress: () => void,
+    action: (pageId: number, action: ApplicationAction) => void,
+    devURL?: string,
 ) {
     const shell = win.webContents;
     let visible: WebContentsView | undefined;
     let viewport: Bounds | undefined;
 
-    // A native web view would cover an HTML overlay. Clip its right edge
-    // on compact windows so opening the panel does not reflow the site.
-    const clip = new View();
-    let clipped = false;
+    let indicator: ReturnType<typeof createIndicator> | undefined;
+    let details = false;
     function layout() {
         if (!visible || !viewport) {
             return;
@@ -34,24 +36,41 @@ export function createViewport(
         const x = Math.min(width, Math.round(viewport.left * zoom));
         const y = Math.min(height, Math.round(viewport.top * zoom));
         const bounds = { x, y, width: Math.min(width - x, Math.round(viewport.width * zoom)), height: height - y };
-        const overlay = bounds.width < 760 * zoom && width - x - bounds.width > 200 * zoom;
-        if (overlay !== clipped) {
-            if (clipped) {
-                clip.removeChildView(visible);
-                win.contentView.removeChildView(clip);
-                win.contentView.addChildView(visible);
-            } else {
-                win.contentView.removeChildView(visible);
-                clip.addChildView(visible);
-                win.contentView.addChildView(clip);
-            }
-            clipped = overlay;
-        }
-        if (overlay) {
-            clip.setBounds(bounds);
-        }
-        visible.setBounds(overlay ? { x: 0, y: 0, width: width - x, height: height - y } : bounds);
+        visible.setBounds(bounds);
+        indicator?.layout(bounds);
     }
+
+    const present: BrowserAPI["present"] = (pageId, state) => {
+        const site = visible && liveContents(visible);
+        if (!visible || !site || site.id !== pageId) {
+            return;
+        }
+        if (state && state !== "details" && !indicator) {
+            indicator = createIndicator(
+                win,
+                (name) => {
+                    const page = visible && liveContents(visible);
+                    if (page && !details) {
+                        action(page.id, name);
+                    }
+                },
+                shortcut,
+                devURL,
+            );
+            win.contentView.addChildView(indicator.view);
+        }
+        indicator?.show(state && state !== "details" ? state : undefined, visible.getBounds());
+        if (details !== (state === "details")) {
+            details = state === "details";
+            // The details screen replaces the site temporarily without changing its geometry.
+            visible.setVisible(!details);
+            if (details) {
+                shell.focus();
+            } else {
+                site.focus();
+            }
+        }
+    };
 
     function shortcut(event: Electron.Event, input: Electron.Input) {
         const primary = process.platform === "darwin" ? input.meta && !input.control : input.control && !input.meta;
@@ -92,18 +111,21 @@ export function createViewport(
     function showView(view: WebContentsView | undefined) {
         if (visible) {
             liveContents(visible)?.off("before-input-event", shortcut);
-            if (clipped) {
-                clip.removeChildView(visible);
-                win.contentView.removeChildView(clip);
-                clipped = false;
-            } else {
-                win.contentView.removeChildView(visible);
+            if (indicator) {
+                indicator.show(undefined, visible.getBounds());
+                win.contentView.removeChildView(indicator.view);
             }
+            visible.setVisible(true);
+            details = false;
+            win.contentView.removeChildView(visible);
         }
         visible = view;
         if (visible) {
             visible.webContents.on("before-input-event", shortcut);
             win.contentView.addChildView(visible);
+            if (indicator) {
+                win.contentView.addChildView(indicator.view);
+            }
             layout();
         } else {
             shell.focus();
@@ -113,6 +135,7 @@ export function createViewport(
     win.on("resize", layout);
     return {
         showView,
+        present,
         active: () => visible?.webContents,
         resize(next: Bounds) {
             viewport = next;

@@ -10,7 +10,7 @@ import type { Control, ControlRuntime } from "./runtime.ts";
 import type { createMenus } from "./menus.ts";
 import type { findCandidate } from "./candidates.ts";
 import type { selectionReceipt } from "./receipt.ts";
-import type { MenuInteraction } from "./operation.ts";
+import type { ControlInteraction } from "./operation.ts";
 import type { MenuDecision, MenuSample } from "@get-hired/agent-assistant/service";
 
 export function createMenuWriter(
@@ -29,7 +29,7 @@ export function createMenuWriter(
         target.dispatchEvent(new KeyboardEvent("keydown", init));
     }
 
-    return async function* choose(element: Control, value: string, label: string): MenuInteraction["iterator"] {
+    return async function* choose(element: Control, value: string, label: string): ControlInteraction["iterator"] {
         const originalURL = location.href;
         const identity = ids.get(element);
         const name = labelOf(element);
@@ -196,7 +196,9 @@ export function createMenuWriter(
                     sendKey(element, "ArrowDown", 40);
                 }
             }
-            const opened = await settle(280);
+            // The portal mounts after an asynchronous lookup. Typing into
+            // its temporary search box can invalidate the bound list.
+            const opened = await settle(menus.studyWidget(element) ? 1600 : 280);
             input = searchInput(element);
             if ((input && input.value) || !same()) {
                 return false;
@@ -274,7 +276,8 @@ export function createMenuWriter(
                 option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
             }
             if (option.isConnected && (!lever || !menus.hidden(element)?.value)) {
-                option.click();
+                const study = scope && menus.studyList(element) === scope ? menus.studyOption(option) : undefined;
+                (study ?? option).click();
             }
             // Read after the handler and again after rendering. A rollback or
             // a replacement must never result in a second click.

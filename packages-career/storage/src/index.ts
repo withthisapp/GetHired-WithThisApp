@@ -15,6 +15,7 @@ import { resumeStore } from "./resumes.ts";
 import { initialize } from "./schema.ts";
 
 import { createTransaction } from "./transaction.ts";
+export { careerSchemaVersion } from "./schema.ts";
 export type { Transaction } from "./transaction.ts";
 export function openCareerStore(file: string) {
     const db = new DatabaseSync(file, { enableForeignKeyConstraints: true });

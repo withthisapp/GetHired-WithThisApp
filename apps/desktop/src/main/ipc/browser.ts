@@ -5,7 +5,7 @@
  * @description Browser
  */
 
-import type { TabAction } from "@get-hired/browser-core";
+import type { BrowserAPI, TabAction } from "@get-hired/browser-core";
 import type { createBrowserWorkspace } from "@get-hired/browser-navigation";
 import { pageContext } from "../context.ts";
 import type { Preparation } from "../preparation.ts";
@@ -15,6 +15,7 @@ export function browserRoutes(
     workspace: ReturnType<typeof createBrowserWorkspace>,
     active: () => Electron.WebContents | undefined,
     preparation: Preparation,
+    present: BrowserAPI["present"],
     resize: (viewport: { left: number; top: number; width: number }) => void,
 ) {
     return {
@@ -31,6 +32,7 @@ export function browserRoutes(
             "workspace:save-shortcuts": workspace.saveShortcuts,
         },
         commands: {
+            "application:present": present,
             viewport: (left, top, width) => {
                 if (!Number.isFinite(left) || !Number.isFinite(top) || left < 0 || top < 0) {
                     return;

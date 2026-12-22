@@ -45,6 +45,9 @@ export function optionPlan(label: string, value: string, normalize: (s: string) 
         }
         if (degree) {
             const short = part.replace(/\./g, "");
+            if (/^(bachelor(?:['’]?s)?(?: degree)?|baccalaureate)$/.test(short)) {
+                return "bachelor";
+            }
             if (/^(bsc?|bachelor of science)$/.test(short)) {
                 return "bachelor of science";
             }

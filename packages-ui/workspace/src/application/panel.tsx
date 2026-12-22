@@ -9,78 +9,47 @@ import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { Report } from "@get-hired/career-application";
 import type { BrowserAPI, PageState } from "@get-hired/browser-core";
 import type { CareerAPI } from "@get-hired/career-profile";
-import { lazy, startTransition, useEffect, useRef } from "react";
+import { lazy, useLayoutEffect, useRef, useState } from "react";
 import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
 import type { useApplications } from "../applications.ts";
-import type { useBrowserSession } from "../browser-session.ts";
 import type { DraftCache } from "./state.ts";
 
-const loadAssistant = () => import("../assistant.tsx");
-const loadAccounts = () => import("../accounts.tsx");
-const AssistantPanel = lazy(loadAssistant);
-const LoginPanel = lazy(() => loadAccounts().then((module) => ({ default: module.LoginPanel })));
-
+const ApplicationController = lazy(() => import("../assistant.tsx"));
+const LoginPanel = lazy(() => import("../accounts.tsx").then((module) => ({ default: module.LoginPanel })));
 type Application = ReturnType<typeof useApplications>;
-export function usePanel(
-    page: PageState | undefined,
-    application: Application,
-    { panels, setPanels }: Pick<ReturnType<typeof useBrowserSession>, "panels" | "setPanels">,
-) {
+
+// Details are a local workspace screen. Entering or leaving it must not
+// start a run, cancel a run, or resize the browser's content rectangle.
+export function useApplicationView(page: PageState | undefined, application: Application, browser: BrowserAPI) {
     const toggle = useRef<HTMLButtonElement>(null);
-    // Preload the active page's UI even when its panel has been dismissed.
-    const kind = application.page?.kind;
-    const posting = !!application.posting;
-    const { login } = application;
-    useEffect(() => {
-        if (login) {
-            void loadAccounts().catch(() => {});
-        } else if (posting || kind === "application" || kind === "step") {
-            void loadAssistant().catch(() => {});
-            if (posting) {
-                void import("./materials.tsx").catch(() => {});
-            }
-        }
-    }, [kind, login, posting]);
     const view = application.page;
     const documentKey = JSON.stringify([page?.pageId, page?.url, view?.document]);
-    // A dialog can replace the posting without a navigation. Ignore observer
-    // versions so routine DOM updates cannot reopen a dismissed panel.
-    let target;
-    if (application.form) {
-        target = "form";
-    } else if (
-        login &&
-        page &&
-        /\.myworkday(?:jobs|site)\.com$/.test(new URL(page.url).hostname) &&
-        /\/job\/.+\/apply(?:\/applyManually)?\/?$/.test(new URL(page.url).pathname)
-    ) {
-        target = kind;
-    } else if (kind === "ordinary") {
-        target = application.posting?.id;
-    } else {
-        target = undefined;
-    }
-    const context = documentKey + ":" + target;
-    const choice = page && panels.get(page.activeId);
-    const assisting = choice === "open" || (!!target && choice?.dismissed !== context);
-    function setAssisting(open: boolean) {
-        if (!page) {
+    const [screen, setScreen] = useState<{ key: string; login: boolean }>();
+    const login = application.login;
+    const details = !!page && screen?.key === documentKey && screen.login === login;
+    const id = page?.pageId;
+    useLayoutEffect(() => {
+        if (id === undefined) {
+            setScreen(undefined);
             return;
         }
-        const id = page.activeId;
-        if (open) {
-            startTransition(() => void setPanels((previous) => new Map(previous).set(id, "open")));
-        } else {
-            application.stopAutofill();
-            setPanels((previous) => new Map(previous).set(id, { dismissed: context }));
+        if (details) {
+            browser.present(id, "details");
+        }
+        return () => void browser.present(id, null);
+    }, [browser, id, details, documentKey]);
+    function showDetails(open: boolean) {
+        setScreen(open ? { key: documentKey, login } : undefined);
+        if (!open) {
             toggle.current?.focus();
         }
     }
-
-    return { toggle, assisting, setAssisting, documentKey };
+    return { toggle, details, showDetails, documentKey };
 }
 
-export function PagePanel({
+export function ApplicationView({
+    details,
+    showDetails,
     page,
     application,
     documentKey,
@@ -91,8 +60,9 @@ export function PagePanel({
     career,
     assistant,
     tailor,
-    close,
 }: {
+    details: boolean;
+    showDetails(open: boolean): void;
     page: PageState;
     application: Application;
     documentKey: string;
@@ -103,7 +73,6 @@ export function PagePanel({
     career: CareerAPI;
     assistant: AssistantAPI;
     tailor(report: Report): void;
-    close(): void;
 }) {
     const { login, page: view } = application;
     if (login && view) {
@@ -116,7 +85,7 @@ export function PagePanel({
                 title={application.materials?.report.title ?? application.posting?.title}
                 preparing={application.preparing}
                 email={contactInfo.details?.email}
-                close={close}
+                close={() => void showDetails(false)}
             />
         );
     }
@@ -131,7 +100,11 @@ export function PagePanel({
         );
     }
     return (
-        <AssistantPanel
+        <ApplicationController
+            visible={details}
+            showDetails={showDetails}
+            browser={browser}
+            pageId={page.pageId}
             key={documentKey}
             documentKey={documentKey}
             cache={drafts}
@@ -141,10 +114,8 @@ export function PagePanel({
             career={career}
             assistant={assistant}
             contactInfo={contactInfo}
-
             tailor={tailor}
             loading={page.loading}
-            close={close}
         />
     );
 }

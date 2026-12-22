@@ -13,7 +13,7 @@ import { redact, type FlowPlan, type Request, type Result } from "@get-hired/age
 import { fillPlan, flowInput, planApplication, AssistantError, stale } from "@get-hired/agent-assistant/service";
 import type { Preparation } from "../preparation.ts";
 import type { Pool } from "../pool.ts";
-import { applicationSite, identify, postingFor } from "../postings.ts";
+import { applicationSite, identify } from "../postings.ts";
 import { inspectPage } from "../page.ts";
 
 export function sourceChannel(url: string, referrer = "") {
@@ -137,12 +137,12 @@ export function createNavigation(
                 !fields.some((field) => field.unverified || field.questionnaire || field.kind === "file") &&
                 hasContactInput(fields)
             ) {
-                return fillPlan(input);
+                return { ...fillPlan(input), decision: "local" };
             }
             const prior = plans.get(page);
             const cache = prior?.document === document ? prior.cache : new Map<string, Approval>();
             const fill = input.candidate === "fill_fields";
-            const stage = fill ? { ...input, fields: input.fields.length > 0, canAnswer: undefined } : input;
+            const stage = fill ? { ...input, fields: undefined, canAnswer: undefined, upload: undefined } : input;
             const fingerprint = JSON.stringify([url, scope, kind, signedIn, posting?.id, stage]);
             const { current, allowed } = fillControls(fields);
             const cached = cache.get(fingerprint);
@@ -152,11 +152,21 @@ export function createNavigation(
             if (
                 cached &&
                 (!input.canAnswer || cached.plan.answer) &&
+                (!input.upload || cached.plan.attach) &&
                 current.every((control) => cached.allowed.has(control))
             ) {
-                const plan = { ...cached.plan, answer: input.canAnswer };
+                const plan: FlowPlan = {
+                    ...cached.plan,
+                    answer: input.canAnswer,
+                    attach: input.upload,
+                    decision: "reused",
+                };
                 cache.set(fingerprint, { plan, allowed });
                 return plan;
+            }
+            let decision: FlowPlan["decision"] = cache.size ? "stage" : "initial";
+            if (cached) {
+                decision = current.some((control) => !cached.allowed.has(control)) ? "controls" : "permissions";
             }
             cache.delete(fingerprint);
             const result = await pool.run({ label: "Plan application step", priority: 0, controller }, (ticket) =>
@@ -173,7 +183,7 @@ export function createNavigation(
                 cache.set(fingerprint, { plan: result, allowed });
             }
             plans.set(page, { document, cache });
-            return result;
+            return { ...result, decision };
         }
         if (request.action === "open") {
             const link = await inspectPage(page, { action: "entry" });
@@ -217,14 +227,6 @@ export function createNavigation(
             if (link.platform === "Workday" && !link.manual) {
                 guestLinks.set(page, { jobId: request.jobId, url: link.url });
             }
-            // The job description disappears at Workday's account gate. Start the
-            // shared job task while the applicant signs in, before leaving the JD.
-            if (link.platform === "Workday" && !continuation && !plan.local && store.preferences().applyOnOpen) {
-                const job = postingFor(host, fresh.posting, url);
-                if (job?.id === request.jobId && !store.posting(job.id)) {
-                    void preparation.prepare(job).catch(() => {});
-                }
-            }
             void page.loadURL(fresh.url).catch(() => {});
             return { kind: "progress", count: 1 };
         }
@@ -235,8 +237,17 @@ export function createNavigation(
         const prefs = store.preferences();
         const canAdvance = (settings: typeof prefs) =>
             settings.autoNext || (settings.applyOnOpen && applicationSite(url) && !!scan?.platform && !scan.frame);
-        if (!scan || (next ? !canAdvance(prefs) || scan.next !== request.id : scan.token !== request.token)) {
+        if (!scan || (next && (!canAdvance(prefs) || scan.next !== request.id))) {
             throw new AssistantError(stale);
+        }
+        function rescan(): Result {
+            if (scan.platform && !scan.frame && scan.step) {
+                return { kind: "rescan", step: scan.step };
+            }
+            throw new AssistantError(stale);
+        }
+        if (!next && scan.token !== request.token) {
+            return rescan();
         }
         const input = flowInput(next ? "next_step" : "fill_fields", {
             platform: scan.platform,
@@ -270,6 +281,16 @@ export function createNavigation(
         const current = await inspectPage(page, { action: "scan" });
         check();
         if (current?.token !== request.token) {
+            // Initial field groups can mount while a planner is running.
+            // Discard the snapshot before any writes. Never replay Next.
+            if (
+                plan.action === "fill_fields" &&
+                current?.platform === scan.platform &&
+                !current?.frame &&
+                current?.step === scan.step
+            ) {
+                return rescan();
+            }
             throw new AssistantError(stale);
         }
         return plan;

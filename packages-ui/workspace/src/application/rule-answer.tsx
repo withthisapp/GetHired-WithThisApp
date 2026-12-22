@@ -9,7 +9,7 @@ import type { Request, Result } from "@get-hired/agent-assistant";
 import { learnRule, suggestedValue, type Field, type Materials, type RulePrompt } from "@get-hired/career-application";
 import type { Details } from "@get-hired/career-profile";
 import { SudoButton } from "@sudoui-react/button/styled";
-import type { PanelDraft, UpdateDraft } from "./state.ts";
+import type { ApplicationDraft, UpdateDraft } from "./state.ts";
 
 function dateAfter(days: number) {
     const d = new Date();
@@ -32,7 +32,7 @@ export function RuleAnswer({
     job: Materials;
     details: Details;
     prompt: RulePrompt;
-    draft: PanelDraft;
+    draft: ApplicationDraft;
     update: UpdateDraft;
     busy: boolean;
     run(request: Request): Promise<Result>;

@@ -32,6 +32,7 @@ export const applicationFields = {
     prefix: "Name prefix",
     street: "Street address",
     phoneCountry: "Phone country and dial code",
+    phoneType: "Phone device type",
     extension: "Phone extension",
     fullLocation: "Full location",
     portfolio: "Portfolio URL",

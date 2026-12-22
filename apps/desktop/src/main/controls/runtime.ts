@@ -38,7 +38,8 @@ export function createRuntime(
             .map((node) => node.innerText.trim());
     const titles = headings();
     const errorTitle = (title: string) =>
-        /^error$/i.test(title) || (platform === "Workday" && /^(errors|alerts) found$/i.test(title));
+        /^error$/i.test(title) ||
+        (platform === "Workday" && /^(?:(?:errors|alerts) found|something went wrong)$/i.test(title));
     const siteError = titles.some(errorTitle);
     const heading = titles.join(" ").slice(0, 500);
     // An upload error can add a heading without advancing the application.
@@ -101,6 +102,69 @@ export function createRuntime(
         );
     }
 
+    // Workday paints each date segment over a five-pixel spinbutton. Only
+    // a visible month/year pair tied to a work row can use this path.
+    function workDate(node: Element) {
+        if (
+            !workdayStep ||
+            !(node instanceof HTMLInputElement) ||
+            !node.matches("input[role=spinbutton]") ||
+            !available(node)
+        ) {
+            return;
+        }
+        const match = /^workExperience-\d+--(start|end)Date-dateSection(Month|Year)-input$/.exec(node.id);
+        const wrapper = node.closest("[data-automation-id=dateInputWrapper]");
+        if (
+            !match ||
+            !wrapper ||
+            !visible(wrapper) ||
+            wrapper.querySelectorAll("input").length !== 2 ||
+            node.dataset.automationId !== "dateSection" + match[2] + "-input" ||
+            !wrapper.querySelector("[data-automation-id=dateSectionYear-input]") ||
+            !wrapper.querySelector("[data-automation-id=dateSectionMonth-input]")
+        ) {
+            return;
+        }
+        const month = match[2] === "Month";
+        const placeholder = month ? "MM" : "YYYY";
+        const text = node.getAttribute("aria-valuetext")?.trim() ?? "";
+        return {
+            label: (match[1] === "start" ? "Start" : "End") + (month ? " month" : " year"),
+            month,
+            value: text && text !== placeholder ? text : node.value,
+        };
+    }
+    function currentJob(node: Element) {
+        return (
+            workdayStep &&
+            node instanceof HTMLInputElement &&
+            /^workExperience-\d+--currentlyWorkHere$/.test(node.id) &&
+            node.matches(
+                "input[type=checkbox][name=currentlyWorkHere][aria-required=false]:not(:required,:disabled,[aria-disabled=true],[readonly])",
+            ) &&
+            !node.closest("[hidden],[inert],[aria-hidden=true],a,[role=link],button,[formaction]") &&
+            Array.from(node.labels ?? []).some(
+                (label) => visible(label) && /^I currently work here$/i.test(label.innerText.trim()),
+            )
+        );
+    }
+    function endedJob(node: Element) {
+        if (!currentJob(node)) {
+            return false;
+        }
+        return ["Month", "Year"].every((part) => {
+            const input = document.getElementById(
+                node.id.replace(/currentlyWorkHere$/, "endDate-dateSection" + part + "-input"),
+            );
+            return (
+                input &&
+                area.contains(input) &&
+                /^\d+$/.test(workDate(input)?.value ?? "") &&
+                !input.matches("[aria-invalid=true],:invalid")
+            );
+        });
+    }
     function inputValue(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
         const proto = element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
         Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(element, value);
@@ -146,6 +210,9 @@ export function createRuntime(
         heading,
         step,
         workdayStep,
+        workDate,
+        currentJob,
+        endedJob,
         identityStep,
         source,
         inputValue,

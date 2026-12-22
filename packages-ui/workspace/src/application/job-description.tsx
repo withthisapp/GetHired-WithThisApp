@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { SudoButton } from "@sudoui-react/button/styled";
-import type { AssistantPanelState } from "../applications.ts";
+import type { ApplicationContext } from "../applications.ts";
 import type { FormProps } from "./state.ts";
 
 export function JobDescription({
@@ -20,8 +20,8 @@ export function JobDescription({
     busy,
     loading,
 }: Pick<FormProps, "update" | "run" | "busy" | "loading"> & {
-    job: AssistantPanelState["materials"];
-    expired: AssistantPanelState["expired"];
+    job: ApplicationContext["materials"];
+    expired: ApplicationContext["expired"];
     preparing: boolean;
     text: string;
 }) {

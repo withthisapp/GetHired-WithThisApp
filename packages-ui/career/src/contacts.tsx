@@ -23,7 +23,18 @@ import "./contacts.css";
 const groups: [string, ApplicationKey[]][] = [
     [
         "Personal",
-        ["fullName", "firstName", "lastName", "preferredName", "prefix", "email", "phone", "phoneCountry", "extension"],
+        [
+            "fullName",
+            "firstName",
+            "lastName",
+            "preferredName",
+            "prefix",
+            "email",
+            "phone",
+            "phoneCountry",
+            "phoneType",
+            "extension",
+        ],
     ],
     ["Address", ["street", "city", "region", "country", "postalCode", "fullLocation"]],
     ["Professional", ["headline", "currentCompany", "currentJobTitle", "yearsExperience"]],
@@ -112,7 +123,7 @@ export function applicationDetails(form: HTMLFormElement): Details {
     if (enabled.length) {
         out.disclosures = Object.fromEntries(enabled.map((k) => [k, get(k)]));
     }
-    if (get("letter") && get("letter") !== "skip") {
+    if (get("letter")) {
         out.letter = get("letter") as Details["letter"];
     }
     if (get("additional") === "yes") {
@@ -559,11 +570,12 @@ export function ContactFields({ details, disabled }: { details: Details; disable
                         Cover letter
                         <select
                             name="letter"
-                            defaultValue={details.letter ?? "skip"}
+                            defaultValue={details.letter ?? ""}
                         >
+                            <option value="">Use application settings</option>
                             <option value="skip">Skip</option>
                             <option value="preview">Draft for review</option>
-                            <option value="attach">Generate and attach PDF</option>
+                            <option value="attach">Fill text or attach PDF</option>
                         </select>
                     </label>
                     <label>
@@ -577,7 +589,8 @@ export function ContactFields({ details, disabled }: { details: Details; disable
                         </select>
                     </label>
                     <small>
-                        Uses the selected job and confirmed experience. Sites can receive attachments immediately.
+                        By default, automatic applications and the PDF shortcut include a requested cover letter. Sol
+                        uses the selected job and confirmed experience. Sites may save text and files immediately.
                     </small>
                 </fieldset>
             </fieldset>

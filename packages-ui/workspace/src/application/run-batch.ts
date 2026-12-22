@@ -5,14 +5,14 @@
  * @description Run Batch
  */
 
+import { fieldKey, type Batch } from "./batch.ts";
 import type { Field } from "@get-hired/career-application";
 import type { Request, Result } from "@get-hired/agent-assistant";
 import { addLunaUsage } from "@get-hired/agent-settings";
-import type { FormProps } from "./state.ts";
-import type { AutofillStats } from "./session.ts";
+import type { AutofillInputs } from "./state.ts";
+import { emptyStats, type AutofillStats } from "./session.ts";
 import { decisionLog } from "./decision-log.ts";
 import { autofill } from "./autofill.ts";
-import { fieldKey } from "./batch.ts";
 
 function pauseMessage(plan: Result) {
     if (plan.kind === "error") {
@@ -30,16 +30,11 @@ function pauseMessage(plan: Result) {
 type BatchInputs = Omit<Parameters<typeof autofill>[1], "plan" | "request">;
 
 // Measure active work once, even when preparation and local fills overlap.
-// Only field batches have write receipts. Uploads and navigation also return
-// progress counts, but those do not represent answers.
-export function measureAutofill(
-    assistant: Pick<FormProps["assistant"], "run">,
-    target: Field[],
-    previous?: AutofillStats,
-) {
+// Text letters have write receipts too. Drafts and file selections are separate.
+export function measureAutofill(assistant: Pick<AutofillInputs["assistant"], "run">, previous?: AutofillStats) {
     const started = performance.now();
-    const stats = { requests: 0, milliseconds: 0, fields: 0, attempts: 0, verified: 0, ...previous };
-    stats.fields += target.filter((field) => field.kind !== "file").length;
+    const stats = previous ? { ...previous } : emptyStats();
+
     return {
         async run(input: Request) {
             const result = await assistant.run(input);
@@ -47,16 +42,22 @@ export function measureAutofill(
             if (result.luna) {
                 stats.luna = addLunaUsage(stats.luna, result.luna);
             }
+            if (input.action === "letter" && result.kind === "document" && result.receipt === "text") {
+                stats.attempts++;
+                stats.verified++;
+            }
             if (input.action === "batch") {
-                stats.attempts += input.values.length;
+                stats.attempts +=
+                    input.values.length - (result.kind === "progress" ? (result.missing?.length ?? 0) : 0);
                 if (result.kind === "progress") {
                     stats.verified += result.count;
                 }
             }
             return result;
         },
-        snapshot() {
-            return { ...stats, milliseconds: stats.milliseconds + (performance.now() - started) };
+        snapshot(considered: Field[] = []) {
+            const fields = stats.fields + considered.filter((field) => field.kind !== "file").length;
+            return { ...stats, fields, milliseconds: stats.milliseconds + (performance.now() - started) };
         },
     };
 }
@@ -64,7 +65,7 @@ export function measureAutofill(
 // Start tracking only after the page plan permits writes. Check cancellation
 // again after each asynchronous boundary before continuing the batch.
 export async function runBatch(
-    target: Field[],
+    target: Batch,
     inputs: BatchInputs,
     {
         run,
@@ -74,30 +75,40 @@ export async function runBatch(
         report,
         log,
     }: {
-        run: FormProps["assistant"]["run"];
-        begin: FormProps["application"]["tracking"]["begin"];
+        run: AutofillInputs["assistant"]["run"];
+        begin: AutofillInputs["application"]["tracking"]["begin"];
         jobId: string | undefined;
         signal: AbortSignal;
         report(message: string, action: Request["action"]): void;
         log(lines: string[]): void;
     },
 ) {
-    const { scan, seen } = inputs;
+    const { scan } = inputs;
     const { token } = scan;
     if (!token) {
         throw new Error("Missing application step token");
     }
-    seen.add(JSON.stringify(["step", scan.step]));
-    for (const field of target) {
-        seen.add(fieldKey(field, scan.step));
-    }
-
     async function request(input: Request, status: string) {
         signal.throwIfAborted();
         report(status, input.action);
         const result = await run(input);
+        if (signal.aborted && input.action === "batch" && result.kind === "progress" && result.untouched) {
+            // The paused checkpoint owns these reservations. Never update
+            // the visible form or release an ambiguous write after cancel.
+            const reserved = new Set(
+                target.fields
+                    .filter((field) => !result.untouched?.includes(field.id))
+                    .map((field) => fieldKey(field, scan.step)),
+            );
+            for (const field of target.fields) {
+                const key = fieldKey(field, scan.step);
+                if (result.untouched.includes(field.id) && !reserved.has(key)) {
+                    inputs.tasks.outcomes.delete(key);
+                }
+            }
+        }
         signal.throwIfAborted();
-        const lines = decisionLog(target, result);
+        const lines = decisionLog(target.fields, result);
         if (lines.length) {
             log(lines);
         }
@@ -107,6 +118,14 @@ export async function runBatch(
         { action: "plan", token, job: !!jobId, documents: inputs.documents },
         "Checking this application step…",
     );
+    if (plan.kind === "rescan") {
+        const key = JSON.stringify(["plan", scan.step]);
+        if (plan.step !== scan.step || inputs.tasks.replaced.has(key)) {
+            return { paused: true as const, reason: "The site keeps changing this step. Review the form." };
+        }
+        inputs.tasks.replaced.add(key);
+        return { paused: false as const, local: false, result: { reasons: [], issue: "", considered: [] } };
+    }
     if (plan.kind !== "plan" || plan.action !== "fill_fields") {
         return { paused: true as const, reason: pauseMessage(plan) };
     }

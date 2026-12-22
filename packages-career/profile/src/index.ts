@@ -23,7 +23,7 @@ export interface CareerAPI extends ResumeImportAPI, ResumeAPI {
     checkProfile(input: ProfileCheck): Promise<ProfileCheckResult>;
     cancelProfileCheck(): void;
     answers(change?: import("./answers.ts").AnswerChange): Promise<import("./answers.ts").SavedAnswer[] | null>;
-    readDetails(legacy?: Details): Promise<Details | null>;
+    readDetails(): Promise<Details | null>;
     saveDetails(details: Details): Promise<boolean>;
     read(): Promise<CareerResult>;
     update(request: CareerUpdate): Promise<CareerResult>;

@@ -15,7 +15,7 @@ import type { Details } from "@get-hired/career-profile";
 import type { FormSession } from "../applications.ts";
 
 export type Scan = Extract<Result, { kind: "fields" }>;
-export interface PanelDraft {
+export interface ApplicationDraft {
     key: string;
     remember: Record<string, Remember | undefined>;
     memory: Record<
@@ -30,11 +30,11 @@ export interface PanelDraft {
     manual?: boolean;
 }
 
-export interface FormProps {
+export interface AutofillInputs {
+    error: string;
     application: FormSession;
-    autofilling: boolean;
     setAutofilling(active: boolean): void;
-    draft: PanelDraft;
+    draft: ApplicationDraft;
     update: UpdateDraft;
     assistant: Pick<AssistantAPI, "run" | "cancel">;
     answers: SavedAnswers;
@@ -44,18 +44,25 @@ export interface FormProps {
     busy: boolean;
     loading: boolean;
     run(request: Request, signal?: AbortSignal): Promise<Result>;
+}
+
+export interface FormProps extends Pick<
+    AutofillInputs,
+    "application" | "draft" | "update" | "answers" | "details" | "busy" | "loading" | "run"
+> {
+    autofilling: boolean;
     openDetails(): void;
 }
 
-export type DraftCache = Map<number, PanelDraft>;
-export type UpdateDraft = (patch: Partial<PanelDraft>) => void;
+export type DraftCache = Map<number, ApplicationDraft>;
+export type UpdateDraft = (patch: Partial<ApplicationDraft>) => void;
 
-function empty(key: string, jobId?: string): PanelDraft {
+function empty(key: string, jobId?: string): ApplicationDraft {
     return { key, jobId, edits: {}, rows: {}, remember: {}, memory: {}, matches: {} };
 }
-// The parent keys the panel by document and URL. Keep only the latest
+// The parent keys the controller by document and URL. Keep only the latest
 // committed draft for each tab, including unsaved scope and model decisions.
-export function usePanelDraft(cache: DraftCache, tabId: number, key: string, jobId?: string) {
+export function useApplicationDraft(cache: DraftCache, tabId: number, key: string, jobId?: string) {
     const [draft, set] = useState(() => {
         const prior = cache.get(tabId);
         return prior?.key === key ? prior : empty(key, jobId);

@@ -5,6 +5,7 @@
  * @description Index
  */
 
+import type { ApplicationAction, ApplicationIndicator } from "@get-hired/browser-core";
 import { contextBridge, ipcRenderer } from "electron";
 import { snapshots, type Commands, type DesktopBridge, type Events, type Requests } from "../shared/ipc.ts";
 
@@ -43,6 +44,9 @@ const bridge: DesktopBridge = {
     aiSettings: {
         usage: (since) => invoke("ai:usage", since),
         read: () => invoke("ai:settings", { action: "read" }),
+        retry: () => invoke("ai:settings", { action: "retry" }),
+        useForSession: (input) => invoke("ai:settings", { action: "session", input }),
+        endSession: () => invoke("ai:settings", { action: "endSession" }),
         save: (input) => invoke("ai:settings", { action: "save", input }),
         remove: () => invoke("ai:settings", { action: "remove" }),
     },
@@ -72,12 +76,14 @@ const bridge: DesktopBridge = {
         discardImport: (id) => invoke("resume:discard", id),
         confirmImport: (decision) => invoke("resume:confirm", decision),
         answers: (change) => invoke("career:answers", change),
-        readDetails: (legacy) => invoke("career:read-details", legacy),
+        readDetails: () => invoke("career:read-details"),
         saveDetails: (details) => invoke("career:save-details", details),
         read: () => invoke("career:read"),
         update: (request) => invoke("career:update", request),
     },
     browser: {
+        present: (pageId, view) => void send("application:present", pageId, view),
+        onApplicationAction: subscribe("application:action"),
         updates: subscribe("updates:state"),
         update: (command) => void send("updates:command", command),
         observe: subscribe("browser:page"),
@@ -99,6 +105,20 @@ const bridge: DesktopBridge = {
     },
 };
 
-for (const [name, api] of Object.entries(bridge)) {
-    contextBridge.exposeInMainWorld(name, api);
+if (process.argv.includes("--application-indicator")) {
+    // This isolated local view never receives the workspace bridge.
+    contextBridge.exposeInMainWorld("indicator", {
+        listen(listener: (state: ApplicationIndicator | null, revision: number) => void) {
+            ipcRenderer.on(
+                "indicator:state",
+                (_event, state: ApplicationIndicator | null, revision: number) => void listener(state, revision),
+            );
+            ipcRenderer.send("indicator:ready");
+        },
+        act: (revision: number, action: ApplicationAction) => void ipcRenderer.send("indicator:act", revision, action),
+    });
+} else {
+    for (const [name, api] of Object.entries(bridge)) {
+        contextBridge.exposeInMainWorld(name, api);
+    }
 }

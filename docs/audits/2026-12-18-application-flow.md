@@ -23,7 +23,7 @@ Inspected the current Get Hired desktop worktree on macOS. Read public jobs and 
 
 - **Class** `defect`
 - **Severity and confidence** P2, high confidence.
-- **Evidence** Reach step two in the [numbered fixture](../../scripts/testing/fixture.cjs#L65). Add a visible required PDF input labelled Academic transcript. [File inspection](../../apps/desktop/src/main/controls/files.ts#L66) handles a limited set of document types. [The scanner](../../apps/desktop/src/main/controls.ts#L125) skips further checks. The [final flag](../../apps/desktop/src/main/controls/step.ts#L235) identifies a submit action and [the summary](../../packages-ui/workspace/src/application/step-summary.tsx#L87) treats an empty review list as ready.
+- **Evidence** Reach step two in the numbered fixture. Add a visible required PDF input labelled Academic transcript. [File inspection](../../apps/desktop/src/main/controls/files.ts#L66) handles a limited set of document types. [The scanner](../../apps/desktop/src/main/controls.ts#L125) skips further checks. The [final flag](../../apps/desktop/src/main/controls/step.ts#L235) identifies a submit action and [the summary](../../packages-ui/workspace/src/application/step-summary.tsx#L87) treats an empty review list as ready.
 - **Decision boundary** Unknown document slots require manual attachment. No resume or cover letter should be substituted.
 - **Behavior and impact** With a blank optional URL the panel reported only optional work. Removing the URL produced “2 / 2 complete” and “Ready for review” while the transcript still matched `:invalid` and the scan returned zero pending fields.
 - **Remediation** Surface unsupported required uploads as site-only tasks. Suppress readiness while a visible required control remains invalid. Verify the transcript stays empty, the panel names it and a valid manual attachment clears the blocker without changing either generated PDF.
@@ -44,7 +44,7 @@ optional blank profile links while preserving required fields, pending edits
 and manual submission. The [review panel](../../packages-ui/workspace/src/application/field.tsx)
 offers Show on site for unverified fields in both layouts. It checks the
 current control identity before scrolling and focusing. File inputs remain
-manual. The isolated [desktop scenario](../../scripts/testing/forms.ts)
+manual. The isolated desktop scenario
 verified focus on a rejected State selection. Authenticated Workday steps
 remain outside this fixture.
 

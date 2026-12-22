@@ -112,6 +112,18 @@ export function createLabels(platform: string | undefined) {
                 return prompt.replace(/\s+/g, " ");
             }
         }
+        // Workday appends the selected value to a list button's aria-label.
+        // Keep the question stable while verifying the changed value separately.
+        if (platform === "Workday" && node.matches("button[type=button][aria-haspopup=listbox]")) {
+            const announcement = node
+                .getAttribute("aria-label")
+                ?.trim()
+                .replace(/ Required$/, "");
+            const suffix = " " + node.innerText.trim();
+            if (announcement?.endsWith(suffix) && announcement.length > suffix.length) {
+                return announcement.slice(0, -suffix.length).trim();
+            }
+        }
         const title = wrapper?.querySelector<HTMLElement>(
             ".application-label,.ashby-application-form-question-title",
         )?.innerText;

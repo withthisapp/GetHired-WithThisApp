@@ -10,17 +10,15 @@ import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
 import type { Scan } from "./state.ts";
 
-type Snapshot = { scan: Scan; version: number | undefined; invalidated?: boolean } | "error" | undefined;
+type Snapshot =
+    { scan?: Scan | undefined; version?: number | undefined; invalidated?: boolean; error?: boolean } | undefined;
 
 // Keep the preview mounted during a rescan, but never act on the previous page version.
 export function scanStatus(snapshot: Snapshot, version: number | undefined, paused: boolean) {
-    if (!snapshot || snapshot === "error") {
-        return { scan: undefined, scanError: snapshot === "error", fresh: false };
-    }
     return {
-        scan: snapshot.scan,
-        scanError: false,
-        fresh: !paused && !snapshot.invalidated && snapshot.version === version,
+        scan: snapshot?.scan,
+        scanError: !!snapshot?.error,
+        fresh: !!snapshot?.scan && !paused && !snapshot.error && !snapshot.invalidated && snapshot.version === version,
     };
 }
 
@@ -41,7 +39,7 @@ export function useScan({
 }) {
     const [snapshot, setSnapshot] = useState<Snapshot>();
     function invalidate() {
-        setSnapshot((previous) => (previous && previous !== "error" ? { ...previous, invalidated: true } : previous));
+        setSnapshot((previous) => (previous && !previous.invalidated ? { ...previous, invalidated: true } : previous));
     }
     useEffect(() => {
         if (paused) {
@@ -64,7 +62,7 @@ export function useScan({
             }
 
             if (result?.kind !== "fields") {
-                setSnapshot("error");
+                setSnapshot((previous) => ({ ...previous, error: true }));
                 return;
             }
             if (result.conflicts) {
@@ -84,5 +82,10 @@ export function useScan({
         };
     }, [assistant, paused, version, refreshDetails, refreshAnswers, report]);
 
-    return { ...scanStatus(snapshot, version, paused), invalidate };
+    return {
+        ...scanStatus(snapshot, version, paused),
+        // Background observation changes write eligibility, not the last confirmed display.
+        checking: !!snapshot?.invalidated,
+        invalidate,
+    };
 }

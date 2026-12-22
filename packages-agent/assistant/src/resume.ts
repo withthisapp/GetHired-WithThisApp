@@ -53,11 +53,7 @@ function matchingSkills(profile: CareerProfile, text: string) {
     const lower = text.toLowerCase();
     return new Set(
         profile.tags
-            .filter(
-                (t) =>
-                    t.type !== "unclassified" &&
-                    [t.name, ...t.aliases, t.name.split(/\s+[（(]/)[0]!].some((n) => mentions(lower, n)),
-            )
+            .filter((t) => [t.name, ...t.aliases, t.name.split(/\s+[（(]/)[0]!].some((n) => mentions(lower, n)))
             .map((t) => t.id),
     );
 }
@@ -173,9 +169,7 @@ export function tailor(
             }
         }
     }
-    selection.skills = [...skills]
-        .filter((id) => profile.tags.some((t) => t.id === id && t.type !== "unclassified"))
-        .slice(0, limits.skills);
+    selection.skills = [...skills].filter((id) => profile.tags.some((t) => t.id === id)).slice(0, limits.skills);
     const groups: string[] = [];
     for (const kind of ["work", "project"]) {
         const rows = entries

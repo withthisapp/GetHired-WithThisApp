@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"
+        />
+        <title>Application progress</title>
+    </head>
+    <body>
+        <main aria-label="Application progress">
+            <header>
+                <button
+                    id="summary"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="answers"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
+                        <path d="m10 3 2.6 7L20 13l-7.4 2.6L10 23l-2.6-7.4L1 13l6.4-3L10 3ZM19 1v6m-3-3h6" />
+                    </svg>
+                    <span
+                        aria-live="polite"
+                        aria-atomic="true"
+                        ><span id="title"></span><strong id="detail"></strong
+                    ></span>
+                </button>
+                <button
+                    id="task"
+                    type="button"
+                    hidden
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
+                        <path id="symbol" />
+                    </svg>
+                </button>
+                <button
+                    id="details"
+                    type="button"
+                    aria-label="Application details and resume"
+                    title="Application details and resume"
+                    hidden
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M5 12h.2m6.7 0h.2m6.7 0h.2"
+                            stroke-width="3.5"
+                        />
+                    </svg>
+                </button>
+                <button
+                    id="collapse"
+                    type="button"
+                    aria-label="Minimize"
+                    title="Minimize"
+                    hidden
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
+                        <path d="m6 6 12 12M6 18 18 6" />
+                    </svg>
+                </button>
+            </header>
+            <form
+                id="answers"
+                autocomplete="off"
+                hidden
+            >
+                <div id="questions"></div>
+                <p
+                    id="message"
+                    role="status"
+                    hidden
+                ></p>
+                <footer>
+                    <button
+                        id="fill"
+                        type="submit"
+                        disabled
+                    >
+                        Fill &amp; continue
+                    </button>
+                </footer>
+            </form>
+        </main>
+        <script
+            type="module"
+            src="./src/renderer/indicator.ts"
+        ></script>
+    </body>
+</html>

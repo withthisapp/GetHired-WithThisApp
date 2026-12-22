@@ -28,7 +28,7 @@ const order = Object.keys(sectionNames) as Section[];
 export const designSchema = z.strictObject({
     template: z.enum(["Classic", "Modern", "Compact"]),
     paper: z.enum(["Letter", "A4"]),
-    font: z.enum(["XCharter", "Heros", "Termes", "Pagella", "Times New Roman", "Georgia", "Arial", "Helvetica"]),
+    font: z.enum(["XCharter", "Heros", "Termes", "Pagella"]),
     size: z.number().min(9).max(13).multipleOf(0.5),
     margin: z.number().min(0.3).max(1),
     density: z.enum(["Roomy", "Standard", "Tight"]),
@@ -71,12 +71,12 @@ export const preferenceSchema = z.strictObject({
     paper: designSchema.shape.paper,
     optimize: z.boolean(),
     prepare: z.boolean(),
-    applyOnOpen: z.boolean().default(true),
+    applyOnOpen: z.boolean(),
     autoStart: z.boolean().optional(),
     autoNext: z.boolean().optional(),
     upload: z.boolean().optional(),
-    learn: z.boolean().default(true),
-    reuse: z.boolean().default(true),
+    learn: z.boolean(),
+    reuse: z.boolean(),
     answerContext: z.string().max(2000).optional(),
 });
 export type Preferences = z.infer<typeof preferenceSchema>;
@@ -86,6 +86,9 @@ export const defaults = preferenceSchema.parse({
     paper: "Letter",
     optimize: true,
     prepare: false,
+    learn: true,
+    reuse: true,
+    applyOnOpen: true,
 });
 
 const ids = z
@@ -165,7 +168,7 @@ export function newVersion(profile: CareerProfile, preferences = defaults): Resu
             highlights: highlights.map((f) => f.id),
             compactSkills: true,
             skills: profile.tags
-                .filter((t) => t.category && t.type !== "unclassified")
+                .filter((t) => t.category)
                 .slice(0, limits.skills)
                 .map((t) => t.id),
             header: [
@@ -205,7 +208,7 @@ export function refreshVersion(v: ResumeVersion, profile: CareerProfile): Resume
         revision: profile.revision,
         entries,
         highlights: v.highlights.filter((id) => facts.has(id)),
-        skills: v.skills.filter((id) => profile.tags.some((t) => t.id === id && t.type !== "unclassified")),
+        skills: v.skills.filter((id) => profile.tags.some((t) => t.id === id)),
     };
 }
 
@@ -266,7 +269,6 @@ export function compose(version: ResumeVersion, profile: CareerProfile, details:
                   technology: "Technologies",
                   skill: "Skills",
                   competency: "Competencies",
-                  unclassified: "Other",
               }[tag.type];
         skills.set(category, [...(skills.get(category) ?? []), tag.name]);
     }

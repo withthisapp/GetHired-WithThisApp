@@ -48,8 +48,9 @@ Closing the app alone does not install a downloaded update. Development,
 local packages and manual CI previews do not check the release feed.
 
 Before installation and on first launch of a different packaged version,
-the desktop checks existing databases and rehearses versioned migrations
-on disposable copies. The newest complete SQLite snapshot replaces the
+the desktop checks database integrity and requires the current career and
+operations schema versions. It stops before replacing a backup if a check
+fails. The newest complete SQLite snapshot replaces the
 previous one under `update-backups` in the production profile. It includes
 career, operations, preferences and account databases when present. Protect
 it like the original profile. Deleted records can remain in that snapshot
@@ -57,7 +58,7 @@ until the next successful backup. That rotation also removes unfinished
 copies left by interrupted upgrades. Browser sessions and `openai.enc` remain
 in place, outside the snapshot. If the check fails, close the app, keep
 the original files and backup together, and check disk space and permissions
-before retrying. Avoid opening upgraded data in an older version.
+before retrying. If the schema is unsupported, keep the original data and use the matching app version.
 
 ## Brand
 
@@ -81,7 +82,7 @@ in the toolbar. Choose the email option on the website first if it offers a
 choice of identity providers. For a recognized form, choose **Add account**,
 check the exact site and email, then save the account locally. Registration
 offers a password generator. Saving does not create a remote account.
-On a Workday application, the account panel opens when sign-in blocks
+On a Workday application, use the account button in the toolbar when sign-in blocks
 the form. With a profile email and no matching password account, choose
 **Generate password & fill** to save new credentials on this device and
 fill the registration fields. Review the site and email first. The app
@@ -94,7 +95,7 @@ on the site. The assistant resumes when it recognizes the application.
 
 **Fill sign-in** fills empty controls for your review. Automatic sign-in is
 off by default. Enabling it can immediately submit a recognized login, even
-with the panel closed. It requires a focused app, the active HTTPS document
+with account details closed. It requires a focused app, the active HTTPS document
 and a matching site. Only one account per site can be enabled. Get Hired
 attempts it at most once per site per app session. It checks for a dedicated
 sign-in button and a matching POST target, with a narrow exception for
@@ -121,13 +122,16 @@ assistance runs separately from agent tools. It sends no credentials to AI.
 
 ## AI settings
 
-Choose **Settings** in the sidebar to save your own OpenAI API key (BYOK).
+Choose **Settings** in the sidebar to use your own OpenAI API key (BYOK).
 Get Hired uses GPT-6.2 Sol with medium reasoning effort for agent tools,
 job analysis and writing. GPT-6 Luna handles classification and ranking. Saving a key does
 not contact OpenAI. Assistant requests use your OpenAI account and may incur
 charges. Access to both models and the Decisions API is required for the
 full workflow.
 
+- Choose **Use until quit** to use a key in memory without accessing system
+  key storage. **Clear session key** or quitting restores the previous saved
+  state. A session key never replaces a saved key.
 - Use **Save key** to save the first key and **Replace key** to change it.
   Keys from earlier builds remain usable. Any previous model selection is
   ignored and discarded on the next key replacement.
@@ -137,9 +141,12 @@ full workflow.
   [safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage)
   and writes `openai.enc` under Electron's `userData` directory. The settings
   bridge returns only the status. Job sites have no access to it.
-- If secure storage is unavailable, saving is disabled. Unlock the system key
-  store and retry. If the file cannot be decrypted, retry or remove it before
-  configuring another key. Career data and browser sessions are separate.
+- Opening Settings checks whether a key is saved. It does not unlock the key.
+  With no saved key, local filling skips secure storage entirely. When AI
+  needs a saved key, simultaneous tasks share an unlock attempt. If access
+  fails, automatic requests stop trying until you choose **Retry** in Settings,
+  replace the key or remove it. Saving requires secure storage.
+  Career data and browser sessions are separate.
 
 ### AI usage
 
@@ -164,65 +171,90 @@ count toward requests. Check your OpenAI account for actual charges.
 
 ## Application assistant
 
-The toolbar follows the current task. Open **Prepare resume** or **Resume
-ready** for the posting, measured page count, resume preview, requirements
-and work history. **Review & fill** opens the application step, including
-a recognized dialog over a job posting. On other sites open **Assistant**
-and choose **Review form** or **Job & resume** manually. **Applied** reflects
-a confirmation on the page. Verify it on the site.
+Open a supported application in the active browser tab. Get Hired checks
+the form and starts work when it can verify the job. The small indicator
+above the site shows progress and the remaining questions. It runs in a
+separate desktop view, so the site keeps its full width. Application
+dialogs take priority over the posting behind them.
 
-The active tab opens the panel automatically for a recognized posting or
-application. A form takes priority over a posting behind it. Close the
-panel to keep it hidden during page updates.
-A new posting or an application dialog can open it again. Closing the panel
-preserves unsent edits, answer save choices, field matches and job text
-in memory for the same document and URL. Replaced controls are checked
-again. A new document, tab closure or restart can discard drafts. On narrow windows the panel covers the
-right edge of the site. Close it to reveal the full page.
+- Expand **4 left** or another remaining count to see all required and
+  unverified questions in page order. Enter one or several answers and
+  choose **Save & fill** or **Fill answers**. On Workday, expanding the
+  list can briefly open eligible menus to read their choices. No option
+  is selected until you fill it. Use **↗** to find a field on the site.
+  Files, sensitive questions and uncertain writes stay on the site or
+  in application details. File inputs are never clicked or focused.
+- **Remember** stores eligible answers locally after the site accepts
+  each one. Clear it for a one-time answer. For application sources,
+  **Set as default** starts unchecked. Existing saved values cannot be
+  replaced here. Change them in **My details**. Turning off learning
+  hides the save options. Automatic reuse follows your existing preferences.
+- Press Escape to minimize while checking the same page. Unsaved answers
+  stay in the indicator for the current controls and clear when you leave the
+  document. After filling, an active session checks the page again. It can
+  continue to the next numbered step if permitted. Paused sessions stay paused.
+- Choose **…** for application details, resume preview, draft review and
+  manual controls. Closing details returns to the same page. Collapsing
+  the indicator or closing details leaves autofill running.
+- Expand the indicator for **Pause autofill**, or use **Stop** in details.
+  Pause stops future writes. Retry checks the current page for failed or
+  untouched work while retaining completed tasks and the field limit.
+  A write without a clear result requires review on the site. The site may
+  save answers and files immediately. Model requests can incur charges.
+  Only you can submit the application.
 
-**Fill applications when I open a job** is on by default, including for
-existing profiles without a saved choice. To turn it off, uncheck it in
-**Career profile → Resume preferences** and save. A saved off setting
-stays off. On Workday, Greenhouse, Lever and Ashby, the active panel can
-open a verified same-job application
-link or start on a recognized form with a matching job. It prepares
-materials, fills eligible fields, attaches both PDFs to separate empty
-inputs and advances completed numbered steps. **Draft for review** still
-pauses before attaching the cover letter. Only you can submit.
+**Fill applications when I open a job** is on by default. Turn it off in
+**Career profile → Resume preferences** and save to keep it off. The
+independent form settings still apply. On Workday, Greenhouse, Lever and
+Ashby, the combined setting can follow a verified application link for
+the same job and advance completed numbered steps. Going back leaves the
+posting open. Previously applied jobs, missing job context, embedded forms
+and ambiguous links can require manual review.
 
-Sites can receive personal information and files immediately. Model
-requests can incur charges. Close the panel or choose **Stop** to
-stop future writes. Going back leaves the posting open. Previously applied
-jobs, missing job context, embedded forms and ambiguous links can require
-manual review. The individual form settings remain available independently.
+Get Hired works from empty controls on the current step. It can fill contact
+details while preparing a tailored resume for an empty PDF input. A
+dedicated cover letter text area or PDF input can trigger a letter based
+on the job and confirmed experience. **Draft for review** keeps it local
+until you approve it. **Skip** leaves the letter to you. A skipped letter
+alone starts no plan or application record. Required questions take
+priority over optional letter drafting. Additional information boxes
+follow their own setting. The assistant rechecks the site after changes
+and skips pending edits. A current draft for the same job, profile revision
+and writing context can be reused without unlocking a key.
 
-For a manual start, choose **Fill and attach PDFs** on a supported posting or a form with a
-selected job. This starts autofill and authorizes resume and cover letter
-uploads for that application. The website may receive fields and files
-immediately. The assistant checks for separate, unambiguous empty PDF
-inputs. It generates a cover letter when it finds a suitable slot. A
-draft-for-review preference still requires confirmation. The shortcut
-leaves saved settings unchanged. **Start autofill** uses your usual
-upload preferences.
+A selected PDF still needs an upload check on the site. A confirmed receipt
+requires a positive signal from that file control. Lever confirms resume
+parsing separately. File selection and parsing never indicate submission.
 
-The panel shows the current activity, required progress and attachment status.
-Required questions appear first. Enter several answers and choose **Confirm & fill**
-to apply the edited required answers together. Expand **Optional** for other
-questions or **Work authorization preferences** to manage reusable answers.
-**Show on site** locates the live control without clicking it. For an unverified
-answer it tries to focus the live control or an available choice in its group.
-The panel reports whether focus moved or only the field was highlighted.
-File inputs are never focused by this action. Complete
-acknowledgements and unsupported attachments there. Review the application
-and attachments on the site before submitting it yourself.
+On a posting, open **Prepare resume** or **Resume ready** for the job,
+measured page count, resume preview, requirements and work history.
+On other sites, open **Assistant** and choose **Review form** or
+**Job & resume** manually. **Applied** reflects a confirmation on the
+page. Verify it on the site.
+
+For a manual start, choose **Start autofill** to use your saved settings.
+**Fill and attach PDFs** authorizes resume and cover letter handling for
+one application without changing the saved settings. Letter review and
+skip choices still apply.
+
+Application details keep confirmed progress and questions visible during
+background checks. Only a current scan can start the next action.
+**Required first** puts required and unverified questions above **Optional**.
+Use **Review questions** for a filtered list. Enter several answers and
+choose **Confirm & fill** to apply edited required answers together.
+Expand **Optional** for other questions or **Work authorization preferences**
+to manage reusable answers. **Show on site** returns to the live field.
+Unsent edits stay in memory for the same document and URL. A new document,
+tab closure or restart can discard drafts. Complete acknowledgements and
+unsupported attachments on the site. Review all answers and files before
+submitting.
 
 Both start options on a supported job posting can follow a
 visible same-site link to that job's application. Workday's **Apply Manually**
 link can lead directly to a guest form. A header sign-in button alone does
-not require an account. With automatic application enabled and a model key
-available, Get Hired starts preparing the resume from the verified Workday
-posting before navigating to the account screen. If login or verification blocks the form, complete
-it on the site. Autofill does not choose a login method or create accounts.
+not require an account. Get Hired keeps the verified Workday job available across
+the account screen. If login or verification blocks the form, complete
+it on the site. The default mode waits for the document fields to appear. Autofill does not choose a login method or create accounts.
 
 A selected job follows application and sign-in steps, including a new tab
 opened from the job. Entering a new address starts a separate workflow.
@@ -233,9 +265,11 @@ Check the displayed frame host. Nested frames, multiple candidates, redirects,
 unrecognized controls and localized layouts can require manual entry.
 When you open a Lever or Ashby application directly without a known job,
 the assistant can read the matching public posting on the same origin.
-It sends no credentials or referrer, refuses redirects and checks that the
-posting links back to the exact form. Sites that require JavaScript or
-sign-in for this content may still need a manual selection.
+It sends no credentials or referrer and refuses redirects. It checks for a
+link from the public page back to this form. On client-rendered Ashby pages
+without that link, it can verify one public job listing against the job ID,
+visible tabs, active application tab, heading, title and employer.
+An ambiguous match or sign-in gate can require a manual selection.
 Check the job selection before filling and choose another package if needed.
 
 ### Resume preferences and automatic preparation
@@ -250,7 +284,7 @@ their original selection. Open **Edit tailored resume** to adjust one.
 
 Background preparation under **More options → Prepare applications automatically** is off by default. Enabling it allows
 Get Hired to send detected job descriptions and confirmed evidence to OpenAI
-on loaded tabs, even when another tab is active or the panel is closed. Each new analysis can cost
+on loaded tabs, even when another tab is active or application details are closed. Each new analysis can cost
 up to four requests. Detection checks the visible title and description on
 supported layouts on LinkedIn, Indeed, Greenhouse, Workday, Lever, Ashby and
 SmartRecruiters. It waits for a stable posting. The reader can combine
@@ -352,7 +386,7 @@ original screen to review the input and start again.
 
 **My details** and **Career profile** share an application profile in the
 local `contact_details` record. Only selected contact fields go on resumes.
-The profile supports address, dialing country, links, intended work location,
+The profile supports address, dialing country, phone device type, links, intended work location,
 availability, application source and work preferences. Explicit values take
 priority over a single current role and full years from overlapping work
 periods. A recognized LinkedIn, Indeed or GitHub referrer or source parameter takes
@@ -373,10 +407,10 @@ location. Confirm the choice before filling that field.
 In **My details → Automatic answers**, set only the answers you want to
 reuse. Automatic reuse must also be on in Resume preferences. These rules
 are stored in the local details record without additional encryption.
-Review profile matches in the application panel before submitting.
+Review profile matches in application details before submitting.
 
 With automatic memory enabled, the first matching question can offer
-**Save rule & fill** directly in the panel. Check the scope and answer,
+**Save rule & fill** in application details. Check the scope and answer,
 or choose **Answer once instead**. A new rule is saved only after the
 site accepts the value. Existing, expired or conflicting rules need review
 in **My details**. Pay rules default to a 90-day validity period that you
@@ -409,14 +443,13 @@ the Yes or No answer. Setting one limit leaves the other unchanged.
 - **Voluntary disclosures** start blank. Enter an exact answer to share
   it with matching supported fields. Clear the answer to stop sharing.
   Consent, certifications and restrictive agreements stay manual.
-- **Sol writing** defaults to skipping cover letters outside the combined
-  mode and the one-job PDF shortcut. It also skips optional additional
-  information. Choose a draft for review or automatic PDF attachment for a
-  single supported empty cover letter input. This choice is independent of
-  resume upload. The preview uses the draft for the current job and writing
-  preferences. If those change, review the new draft before attaching it.
-  Sol uses the job and confirmed evidence. Files can reach
-  employers as soon as they are attached.
+- **Sol writing** uses application settings by default. Combined mode and
+  the one-job PDF shortcut include a requested cover letter. Other modes
+  skip it by default. You can choose **Skip**, **Draft for review** or
+  **Fill text or attach PDF** independently of resume upload. A single
+  dedicated empty input is required. Review a new draft when the job or
+  writing preferences change. Optional additional information stays off
+  until enabled.
 
 For a prepared job, Luna can check public eligibility, compensation,
 employer and workplace questions in batches of eight. This sends the
@@ -464,8 +497,9 @@ LinkedIn**. Duplicate matches require review. If there is no exact match,
 Luna can map public categories. The app checks the selected ID and label.
 Autofill considers resume upload once per step. An upload that only shows
 progress or loses its file input without a receipt needs site review.
-A local file selection does not verify a completed server upload. Retry a
-missing attachment from the form panel. If Sol selects no resume content,
+**Selected** means the file is present in the form. **Confirmed** requires
+an explicit site success message. Check uploads that have no receipt. Retry a
+missing attachment from application details. If Sol selects no resume content,
 review your profile and choose **Attach profile resume PDF** to use it.
 
 Workday, Lever and Ashby application paths can recover the posting from
@@ -474,18 +508,19 @@ reuses saved answers for the same job, profile revision, question, length
 limit and writing context. Repeated previews and attachments reuse up to
 12 recent PDFs in the same window when the rendered content matches.
 
-The panel counts detected controls on the current step, including occupied
+The form summary counts detected controls on the current step, including occupied
 ones. It tracks resume attachment separately from preparation and lists Sol
 answers for the selected job. Filter remaining questions by required status,
-questions you can answer here or controls that require the site. **Apply my
-answers** writes edited ordinary answers in order and stops on failure.
+questions you can answer here or controls that require the site. In the full
+list, **Apply my answers** writes edited ordinary answers in order and stops
+on failure.
 A rejected or unverifiable choice needs review. The app cannot validate
 server-side acceptance.
 
 ### Application preferences
 
 With multiple fields left, **Needs your input** filters the list to
-questions you can answer in the panel, with required items first. Luna can classify an ordinary
+questions you can answer in application details, with required items first. Luna can classify an ordinary
 question as a fact, general or temporary preference, company preference or
 job-specific request. Luna also identifies conditional follow-ups, suggests
 a reuse scope and selects a review interval. Conditional questions require
@@ -493,7 +528,7 @@ your input and stay out of automatic memory. Low-confidence
 ordinary suggestions ask for your answer. Sensitive or rejected mappings
 remain subject to local restrictions.
 
-Automatic memory is on by default. When you edit an answer in the panel,
+Automatic memory is on by default. When you edit an answer in application details,
 **Remember this answer** shows the selected scope. Ordinary facts and
 preferences default to **Across jobs**. Recognized personal fields update
 **My details**. Employer and workplace preferences use the company and
@@ -522,7 +557,7 @@ ISO start date is stale regardless of that limit. Expiration prompts for
 a current answer on the next relevant form. An expired or disputed match
 blocks automatic reuse, including fallback to broader answers.
 
-While **Review & fill** is open on an application, learning also observes
+While the application is active, enabled learning also observes
 committed edits in supported native text fields, dropdowns and radio groups.
 History rows, custom widgets and protected fields are excluded. An edit can
 fill a missing contact detail. A different contact value leaves the original
@@ -570,7 +605,7 @@ options to public categories. The saved choice stays local.
 Open a supported posting to start. The assistant carries the detected job
 into the form and reuses its resume and cached answers when possible.
 **View resume** opens the preview and export controls. In manual mode,
-check the selected job in **Review & fill** and choose **Start autofill**.
+check the selected job in application details and choose **Start autofill**.
 
 **Career profile → Resume preferences → More options** contains independent
 settings. Learning and reuse default to on. Individual start, upload and
@@ -578,7 +613,7 @@ navigation switches default to off. The default combined mode allows all
 three for recognized jobs on the four boards. Turning it off leaves those
 independent settings in effect.
 
-- Start autofill when the active panel recognizes a Workday, Greenhouse,
+- Start autofill when the active tab recognizes a Workday, Greenhouse,
   Lever or Ashby application. This can start paid model requests. Generic
   forms still require a manual start.
 - Attach the generated PDF to a single empty resume input accepting PDF.
@@ -586,27 +621,40 @@ independent settings in effect.
   and current defaults. A failed job analysis does not upload a substitute.
 - Continue after a two-second pause on a clearly numbered intermediate step
   with a single supported next button. Empty optional profile links such as
-  a portfolio URL can be skipped. Pending edits, invalid controls and other
+  a portfolio URL can be skipped. Workday can also skip a blank optional
+  second address line or phone extension. Pending edits, invalid controls and other
   unanswered fields prevent automatic navigation. Review, ambiguous and
   submit controls require manual action.
-- Remember ordinary panel answers and supported site edits locally.
+- Remember ordinary answers and supported site edits locally.
 - Reuse matching saved answers that do not require confirmation.
 
 **Context for Sol answers** adds tone and emphasis to draft requests.
 Keep personal information out of this setting. The answer cache accounts
 for changes to this context and the field character limit.
 
-With the form panel open, autofill follows recognized steps in the same tab
+Autofill follows recognized steps in the same tab
 on the same origin for this job, considering up to 100 fields per run.
 Steps can omit the job identifier. A different known identifier ends the
 run even if neither job has saved materials.
 Moving between the main page and an embedded form or changing the frame
 host pauses autofill. Check the destination before starting it again.
-Choose **Stop** or close the panel to stop future writes. Saving a country
+Pause autofill or choose **Stop** to stop future writes. Saving a country
 preference can finish locally after you stop. Check any fields already filled.
 Job and answer tasks already started can finish in Background tasks. If no job is
 available, autofill uses your profile without job context.
 You can also choose a saved job or paste a description in **Job & resume**.
+
+The assistant skips your pending edits and starts with confirmed contact
+details while job materials are being prepared. It reads the form again after
+these writes, a history expansion or a resume upload. It checks saved answers
+and profile rules before matching up to eight remaining fields at a time.
+The assistant rechecks the page between menu choices and drafted answers.
+If a control disappears before a write starts, the assistant can reconsider
+its replacement once. Pausing during a batch leaves untouched controls eligible
+when you resume. A write without confirmation needs review. On Greenhouse,
+choosing **Enter manually** for a cover letter directs autofill to the visible
+editor. Switching input methods does not send the same letter twice. The assistant
+waits for a fresh check before advancing and never submits the application.
 
 For a single, clearly identified application form on a supported board,
 the desktop can confirm the fill step without a Luna request. This requires
@@ -623,13 +671,12 @@ and types. Step planning excludes form values, protected questions and credentia
 Luna checks page stage and navigation intent separately. For a detected posting
 with a source URL, the evidence ranking request also checks that the extracted
 text describes a single role before Sol prepares materials.
-The app reuses approved fill decisions in the same document as fields are
-completed or country and region selectors reveal their dependent fields.
+The app narrows an approved step as it completes fields and uploads in the
+same document. Country and region selectors may reveal dependent fields.
 New questions and changes to the stage, job, login or final controls can
 require another decision. The app rechecks live controls after each
-model request. Uncertain decisions
-pause the action. Without an unlocked key, local matching and supported
-navigation remain available. Model calls can incur charges.
+model request. Uncertain decisions pause the action. Without an unlocked
+key, local matching and supported navigation remain available. Model calls can incur charges.
 
 Autofill uses the matching, skill and drafting actions below. Each new job
 or answer can use up to four paid OpenAI requests. Each batch of up to
@@ -638,8 +685,8 @@ and, when applicable, a separate comparison request. Sol reviews proposed
 equivalences. A skills menu can use up to three requests. Only accepted open career questions go to
 Sol for automatic drafting with the field length limit, confirmed experience
 and available job description. Basic contact fields can fill while the job
-is being analyzed. The panel lists remaining empty fields after each pass.
-Missing evidence, unsupported answers, pending saves and panel edits need
+is being analyzed. Application details list remaining empty fields after each pass.
+Missing evidence, unsupported answers, pending saves and unsent edits need
 individual review. Sites can save changes and files immediately. Review
 all answers and submit the application yourself.
 
@@ -649,8 +696,10 @@ failed requests started by that work, excluding cache hits, shared tasks
 already in progress and opening the application. The verified rate is the
 fraction of attempted field writes confirmed by the site. The review rate
 counts the remaining fields among those considered, including optional
-and manually edited fields. Both exclude files. These session totals are
-held in memory. Completed batches also show Luna requests, reported input
+and reviewed fields. Confirmed pasted letters count as text writes. Both
+rates exclude files. A local-only notice remains in details while the
+indicator continues to show remaining items and pause controls. Session
+totals are held in memory. Completed batches also show Luna requests, reported input
 tokens, cache reads and writes, estimated USD and cost per verified field.
 If any Luna call lacks a price or usage data, the cost is unavailable.
 **Settings → AI usage** keeps the device-wide request history, including
@@ -764,7 +813,7 @@ Use **Job & resume** to paste a job description or select **Use page text**.
 The latter imports the selection or extracts page text locally. Check that
 only the intended job description is present before choosing **Analyze job**.
 Review quoted requirements, supporting bullets and questions about gaps.
-The panel counts required criteria backed by selected highlights separately
+The job summary counts required criteria backed by selected highlights separately
 from evidence left out of the resume. **Review evidence and impact** shows
 the original statements, their relevance and any exact outcome excerpts.
 Core experience comes first. Supporting highlights need a quoted requirement
@@ -1090,16 +1139,13 @@ Existing SQLite details take precedence on retry. Contact edits leave the
 resume evidence revision unchanged. Keep `career.sqlite` with your personal
 backups. Usage history and the encrypted API key are separate.
 
-SQLite upgrades earlier JSON and relational profiles in one transaction.
-`work_experiences`, `projects`, `education` and `certifications` store separate
-entry types. Each row in `highlights` belongs to one job or one project.
-`highlight_tags` links it to the shared tag library. Older entries without
-an organization become projects. Others start as work because older records
-do not indicate the section. Change the **Section** field when editing the record.
-The app validates the migrated profile and foreign keys before committing. Earlier keywords appear under **Unclassified** in the library.
-Assigning a type once updates all associated bullets. Older fixed categories
-create no tags. Migration preserves the text, sources and reviews. Earlier
-builds cannot read the new format.
+The app creates the complete career schema (v11) and operations schema (v4)
+only in empty databases. It rejects other versions without rewriting data.
+Work, projects, education and certifications have explicit sections.
+Each highlight belongs to one job or project. Shared tags require a type.
+Saved resume settings must include all three application and answer preferences.
+Use XCharter, Heros, Termes or Pagella for resume drafts. Encrypted settings
+store the API key alone. Unsupported files remain locked.
 
 ## Browse jobs
 
@@ -1180,7 +1226,7 @@ startup budget.
 The shell keeps navigation, page observation, draft state and task
 subscriptions available. Settings, background tasks, the career workspace,
 resume editor and import review load on first use. Recognizing an application,
-sign-in page or job posting can preload the relevant panel code without
+sign-in page or job posting can preload the relevant workspace code without
 opening it. PDF parsing and rendering load only when requested.
 
 The [desktop IPC contract](apps/desktop/src/shared/ipc.ts) maps the four
@@ -1241,7 +1287,14 @@ again. Sign-in follows a separate site-specific opt-in.
   the same [job identifiers](packages-career/application/src/route.ts) as
   the desktop tracker and SQLite posting lookup.
   The [batch selector](packages-ui/workspace/src/application/batch.ts)
-  checks pending fields, history rows and attachments. The [batch runner](packages-ui/workspace/src/application/run-batch.ts)
+  checks pending fields, history rows and attachments before starting a plan.
+  The [shared status](packages-ui/workspace/src/application/status.ts) drives
+  the indicator and the [on-demand details screen](packages-ui/workspace/src/application/details.tsx).
+  [Quick answers](packages-ui/workspace/src/application/quick-answers.ts) map
+  edits from the isolated indicator to the current review plan. The indicator
+  only gets display labels, menu options and temporary keys. The workspace
+  owns live field IDs and decides which answers may be remembered.
+  The [batch runner](packages-ui/workspace/src/application/run-batch.ts)
   checks the plan and cancellation signal before writing. The
   [advance timer](packages-ui/workspace/src/application/use-advance.ts) cancels
   when its step or session changes.
@@ -1294,7 +1347,7 @@ again. Sign-in follows a separate site-specific opt-in.
 | [@get-hired/ui-theme](packages-ui/theme/src)                       | SudoUI theme, Get Hired colors, sizing and focus styles.                                          |
 | [@get-hired/ui-browser](packages-ui/browser/src)                   | Environment, site navigation, sidebar, address bar and page controls.                             |
 | [@get-hired/ui-settings](packages-ui/settings/src)                 | OpenAI key management, model information and usage statistics.                                    |
-| [@get-hired/ui-workspace](packages-ui/workspace/src)               | Browser layout, assistant panel and local workspace screens.                                      |
+| [@get-hired/ui-workspace](packages-ui/workspace/src)               | Browser layout, application progress and local workspace screens.                                |
 
 The shared Agent Runtime limits each task to its own tools.
 The Profile Agent inspects a snapshot for questions and can suggest
@@ -1352,14 +1405,10 @@ validation uses the Electron-free `@get-hired/browser-navigation/url` entry.
 The browser, career and UI packages ship with the desktop version.
 
 - `make compile` checks TypeScript. `make test` checks navigation boundaries,
-  BYOK storage failures, folder scope, structured imports, career migrations,
+  BYOK storage failures, folder scope, structured imports, career schema validation,
   tag matches, resume evidence, release recovery and publishing retries.
-  Model tests use mocked HTTP responses. For a separate, paid check,
-  [evaluateAutofill](packages-agent/assistant/test/autofill.eval.ts) accepts
-  a configured ModelClient and reports incorrect writes and unnecessary
-  questions against synthetic answers for nine forms and counterexamples.
-  Compare both counts before changing confidence thresholds. This evaluation
-  never opens a browser or submits a form.
+  These checks run without a model key. Run live checks separately for changes
+  to model behavior. CI does not exercise AI responses or application writes.
   `make build` produces the unpackaged app under `apps/desktop/dist`.
   On first build, [the resource script](apps/desktop/scripts/tex.ts) downloads
   Tectonic 0.17.0 from GitHub, the locked TeX Live subset from
@@ -1380,23 +1429,37 @@ The browser, career and UI packages ship with the desktop version.
 - `make validate` runs compilation, lint, release preview, tests and build,
   then checks the inventory, dependency ordering and headers without
   rewriting sources. Desktop CI runs the same checks before smoke testing.
-- `make smoke` builds and runs Playwright against Electron with an isolated
-  temporary profile and simulated HTTPS pages. It checks Environment shortcuts,
-  external navigation, tab switching and reordering, page isolation,
-  notification denial, User-Agent consistency, sidebar resizing, address focus,
-  draft retention, popup return, field revalidation, career review, contact migration,
-  BYOK settings, resume consent, saved reviews, usage statistics and restart persistence. It uses a synthetic key and requests a mock keychain on macOS.
-  The [control playground](scripts/testing/controls.ts) checks successful
-  selections and expected refusals, reports time per scenario and guards
-  against form submission. After `make build`, run just those scenarios
-  with `node scripts/testing/smoke.ts --controls`.
-  It needs a graphical desktop. Real site checks are separate.
-- `make benchmark` replays [captured recruitment controls](scripts/testing/benchmark/README.md)
-  in an isolated Electron profile. Compare local autofill with simulated Luna
-  decisions by platform, control kind and form sample. The default run needs
-  no API key. See `test-results/control-benchmark.json` for per-field results,
-  per-request decisions, verified gains and losses against local autofill,
-  request counts and summary rates.
+- `make smoke` builds and runs Playwright against Electron with a temporary
+  profile. It checks browser isolation, navigation, tabs, popups, account
+  controls, local resume review, settings, application tracking and restart
+  persistence on a graphical desktop. It uses local pages and a disposable
+  string to check encrypted storage. It makes no model calls.
+- `make test-ai FORM_URL='<public application URL>'` runs the
+  [read-only live check](apps/desktop/scripts/live-autofill.ts) on a graphical
+  desktop. Use a public HTTPS form on a supported board without a query or
+  fragment. Provide `OPENAI_API_KEY` through the test environment. Without
+  it the check exits before launching Electron. It never opens the desktop
+  key store. The check times out after three minutes. Each run can make up
+  to two paid Luna requests for step planning and field matching. It opens a
+  fresh in-memory browser session and sends eligible public form metadata. It reads no
+  applicant profile, fills no fields, uploads no files and never submits.
+  Check the reported plan, mappings and confidence against the live labels.
+  This checks one group of up to eight eligible fields. It cannot measure
+  site acceptance, document upload or end-to-end fill accuracy.
+- `make test-application FORM_URL='<public application URL>'` **writes fictional
+  answers and uploads documents to a live site**. Run only with permission.
+  Use a direct Lever `/apply` or Ashby `/application` URL with a job UUID.
+  The [runner](apps/desktop/scripts/live-application.ts) opens the built desktop
+  in a disposable profile with [fictional experience](apps/desktop/scripts/live-profile.ts).
+  It uses `OPENAI_API_KEY` by default. Explicitly set `LIVE_KEY=development`
+  to read the encrypted development key into the temporary session instead.
+  `LIVE_REQUESTS` sets the paid request limit from 1 to 12 per run, default 12.
+  The runner blocks submission controls, restricts network writes and closes
+  the test window automatically. Sites may retain uploads and form changes.
+  It prints the temporary evidence directory with form and status screenshots,
+  usage, attachment receipts and outstanding required fields. It makes no
+  manual corrections. Check the remaining fields and upload evidence even
+  if the command succeeds. Keep these checks outside CI.
 
 ## Maintenance
 
@@ -1477,14 +1540,13 @@ build and verification as CI. Keep the ZIPs, update manifests and block
 maps alongside the installers. Windows uninstall preserves application data.
 
 - [Desktop CI](.github/workflows/ci.yml) runs on branch pushes and pull
-  requests. It runs `make validate`, the isolated Electron smoke scenarios
-  and the offline control benchmark against the built app on macOS.
+  requests. It runs `make validate` and the isolated Electron smoke checks
+  against the built app on macOS.
 - [Desktop packages](.github/workflows/package.yml) builds test installers
   on demand without release credentials. It verifies each manifest, launches
   the host app on macOS and Windows, and extracts the AppImage on Linux.
 - [Desktop release](.github/workflows/release.yml) runs when a push to
-  `main` changes `apps/desktop/version.json`. It skips the initial migration
-  at the same version and build. Both values must advance for a release.
+  `main` changes `apps/desktop/version.json`. It compares the current and prior manifests. Both values must advance for a release.
   After validation and signed packaging, it creates the source tag, verifies
   uploaded assets in a draft and publishes automatically. Beta versions
   become prereleases. Only a newer stable build matching the current `main`

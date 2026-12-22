@@ -5,14 +5,14 @@
  * @description Tracking Card
  */
 
-import type { AssistantPanelState } from "../applications.ts";
+import type { ApplicationContext } from "../applications.ts";
 
 export function TrackingCard({
     tracking,
     viewRecord,
     stopAutofill,
     busy,
-}: Pick<AssistantPanelState, "tracking" | "viewRecord" | "stopAutofill"> & { busy: boolean }) {
+}: Pick<ApplicationContext, "tracking" | "viewRecord" | "stopAutofill"> & { busy: boolean }) {
     const { match } = tracking;
     const getMatchLabel = () => {
         if (tracking.similar) {

@@ -33,7 +33,7 @@ app.whenReady()
             } catch {
                 dialog.showErrorBox(
                     "Could not prepare your profile",
-                    "The backup or migration check failed. Check disk space and permissions, or reopen the previous version.",
+                    "The backup failed or the database version is unsupported. Keep your files and reopen the previous version.",
                 );
                 app.quit();
                 return;

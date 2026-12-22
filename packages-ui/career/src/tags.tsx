@@ -14,8 +14,6 @@ import { Pencil, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Actions, labels, type Controls } from "./editors.tsx";
 
-export const kinds = ["unclassified", ...tagTypes] as const;
-
 export function BulletTags({ fact, library, save, busy }: Controls & { fact: CareerFact; library: CareerTag[] }) {
     const tags = (status: "accepted" | "suggested") =>
         library.filter((tag) => fact.tags.some((link) => link.tagId === tag.id && link.status === status));
@@ -27,7 +25,7 @@ export function BulletTags({ fact, library, save, busy }: Controls & { fact: Car
                     className="cp-tags"
                     aria-label="Tags"
                 >
-                    {kinds.map((type) => {
+                    {tagTypes.map((type) => {
                         const group = accepted.filter((tag) => tag.type === type);
                         return (
                             group.length > 0 && (
@@ -133,14 +131,8 @@ export function TagLibrary({
                         <SudoNativeSelect
                             name="type"
                             required
-                            defaultValue={tag?.type === "unclassified" ? "" : (tag?.type ?? "skill")}
+                            defaultValue={tag?.type ?? "skill"}
                         >
-                            <option
-                                value=""
-                                disabled
-                            >
-                                Choose a type
-                            </option>
                             {tagTypes.map((type) => (
                                 <option
                                     key={type}

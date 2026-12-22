@@ -22,6 +22,9 @@ function describe({ choice, confidence, reason }: LunaDecision, label?: string) 
 
 export function decisionLog(target: Field[], result: Awaited<ReturnType<AssistantAPI["run"]>>) {
     const lines: string[] = [];
+    if (result.kind === "plan" && result.decision) {
+        lines.push("Step · " + result.decision);
+    }
     const matches: LunaDecision[] = [];
     for (const { feature, outcome, decisions } of result.calls ?? []) {
         if (feature === "flow") {

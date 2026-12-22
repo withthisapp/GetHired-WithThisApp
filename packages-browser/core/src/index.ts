@@ -124,7 +124,43 @@ export interface UpdateState {
     error?: string | undefined;
 }
 
+// Presentation keys are scoped to one document. The local indicator never
+// receives field IDs, stored answers, profile values or permission to write.
+export interface ApplicationQuestion {
+    key: string;
+    label: string;
+    hint?: string | undefined;
+    editor?:
+        | {
+              type: "text" | "email" | "tel" | "url" | "date" | "month" | "textarea" | "select";
+              limit: number;
+              options?: string[] | undefined;
+              remember?: "profile" | "shared" | "source" | undefined;
+          }
+        | undefined;
+}
+export type ApplicationAction =
+    | "expand"
+    | "collapse"
+    | "pause"
+    | "retry"
+    | "details"
+    | { action: "locate"; key: string }
+    | { action: "fill"; answers: { key: string; value: string; remember: boolean }[] };
+export interface ApplicationIndicator {
+    title: string;
+    detail: string;
+    expanded: boolean;
+    questions: ApplicationQuestion[];
+    pending: boolean;
+    submitting: boolean;
+    message: string;
+    action: "pause" | "retry" | undefined;
+}
+
 export interface BrowserAPI {
+    present(pageId: number, view: ApplicationIndicator | "details" | null): void;
+    onApplicationAction(listener: (pageId: number, action: ApplicationAction) => void): () => void;
     updates(listener: (state: UpdateState) => void): () => void;
     update(command: UpdateCommand): void;
     modifier: string;

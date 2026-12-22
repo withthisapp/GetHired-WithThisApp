@@ -5,12 +5,12 @@
  * @description Step Summary
  */
 
+import type { FileReceipt } from "@get-hired/agent-assistant";
 import { Check } from "lucide-react";
 import { emptyResume } from "./batch.ts";
 import { SudoButton } from "@sudoui-react/button/styled";
 import type { FormProps } from "./state.ts";
 import type { useAutofill } from "./use-autofill.ts";
-import type { FieldReview } from "./review.ts";
 import type { AutofillStats } from "./session.ts";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 4 });
@@ -39,36 +39,21 @@ function LunaSummary({ luna, verified }: AutofillStats) {
 }
 
 type SummaryProps = Pick<FormProps, "busy" | "loading" | "autofilling" | "run"> & {
-    status: Pick<
-        ReturnType<typeof useAutofill>,
-        | "scan"
-        | "scanError"
-        | "advancing"
-        | "starting"
-        | "stage"
-        | "fresh"
-        | "sources"
-        | "progress"
-        | "issue"
-        | "log"
-        | "jobId"
-        | "start"
-        | "report"
-        | "warn"
-    >;
-    application: Pick<
-        FormProps["application"],
-        "materials" | "autofill" | "autofillStats" | "form" | "stopAutofill" | "tracking"
-    >;
-    review: Pick<FieldReview, "prepared">;
+    status: ReturnType<typeof useAutofill>;
+    application: Pick<FormProps["application"], "materials" | "autofill" | "autofillStats" | "form" | "tracking">;
     skipLetter: boolean;
     profileReady: boolean;
     profileError: string;
 };
+function receiptLabel(name: string, status: FileReceipt) {
+    if (status === "review") {
+        return "Check " + name.toLowerCase() + " on the site";
+    }
+    return name + (status === "confirmed" ? " confirmed" : " selected · Check upload");
+}
 export function StepSummary({
     status,
     application,
-    review,
     busy,
     loading,
     autofilling,
@@ -78,22 +63,20 @@ export function StepSummary({
     profileError,
 }: SummaryProps) {
     const { scan, fresh, sources, progress, issue, log, jobId, start, report, warn } = status;
-    const { prepared } = review;
     const { materials: job, autofill: session, autofillStats: stats, form } = application;
     const empty = job && emptyResume(job);
-    const fields = scan?.fields.filter((field) => !field.appendable || field.unverified) ?? [];
+    const { fields, required, ready, title, detail, done, expected, working } = status.state;
     const adding = scan?.add ?? [];
     const settings = scan?.settings;
     const complete = scan?.completed ?? 0;
-    const compact = !!session?.documents && !!scan?.platform;
+    const compact = form && !!scan?.platform;
     const total = complete + fields.length;
-    const required = fields.filter((f) => f.required).length;
-    const available = !!fields.length || !!adding.length || !!scan?.resume || !!scan?.resumeAttached || !!complete;
+    const available = !!fields.length || !!adding.length || !!scan?.resume || !!scan?.resumeStatus || !!complete;
 
     const resume = scan?.resume;
     const getResumeStatus = () => {
-        if (scan?.resumeAttached) {
-            return "Resume attached";
+        if (scan?.resumeStatus) {
+            return receiptLabel("Resume", scan.resumeStatus);
         }
         if (empty) {
             return "No matching resume content";
@@ -111,82 +94,7 @@ export function StepSummary({
     };
     const blocked = busy || loading || !fresh || !application.tracking.ready || !profileReady;
     const canAttach = form && jobId && !application.tracking.duplicate;
-    const nextField = fields.find((field) => field.required) ?? fields.find((field) => field.unverified) ?? fields[0];
-    const ready =
-        scan?.final &&
-        !scan.blocked &&
-        !required &&
-        !resume &&
-        !fields.some((f) => f.unverified || (f.letter && !skipLetter));
-    function activity() {
-        if (profileError) {
-            return ["Check My details", profileError];
-        }
-        if (status.scanError) {
-            return ["Form unavailable", "Reopen to retry."];
-        }
-        if (autofilling) {
-            return [status.stage, progress];
-        }
-        if (status.advancing) {
-            return ["Step complete", "Continuing to the next step…"];
-        }
-        if (fresh && ready && !fields.length && !application.tracking.error && !application.tracking.duplicate) {
-            return ["Ready for review", "Submit on the site."];
-        }
-        if (issue && !required) {
-            return ["Check the site", issue];
-        }
-        if (application.tracking.error) {
-            return ["Check application history", application.tracking.error];
-        }
-        if (loading || !scan || !profileReady || !application.tracking.ready || (!fresh && !session)) {
-            return ["Checking application…"];
-        }
-        if (application.tracking.duplicate) {
-            return ["Check the previous application"];
-        }
-        if (status.starting) {
-            return ["Starting autofill…"];
-        }
-        if (!session && available && (fields.length || resume || adding.length)) {
-            return jobId ? ["Ready to fill"] : ["Choose a job or fill from your profile"];
-        }
-        if (resume && (scan.resumeRequired || !required)) {
-            return ["Waiting for you", "Check the resume upload on the site."];
-        }
-        if (compact && ready) {
-            return ["Ready for review", "Submit on the site."];
-        }
-        if (scan.blocked && !required && !nextField?.unverified) {
-            return ["Check the site", "Check missing or invalid answers and uploads."];
-        }
-        if (compact && required && prepared.filter((p) => p.field.required).every((p) => p.policy.manual)) {
-            return ["Complete on site", required === 1 ? "1 required item" : required + " required items"];
-        }
-        if (compact && required) {
-            return ["Information needed", required === 1 ? "1 required answer" : required + " required answers"];
-        }
-        if (nextField?.unverified) {
-            return ["Check the site", nextField.label];
-        }
-        if (nextField) {
-            const onSite = prepared.find((p) => p.field.id === nextField.id)?.policy.manual;
-            return [
-                required ? "Information needed" : "Optional fields left",
-                (onSite ? "Check on site · " : "Review below · ") + nextField.label,
-            ];
-        }
-        if (ready) {
-            return ["Ready for review", "Submit on the site."];
-        }
-        return ["Continue on the site"];
-    }
-    const [title, detail] = activity();
-    const batchCount =
-        typeof progress === "number" ? progress + (progress === 1 ? " field filled" : " fields filled") : "";
-    const done = (scan?.requiredComplete ?? 0) + Number(!!scan?.resumeRequired && !!scan.resumeAttached);
-    const expected = done + required + Number(!!scan?.resumeRequired && !!resume);
+    const requiredMeter = compact && expected > 0;
     return (
         <>
             <div className="ga-activity">
@@ -195,15 +103,15 @@ export function StepSummary({
                     aria-atomic="true"
                 >
                     <strong>{title}</strong>
-                    {detail && <small>{detail}</small>}
+                    {(profileError || detail) && <small>{profileError || detail}</small>}
                 </div>
-                {((session && !ready) || autofilling) && (
+                {(session || autofilling) && (
                     <button
                         type="button"
                         className="ga-link"
                         aria-label="Stop autofill"
                         onClick={() => {
-                            application.stopAutofill();
+                            status.pause();
                             warn("");
                             report("Autofill stopped. Check any fields already filled.");
                         }}
@@ -212,10 +120,11 @@ export function StepSummary({
                     </button>
                 )}
             </div>
-            {!autofilling && (available || session || stats || progress || issue) && (
+            {(available || session || stats || progress || issue) && (
                 <div className="ga-step">
                     {!session &&
                         !status.starting &&
+                        !autofilling &&
                         (!!fields.length || !!adding.length || (!!resume && (settings?.upload || jobId))) && (
                             <>
                                 <div className="ga-start">
@@ -223,7 +132,7 @@ export function StepSummary({
                                         type="button"
                                         size="small"
                                         isDisabled={blocked}
-                                        onClick={() => void start(fields, !!canAttach)}
+                                        onClick={() => void start(!!canAttach)}
                                     >
                                         {canAttach ? "Fill and attach PDFs" : getStartLabel()}
                                     </SudoButton>
@@ -232,7 +141,7 @@ export function StepSummary({
                                             type="button"
                                             className="ga-link"
                                             disabled={blocked}
-                                            onClick={() => void start(fields, false)}
+                                            onClick={() => void start(false)}
                                         >
                                             {getStartLabel()}
                                         </button>
@@ -244,29 +153,43 @@ export function StepSummary({
                                 </small>
                             </>
                         )}
-                    {fresh && (compact ? !!expected : !!total) && (
-                        <div className="ga-meter">
+                    {(requiredMeter || !!total) && (
+                        <div
+                            className="ga-meter"
+                            aria-busy={working}
+                        >
                             <progress
-                                aria-label="Fields complete"
-                                max={compact ? expected : total}
-                                value={compact ? done : complete}
+                                aria-label={requiredMeter ? "Required fields complete" : "Fields complete"}
+                                max={requiredMeter ? expected : total}
+                                value={requiredMeter ? done : complete}
                             />
                             <span>
-                                {compact
+                                {requiredMeter
                                     ? done + " / " + expected + " required"
-                                    : batchCount || complete + " / " + total + " complete"}
+                                    : complete + " / " + total + " complete"}
                             </span>
                         </div>
                     )}
                     {issue && !!required && <small role="alert">{issue}</small>}
+                    {status.local && <small>Local autofill only. Unlock your OpenAI key to use AI.</small>}
+                    {session && status.retryable && !working && (
+                        <button
+                            type="button"
+                            className="ga-link"
+                            disabled={blocked}
+                            onClick={status.retry}
+                        >
+                            Retry failed tasks
+                        </button>
+                    )}
                     {scan?.frame && <small>{[scan.platform, scan.frame].filter(Boolean).join(" · ")}</small>}
                     <div
                         className="ga-files"
-                        hidden={!fresh}
+                        aria-busy={working}
                     >
-                        {(resume || scan?.resumeAttached) && (
+                        {(resume || scan?.resumeStatus) && (
                             <span>
-                                {scan.resumeAttached && (
+                                {scan.resumeStatus === "confirmed" && (
                                     <Check
                                         size={15}
                                         aria-hidden="true"
@@ -275,20 +198,22 @@ export function StepSummary({
                                 {getResumeStatus()}
                             </span>
                         )}
-                        {(scan?.letterAttached ||
+                        {(scan?.letterStatus ||
                             fields.some((field) => field.letter && (!skipLetter || field.required))) && (
                             <span>
-                                {scan?.letterAttached && (
+                                {scan?.letterStatus === "confirmed" && (
                                     <Check
                                         size={15}
                                         aria-hidden="true"
                                     />
                                 )}
-                                {scan?.letterAttached ? "Cover letter attached" : "Cover letter pending"}
+                                {scan?.letterStatus
+                                    ? receiptLabel("Cover letter", scan.letterStatus)
+                                    : "Cover letter pending"}
                             </span>
                         )}
                     </div>
-                    {resume && (settings?.upload || session?.documents) && !status.starting && (
+                    {resume && (settings?.upload || status.documents) && !(session && working) && (
                         <button
                             type="button"
                             className="ga-link"
@@ -299,7 +224,7 @@ export function StepSummary({
                                     action: "upload",
                                     id: resume,
                                     jobId: job?.id,
-                                    documents: session?.documents,
+                                    documents: status.documents,
                                     profile: empty ? true : undefined,
                                 });
                             }}
@@ -307,10 +232,10 @@ export function StepSummary({
                             {job && !empty ? "Attach tailored resume PDF" : "Attach profile resume PDF"}
                         </button>
                     )}
-                    {scan?.resume && !settings?.upload && !session?.documents && !canAttach && (
+                    {scan?.resume && !settings?.upload && !status.documents && !canAttach && (
                         <small>Attach your resume on the site.</small>
                     )}
-                    {!!progress && !ready && (!batchCount || !total) && <small>{batchCount || progress}</small>}
+                    {!!progress && !working && !ready && <small>{progress}</small>}
                     {(stats || !!sources.length || !!log.length) && (
                         <details>
                             <summary>Autofill details</summary>
@@ -338,7 +263,7 @@ export function StepSummary({
                             )}
                             {!!sources.length && (
                                 <details>
-                                    <summary>Profile matches ({sources.length})</summary>
+                                    <summary>Autofill notes ({sources.length})</summary>
                                     {sources.map((text, index) => (
                                         <p key={index}>{text}</p>
                                     ))}

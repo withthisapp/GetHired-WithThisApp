@@ -34,7 +34,10 @@ export { menuRecovery, type MenuDecision, type MenuSample } from "./application/
 
 interface PageTools {
     job?: Application | undefined;
-    inspectFields(): Promise<{ fields: Field[]; add: AddRow[] } | null>;
+    inspectFields(): Promise<Pick<
+        Extract<Result, { kind: "fields" }>,
+        "fields" | "add" | "step" | "platform" | "frame"
+    > | null>;
     readJob(): Promise<string | null>;
     answerContext?: string;
     recordDraft?: ((question: string, text: string) => void) | undefined;
@@ -47,32 +50,52 @@ interface PageTools {
     savedQuestions?: () => Pick<SavedAnswer, "id" | "question">[];
 }
 
-// Each click gets one local capability. The next click needs the same
-// button and exactly one new row. No page write is exposed to the model.
+// Each click uses a freshly verified identity. Workday replaces Add with
+// Add Another, so only accept a replacement on the same unambiguous step.
 export async function addRows(
     client: ModelClient,
     page: Pick<PageTools, "inspectFields">,
     request: { id: string; section: HistoryKind; count: number },
     available: number,
-    click: () => Promise<boolean>,
+    click: (id: string) => Promise<boolean>,
 ) {
     let count = 0;
     let previous: number | undefined;
+    let id = request.id;
     while (count < request.count) {
         const task = startPageTask(client, "add");
         const current = await task.local("inspect_fields", page.inspectFields);
-        const button = current?.add.find((b) => b.id === request.id && b.section === request.section);
+        const button = current?.add.find((b) => b.id === id && b.section === request.section);
         if (!button || button.count >= available || (previous !== undefined && previous !== button.count)) {
             break;
         }
-        if (!(await task.local("add_row", click))) {
+        const workday = current?.platform === "Workday" && current.step && !current.frame;
+        if (workday && current.add.filter((b) => b.section === request.section).length !== 1) {
+            break;
+        }
+        if (!(await task.local("add_row", () => click(id)))) {
             break;
         }
         let after: AddRow | undefined;
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < (workday ? 24 : 12); i++) {
             await new Promise((resolve) => setTimeout(resolve, 100));
             const scan = await startPageTask(client, "scan").local("inspect_fields", page.inspectFields);
-            after = scan?.add.find((b) => b.id === request.id && b.section === request.section);
+            if (workday) {
+                if (scan?.platform !== "Workday" || scan.frame || scan.step !== current.step) {
+                    break;
+                }
+                const matches = scan.add.filter((b) => b.section === request.section);
+                if (matches.length > 1) {
+                    break;
+                }
+                // Add is temporarily disabled while the site creates the row.
+                if (!matches.length) {
+                    continue;
+                }
+                after = matches[0];
+            } else {
+                after = scan?.add.find((b) => b.id === id && b.section === request.section);
+            }
             if (!after || after.count !== button.count) {
                 break;
             }
@@ -80,6 +103,7 @@ export async function addRows(
         if (!after || after.count !== button.count + 1) {
             break;
         }
+        id = after.id;
         previous = after.count;
         count++;
     }
@@ -148,7 +172,8 @@ export async function runAssistant(
                 };
             }
         }
-        return result;
+        const missing = request.ids.filter((id) => !target.some((field) => field.id === id));
+        return missing.length ? { ...result, missing } : result;
     }
 
     const field = fields.find((f) => f.id === request.id);

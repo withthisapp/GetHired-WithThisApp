@@ -9,7 +9,7 @@ import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { LunaUsage } from "@get-hired/agent-settings";
 import type { PageKind, PageState, TabInfo } from "@get-hired/browser-core";
 import { differentJobs, externalJob } from "@get-hired/career-application/route";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 interface Scope {
     journey: number;
@@ -23,10 +23,36 @@ interface Attempt extends Scope {
     frame: string | undefined;
 }
 
-interface Progress {
-    seen: Set<string>;
-    remaining: number;
+// Keep durable outcomes separate from transient DOM identities and navigation.
+export type Outcome = "verified" | "selected" | "review" | "failed" | "skipped";
+export function taskState(prior?: TaskState, retry = false): TaskState {
+    const outcomes = new Map<string, Outcome>(prior?.outcomes);
+    if (retry) {
+        for (const [key, value] of outcomes) {
+            if (value === "failed") {
+                outcomes.delete(key);
+            }
+        }
+    }
+    return {
+        outcomes,
+        counted: new Set(prior?.counted),
+        matched: new Set(prior?.matched),
+        replaced: new Set(prior?.replaced),
+        advanced: new Set(prior?.advanced),
+    };
+}
+export interface TaskState {
+    outcomes: Map<string, Outcome>;
+    counted: Set<string>;
+    matched: Set<string>;
+    replaced: Set<string>;
+    advanced: Set<string | undefined>;
+}
+export interface Progress {
+    tasks: TaskState;
     documents: boolean;
+    automatic: "applyOnOpen" | "autoStart" | undefined;
     frame: string | undefined;
 }
 
@@ -39,8 +65,12 @@ export interface AutofillStats {
     verified: number;
 }
 
+export function emptyStats(): AutofillStats {
+    return { requests: 0, milliseconds: 0, fields: 0, attempts: 0, verified: 0 };
+}
 interface Snapshot extends Scope {
     active: Progress | undefined;
+    checkpoint?: Progress | undefined;
     stats: AutofillStats;
 }
 
@@ -58,7 +88,7 @@ export function continues(previous: Scope, current: Scope) {
     );
 }
 
-// The panel can disappear while a local save or a native write is pending.
+// A tab can change while a local save or a native write is pending.
 // Only the current operation may publish completion or release the next one.
 export function createFormRun(assistant: Pick<AssistantAPI, "cancel">) {
     let active: { controller: AbortController; finish(): void } | undefined;
@@ -113,7 +143,27 @@ export function useApplicationSession(
     );
     const run = useMemo(() => createFormRun(assistant), [assistant]);
     const attempts = useRef(new Map<number, Attempt>());
-    const [progress, setProgress] = useState<Snapshot>();
+    // Keep progress with the tab's journey. Only the active document may
+    // issue native writes. Other tabs resume from a fresh scan on selection.
+    const [sessions, setSessions] = useState(() => new Map<number, Snapshot>());
+    const progress = journey === undefined ? undefined : sessions.get(journey);
+    const setProgress = useCallback(
+        (value: Snapshot | undefined) => {
+            if (journey === undefined) {
+                return;
+            }
+            setSessions((previous) => {
+                const next = new Map(previous);
+                if (value) {
+                    next.set(journey, value);
+                } else {
+                    next.delete(journey);
+                }
+                return next;
+            });
+        },
+        [journey],
+    );
     const compatible = scope && progress && continues(progress, scope) ? progress : undefined;
 
     // A navigation temporarily clears the observation. Preserve a matching step
@@ -139,11 +189,17 @@ export function useApplicationSession(
                 previous.external = scope.external;
             }
         }
-    }, [progress, scope, form, kind]);
+    }, [progress, scope, form, kind, setProgress]);
     useLayoutEffect(() => {
         if (tabs) {
+            const open = new Set(tabs.map((tab) => tab.journey));
+            setSessions((previous) =>
+                [...previous.keys()].every((id) => open.has(id))
+                    ? previous
+                    : new Map([...previous].filter(([id]) => open.has(id))),
+            );
             for (const id of attempts.current.keys()) {
-                if (!tabs.some((tab) => tab.journey === id)) {
+                if (!open.has(id)) {
                     attempts.current.delete(id);
                 }
             }
@@ -156,22 +212,36 @@ export function useApplicationSession(
         run,
         autofill: form ? compatible?.active : undefined,
         stats: form ? compatible?.stats : undefined,
+        checkpoint: form ? compatible?.checkpoint : undefined,
         resume(next: Progress, stats: AutofillStats) {
             if (form && scope) {
                 setProgress({ ...scope, active: next, stats, external: scope.external || compatible?.external || "" });
             }
         },
         recordAdvance(stats: AutofillStats) {
-            setProgress((current) =>
-                current?.active && current.active === compatible?.active ? { ...current, stats } : current,
-            );
+            if (!compatible?.active) {
+                return;
+            }
+            setSessions((previous) => {
+                const current = previous.get(compatible.journey);
+                if (!current || current.active !== compatible.active) {
+                    return previous;
+                }
+                return new Map(previous).set(compatible.journey, { ...current, stats });
+            });
         },
-        stop(stats = compatible?.stats) {
+        stop(stats = compatible?.stats, checkpoint = compatible?.active ?? compatible?.checkpoint) {
             run.cancel();
-            // Retain only the numbers for the last run, never its write queue.
+            // A checkpoint holds outcomes and limits, never a list of pending writes.
             setProgress(
-                scope && form && stats
-                    ? { ...scope, active: undefined, stats, external: scope.external || compatible?.external || "" }
+                scope && form && (stats || checkpoint)
+                    ? {
+                          ...scope,
+                          active: undefined,
+                          stats: stats ?? emptyStats(),
+                          checkpoint,
+                          external: scope.external || compatible?.external || "",
+                      }
                     : undefined,
             );
         },

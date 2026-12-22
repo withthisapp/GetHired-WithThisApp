@@ -5,7 +5,7 @@
  * @description Assistant Header
  */
 
-import type { AssistantPanelState } from "../applications.ts";
+import type { ApplicationContext } from "../applications.ts";
 import type { useAssistant } from "./use-assistant.ts";
 import { Sparkles, X } from "lucide-react";
 
@@ -18,8 +18,8 @@ export function AssistantHeader({
     changeTab,
 }: {
     application: Pick<
-        AssistantPanelState,
-        "materials" | "posting" | "expired" | "page" | "jobs" | "autoFillJob" | "autofill" | "stopAutofill" | "detach"
+        ApplicationContext,
+        "materials" | "posting" | "expired" | "page" | "jobs" | "stopAutofill" | "detach"
     >;
     tab: string;
     busy: boolean;
@@ -29,15 +29,16 @@ export function AssistantHeader({
 }) {
     const { materials: job, posting, expired } = application;
     const kind = application.page?.kind;
-    const compact = tab === "Form" && (application.autoFillJob || application.autofill?.documents);
+    const compact = tab === "Form" && (kind === "application" || kind === "step");
     const employer = job?.employer || posting?.employer;
     const title = compact && employer ? "Applying to " + employer : "Application";
+    const role = job?.report.title || posting?.title || expired?.title;
     return (
         <>
             <div className="ga-row ga-header">
                 <h2>
                     <Sparkles size={17} />
-                    {tab === "Form" ? title : tab}
+                    <span title={tab === "Form" ? title : tab}>{tab === "Form" ? title : tab}</span>
                 </h2>
                 <button
                     type="button"
@@ -47,6 +48,11 @@ export function AssistantHeader({
                     <X size={18} />
                 </button>
             </div>
+            {compact && role && (
+                <div className="ga-job">
+                    <strong title={role}>{role}</strong>
+                </div>
+            )}
             {!compact && kind !== "submitted" && (job || posting || !!application.jobs.length) && (
                 <div className="ga-job">
                     {posting && !job && !expired && (
@@ -101,7 +107,7 @@ export function AssistantHeader({
                             disabled={busy}
                             onClick={() => void changeTab("Job & resume")}
                         >
-                            {job ? "View resume" : "Job & resume"}
+                            Job &amp; resume
                         </button>
                     )}
                     {tab !== "My details" && (
@@ -125,7 +131,7 @@ export function RequestStatus({
     note,
     requestPending,
 }: {
-    application: Pick<AssistantPanelState, "error" | "preparing" | "cancel">;
+    application: Pick<ApplicationContext, "error" | "preparing" | "cancel">;
     error: string;
     note: string;
     requestPending: string;
