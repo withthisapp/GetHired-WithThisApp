@@ -69,7 +69,7 @@ export function Sections({
     );
 }
 
-export function PersonalInfo({ info, edit }: { info: ContactInfo; edit: () => void }) {
+export function PersonalInfo({ info, pending, edit }: { info: ContactInfo; pending: boolean; edit: () => void }) {
     const d = info.details;
     if (!d) {
         return d === null ? (
@@ -122,7 +122,7 @@ export function PersonalInfo({ info, edit }: { info: ContactInfo; edit: () => vo
             <div>
                 <h2>{name || "Personal information"}</h2>
                 {d.headline && <p>{d.headline}</p>}
-                {empty && <p>Add contact details for applications or import them from a resume.</p>}
+                {empty && !pending && <p>Importing a resume can fill in your contact details.</p>}
                 <div className="cp-contact">
                     {location && (
                         <span>

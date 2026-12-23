@@ -167,6 +167,7 @@ export default function CareerWorkspace({
                     )}
                     <div hidden={view !== "home"}>
                         <ProfileHome
+                            pending={pending}
                             profile={profile}
                             career={career}
                             answers={answers}

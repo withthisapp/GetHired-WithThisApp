@@ -20,6 +20,7 @@ export function ProfileHome({
     career,
     answers,
     contactInfo,
+    pending,
     preferences,
     savePreferences,
     navigation,
@@ -32,6 +33,7 @@ export function ProfileHome({
     career: Pick<CareerAPI, "checkProfile" | "cancelProfileCheck">;
     answers: SavedAnswers;
     contactInfo: ContactInfo;
+    pending: boolean;
     preferences: Preferences | undefined;
     savePreferences(next: Preferences): Promise<boolean>;
     navigation: Pick<ProfileNavigation, "navigate" | "show" | "preview">;
@@ -48,6 +50,7 @@ export function ProfileHome({
                 <>
                     <PersonalInfo
                         info={contactInfo}
+                        pending={pending}
                         edit={() => void navigate("details")}
                     />
                 </>
