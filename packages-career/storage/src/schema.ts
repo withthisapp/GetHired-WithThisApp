@@ -7,7 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-export const careerSchemaVersion = 11;
+export const careerSchemaVersion = 12;
 
 export function initialize(db: DatabaseSync) {
     const version = db.prepare("PRAGMA user_version").get()!.user_version;

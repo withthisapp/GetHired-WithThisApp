@@ -19,7 +19,7 @@ import { localDraft } from "@get-hired/career-profile/local";
 import { folderSchema, reviewRows } from "@get-hired/career-profile/import";
 import { memoryIssue, memoryVersion } from "@get-hired/career-profile/answers";
 import type { CareerChange } from "@get-hired/career-profile";
-import { openCareerStore } from "../src/index.ts";
+import { careerSchemaVersion, openCareerStore } from "../src/index.ts";
 
 const role = { kind: "work" as const, title: "Engineer", organization: "Example", start: "2021-08", end: "2023-10" };
 const tech = (name: string) => ({ type: "technology" as const, name });
@@ -389,7 +389,7 @@ test("aliases resolve within a type and rejected suggestions stay excluded", (t)
 test("unsupported and unversioned nonempty career databases stay untouched", (t) => {
     const directory = mkdtempSync(join(tmpdir(), "career-version-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
-    for (const version of [0, 1, 10, 12]) {
+    for (const version of [0, 1, 11, careerSchemaVersion + 1]) {
         const file = join(directory, version + ".sqlite");
         const db = new DatabaseSync(file);
         db.exec("CREATE TABLE original(id INTEGER); INSERT INTO original VALUES (1); PRAGMA user_version=" + version);

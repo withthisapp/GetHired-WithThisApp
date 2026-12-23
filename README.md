@@ -1139,7 +1139,7 @@ Existing SQLite details take precedence on retry. Contact edits leave the
 resume evidence revision unchanged. Keep `career.sqlite` with your personal
 backups. Usage history and the encrypted API key are separate.
 
-The app creates the complete career schema (v11) and operations schema (v4)
+The app creates the complete career schema (v12) and operations schema (v4)
 only in empty databases. It rejects other versions without rewriting data.
 Work, projects, education and certifications have explicit sections.
 Each highlight belongs to one job or project. Shared tags require a type.
