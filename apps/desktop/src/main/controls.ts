@@ -5,7 +5,7 @@
  * @description Controls
  */
 
-import { optionPlan, type privacy } from "@get-hired/career-application";
+import { affirmativeFollowUp, optionPlan, type Field, type privacy } from "@get-hired/career-application";
 import type { classifyPage } from "./context.ts";
 import type { Operation } from "./controls/operation.ts";
 
@@ -28,6 +28,7 @@ import { fillControl, fillWorkDate } from "./controls/fill.ts";
 
 // Serialize the same named functions in both top-level and embedded forms.
 const helpers = {
+    affirmativeFollowUp,
     controlAdapters,
     advanceInteraction,
     optionPlan,
@@ -101,7 +102,20 @@ export async function inspectControls(
             }
         }
     }
-    const grouped = await tools.inspectGroups(runtime, handled);
+    const prerequisites = new Map<Control, NonNullable<Field["prerequisite"]>>();
+    function bindChoice(parent: Element, question: string, affirmative: boolean) {
+        if (!protect || protect({ label: question })) {
+            return;
+        }
+        const next = controls.find(
+            (node) =>
+                !parent.contains(node) && !!(parent.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING),
+        );
+        if (next && "form" in next && next.form === parent.closest("form")) {
+            prerequisites.set(next, { question, affirmative });
+        }
+    }
+    const grouped = await tools.inspectGroups(runtime, handled, bindChoice);
     if (grouped !== undefined) {
         return grouped;
     }
@@ -217,7 +231,33 @@ export async function inspectControls(
         if (manual && element.id === "resume_text") {
             control.siteOnly = true;
         }
-        tools.watchEdit(runtime, control, protect);
+        // Inspect the current selection even when the parent is already filled.
+        const prerequisite = tools.affirmativeFollowUp(control.label) ? prerequisites.get(element) : undefined;
+        if (
+            !control.section &&
+            !control.invalid &&
+            !control.siteOnly &&
+            !meta.group &&
+            !meta.help &&
+            control.options.length === 2 &&
+            ["yes", "no"].every((v) => control.options.some((o) => o.text.toLowerCase() === v)) &&
+            protect &&
+            !protect({ label: control.label, hint: control.hint })
+        ) {
+            if (control.radios.length === 2) {
+                bindChoice(
+                    control.radios[1]!,
+                    control.label,
+                    control.radios.some((r) => r.checked && control.radioText(r).toLowerCase() === "yes"),
+                );
+            } else if (element instanceof HTMLSelectElement && !element.multiple) {
+                bindChoice(element, control.label, element.selectedOptions[0]?.label.trim().toLowerCase() === "yes");
+            }
+        }
+        if (prerequisite) {
+            control.fingerprint += JSON.stringify(prerequisite.question);
+        }
+        tools.watchEdit(runtime, control, protect, prerequisite);
         const {
             occupied,
             invalid,
@@ -256,6 +296,12 @@ export async function inspectControls(
             }
         }
         if (operation.action === "fill" && id === operation.id) {
+            if (
+                operation.prerequisite &&
+                (!prerequisite?.affirmative || operation.prerequisite !== prerequisite.question)
+            ) {
+                return false;
+            }
             if (control.datePart && element instanceof HTMLInputElement && !siteOnly) {
                 return tools.advanceInteraction(runtime, {
                     element,
@@ -290,6 +336,7 @@ export async function inspectControls(
             limit,
             custom,
             control: control.control,
+            prerequisite,
             virtual: control.virtual,
             appendable: control.appendable,
             issue: runtime.issues.get(element),

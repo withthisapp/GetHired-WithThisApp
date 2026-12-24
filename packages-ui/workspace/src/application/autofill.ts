@@ -7,55 +7,22 @@
 
 import type { FlowPlan, Request, Result } from "@get-hired/agent-assistant";
 import {
-    comparisonKind,
-    contextKind,
+    fieldKey,
+    answerAction,
     recoveryTopic,
-    semanticCandidate,
     suggestField,
-    unmappedYesNo,
     type Field,
     type Materials,
     type Posting,
 } from "@get-hired/career-application";
-import { applicationFields, type ApplicationKey, type Details } from "@get-hired/career-profile";
+import { type Details } from "@get-hired/career-profile";
 import { batchValue } from "./review.ts";
 import type { SavedAnswer } from "@get-hired/career-profile/answers";
 import type { Scan, ApplicationDraft, UpdateDraft } from "./state.ts";
 
 import type { TaskState, Outcome } from "./session.ts";
-import { fieldKey, type Batch, emptyResume } from "./batch.ts";
-import { answerQuestion, fillChoice, dynamicSource, type AutofillRequest } from "./answers.ts";
-
-const profileKeys = Object.keys(applicationFields) as ApplicationKey[];
-const binaryAnswer = (value?: string) => /^(yes|no)$/i.test(value?.trim() ?? "");
-
-// A classifier can route an existing fact but cannot supply a Yes/No
-// preference. Numeric choice IDs are never evidence of a preference.
-function needsClassification(
-    { field, policy, saved, value, rule }: ReturnType<typeof suggestField>,
-    job: Materials | undefined,
-    answers: SavedAnswer[],
-    details: Details,
-    reuse: boolean | undefined,
-) {
-    const contextual = job && contextKind(field) && field.decision?.context?.job !== job.id;
-    if (saved || (!policy.allowMatch && !contextual)) {
-        return false;
-    }
-    if (!unmappedYesNo(field) || value || rule) {
-        return true;
-    }
-    return (
-        (reuse !== false &&
-            answers.some(
-                (a) =>
-                    binaryAnswer(a.answer) &&
-                    semanticCandidate(a) &&
-                    comparisonKind(field, a.question) === "equivalent",
-            )) ||
-        profileKeys.some((key) => binaryAnswer(details[key]))
-    );
-}
+import { type Batch, emptyResume } from "./batch.ts";
+import { fillSkill, fillChoice, dynamicSource, type AutofillRequest } from "./answers.ts";
 
 // A pass owns a single scan. Return to the observer whenever the next
 // operation needs controls or answers that a previous write could change.
@@ -161,7 +128,17 @@ export async function autofill(
         .sort((a, b) => Number(!!b.required) - Number(!!a.required));
 
     const resolve = (field: Field) =>
-        suggestField(field, matches[field.id], undefined, rows, answers, job, details, scan.history);
+        suggestField(
+            field,
+            matches[field.id],
+            undefined,
+            rows,
+            answers,
+            job,
+            details,
+            scan.history,
+            job ?? scan.memoryJob,
+        );
 
     async function write(values: Extract<Request, { action: "batch" }>["values"]) {
         if (!values.length) {
@@ -331,17 +308,9 @@ export async function autofill(
         }
     }
 
-    // Resolve job/company overrides after preparation and before any model
-    // classification. Re-read the memory version in the desktop on every write.
-    const pending = new Set(
-        eligible.filter(
-            (field) =>
-                !plan.local &&
-                !matched.has(field.id) &&
-                needsClassification(resolve(field), job, answers, details, scan.settings?.reuse),
-        ),
-    );
-    if (await fillReady(eligible.filter((f) => !pending.has(f) && (!unavailable || !!f.section)))) {
+    const route = (f: Field) => answerAction(resolve(f), plan, job?.id, scan.settings?.reuse);
+    const pending = new Set(eligible.filter((f) => !matched.has(f.id) && route(f) === "match"));
+    if (await fillReady(eligible.filter((f) => route(f) === "batch" && (!unavailable || !!f.section)))) {
         return finish();
     }
     // Bound each classification pass so a late or rejected response cannot
@@ -397,7 +366,10 @@ export async function autofill(
         return finish();
     }
     if (!plan.local) {
-        if (await fillReady(live.filter((f) => !unavailable || !!resolve(f).policy.contact))) {
+        if (
+            group.length &&
+            (await fillReady(live.filter((f) => matched.has(f.id) && (!unavailable || !!resolve(f).policy.contact))))
+        ) {
             return finish();
         }
         const choice = await fillChoice(live.map(resolve), scan.platform, actions);
@@ -405,13 +377,45 @@ export async function autofill(
             return finishAnswer(choice);
         }
     }
-    if (plan.answer && !unavailable) {
-        const answer = await answerQuestion(live.map(resolve), details.additional, job?.id, actions);
-        if (answer) {
-            if (answer.drafted && job) {
-                accept(await request({ action: "load", jobId: job.id }, "Updating job materials…"));
+    if (plan.answer && !plan.local && !unavailable && scan.token) {
+        const skill = await fillSkill(live.map(resolve), actions);
+        if (skill) {
+            return finishAnswer(skill);
+        }
+        const targets = live.filter((f) => route(f) === "solve").slice(0, 20);
+        if (targets.length) {
+            for (const field of targets) {
+                record(field, "review");
             }
-            return finishAnswer(answer);
+            const result = await request(
+                { action: "solve", token: scan.token, ids: targets.map((f) => f.id), jobId: job?.id ?? source?.id },
+                "Sol is checking evidence and completing application questions…",
+            );
+            if (result.kind === "solved") {
+                for (const field of targets) {
+                    if (result.verified.includes(field.id)) {
+                        record(field, "verified");
+                        if (result.reused.includes(field.id)) {
+                            reasons.push(field.label + " · Reused saved answer");
+                        }
+                    } else if (result.missing.includes(field.id)) {
+                        reconsider.add(field.id);
+                    } else if (result.attempted.includes(field.id)) {
+                        reasons.push("Check on site · " + field.label);
+                    } else if (result.interrupted) {
+                        record(field, "failed");
+                    } else {
+                        record(field, "skipped");
+                        reasons.push(field.label + " · " + (result.review[field.id] ?? "Review required"));
+                    }
+                }
+                if (result.interrupted) {
+                    issue ||= "Sol stopped early. Check the remaining answers.";
+                }
+            } else {
+                issue ||= result.kind === "error" ? result.message : "Review the remaining questions.";
+            }
+            return finish();
         }
     }
     for (const field of current) {

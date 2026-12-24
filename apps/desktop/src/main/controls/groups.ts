@@ -7,7 +7,11 @@
 
 import type { ControlRuntime } from "./runtime.ts";
 
-export async function inspectGroups(runtime: ControlRuntime, handled: Set<Element>) {
+export async function inspectGroups(
+    runtime: ControlRuntime,
+    handled: Set<Element>,
+    bindChoice: (parent: Element, label: string, affirmative: boolean) => void,
+) {
     const {
         area,
         platform,
@@ -166,6 +170,10 @@ export async function inspectGroups(runtime: ControlRuntime, handled: Set<Elemen
             b.matches('[aria-checked=true],[aria-pressed=true],[data-state=checked],[class*="_selected_"]');
         choices.forEach((b) => handled.add(b));
         group.querySelectorAll("input[type=checkbox],input[type=radio]").forEach((b) => handled.add(b));
+        if (yesNo && !meta.group && !meta.help && !group.matches("[aria-invalid=true]")) {
+            const selected = choices.filter(active);
+            bindChoice(group, label, selected.length === 1 && selected[0]?.innerText.trim().toLowerCase() === "yes");
+        }
         if (choices.some(active) || group.querySelector("input:checked")) {
             count(meta.required);
             continue;

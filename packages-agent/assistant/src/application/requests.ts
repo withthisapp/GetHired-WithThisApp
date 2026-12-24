@@ -13,6 +13,16 @@ import { categories, type Remember } from "@get-hired/career-application";
 const id = z.uuid();
 const jobId = z.string().regex(/^[a-f0-9]{64}$/);
 export const applicationRequest = z.discriminatedUnion("action", [
+    z.strictObject({
+        action: z.literal("solve"),
+        token: id,
+        ids: z
+            .array(id)
+            .min(1)
+            .max(20)
+            .refine((ids) => new Set(ids).size === ids.length),
+        jobId: jobId.optional(),
+    }),
     z.strictObject({ action: z.literal("plan"), documents: z.boolean().optional(), token: id, job: z.boolean() }),
     z.strictObject({ action: z.literal("open"), jobId }),
     z.strictObject({

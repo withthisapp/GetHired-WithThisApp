@@ -58,7 +58,7 @@ function matchingSkills(profile: CareerProfile, text: string) {
     );
 }
 
-function candidates(profile: CareerProfile, text: string) {
+export function candidates(profile: CareerProfile, text: string) {
     const evidence = resumeEvidence(profile).experiences.flatMap(({ facts, kind, title, organization, start, end }) =>
         facts.map((f) => ({ ...f, kind, title, organization, start, end })),
     );

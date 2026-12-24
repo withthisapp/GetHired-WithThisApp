@@ -5,8 +5,20 @@
  * @description Index
  */
 
-export type LocalScreen =
-    "Environment" | "Career profile" | "Resumes" | "Settings" | "Background tasks" | "Applications";
+export const localScreens = [
+    "Environment",
+    "Career profile",
+    "Resumes",
+    "Settings",
+    "Background tasks",
+    "Applications",
+] as const;
+export type LocalScreen = (typeof localScreens)[number];
+
+export function isLocalScreen(value: unknown): value is LocalScreen {
+    return localScreens.some((screen) => screen === value);
+}
+
 export type WorkspaceScreen = "Browser" | LocalScreen;
 export interface SiteShortcut {
     name: string;
@@ -135,7 +147,7 @@ export interface ApplicationQuestion {
               type: "text" | "email" | "tel" | "url" | "date" | "month" | "textarea" | "select";
               limit: number;
               options?: string[] | undefined;
-              remember?: "profile" | "shared" | "source" | undefined;
+              remember?: "profile" | "shared" | "company" | "job" | "source" | undefined;
           }
         | undefined;
 }

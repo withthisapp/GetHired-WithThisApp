@@ -25,7 +25,27 @@ app.whenReady().then(() => {
                 { headers: { "content-type": "image/svg+xml" } },
             ),
     );
+    const job = "https://boards.greenhouse.io/example/jobs/42";
+    session.fromPartition("public-overviews", { cache: false }).protocol.handle("https", (request) => {
+        if (request.url !== job) {
+            return new Response(null, { status: 404 });
+        }
+        return new Response(
+            '<h1>Engineer</h1><a href="/example/jobs/42/apply">Apply</a>' +
+                '<article class="job-description">Requirements include experience building desktop applications, reviewing code and testing browser workflows.</article>',
+            { headers: { "content-type": "text/html" } },
+        );
+    });
     session.fromPartition("persist:applications").protocol.handle("https", (request) => {
+        if (request.url === job + "/apply?utm_source=example") {
+            return new Response(
+                '<title>Direct application</title><h1>Engineer</h1><a href="/example/jobs/42?utm_source=example">Overview</a>' +
+                    '<form id="application_form"><label>City<input id="city" required></label>' +
+                    '<label>Notes<textarea id="draft"></textarea></label><button>Submit application</button></form>' +
+                    '<script>document.querySelector("#draft").value = "Unsent notes";</script>',
+                { headers: { "content-type": "text/html" } },
+            );
+        }
         const agent = encodeURIComponent(request.headers.get("user-agent") ?? "");
         const title = new URL(request.url).hostname === "www.linkedin.com" ? "Job search" : "Employer application";
         const body = '<input id="answer"><a href="https://apply.example/form" target="_blank">Apply</a>';

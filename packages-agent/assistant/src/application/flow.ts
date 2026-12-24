@@ -5,7 +5,7 @@
  * @description Flow
  */
 
-import { fieldPolicy, privacy, type Field } from "@get-hired/career-application";
+import { canSolve, fieldPolicy, privacy, type Field } from "@get-hired/career-application";
 import { startTask, type ModelClient } from "@get-hired/agent-runtime";
 import { redact, type FlowAction, type FlowPlan } from "../index.ts";
 
@@ -46,7 +46,9 @@ export function flowInput(
         history: !!page.history,
         finalControl: !!page.final,
         upload: !!page.upload,
-        canAnswer: fields.some((f) => fieldPolicy(f).allowMatch || fieldPolicy(f).allowDraft || fieldPolicy(f).skill),
+        canAnswer: fields.some(
+            (f) => canSolve(f) || fieldPolicy(f).allowMatch || fieldPolicy(f).allowDraft || fieldPolicy(f).skill,
+        ),
         fields: [
             ...fields.slice(0, 100).map((f) => ({ label: redact(f.label).slice(0, 180), kind: f.kind })),
             ...(page.upload ? [{ label: "Resume (empty verified PDF input)", kind: "file" }] : []),

@@ -27,6 +27,7 @@ import { matchCategory, matchOption } from "./application/options.ts";
 import type { requestSchema } from "./application/requests.ts";
 
 export { AssistantError, writeWithEvidence, matchFields, matchOption, type DecisionCache };
+export { solveForm } from "./application/solve.ts";
 export { suggestFit } from "./resume.ts";
 export { applicationRequest, requestSchema } from "./application/requests.ts";
 export { fillPlan, flowInput, planApplication } from "./application/flow.ts";

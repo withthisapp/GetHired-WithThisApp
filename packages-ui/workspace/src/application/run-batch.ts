@@ -5,8 +5,8 @@
  * @description Run Batch
  */
 
-import { fieldKey, type Batch } from "./batch.ts";
-import type { Field } from "@get-hired/career-application";
+import type { Batch } from "./batch.ts";
+import { fieldKey, type Field } from "@get-hired/career-application";
 import type { Request, Result } from "@get-hired/agent-assistant";
 import { addLunaUsage } from "@get-hired/agent-settings";
 import type { AutofillInputs } from "./state.ts";
@@ -45,6 +45,10 @@ export function measureAutofill(assistant: Pick<AutofillInputs["assistant"], "ru
             if (input.action === "letter" && result.kind === "document" && result.receipt === "text") {
                 stats.attempts++;
                 stats.verified++;
+            }
+            if (result.kind === "solved") {
+                stats.attempts += result.attempted.length;
+                stats.verified += result.verified.length;
             }
             if (input.action === "batch") {
                 stats.attempts +=
@@ -92,6 +96,13 @@ export async function runBatch(
         signal.throwIfAborted();
         report(status, input.action);
         const result = await run(input);
+        if (signal.aborted && input.action === "solve" && result.kind === "solved") {
+            for (const field of target.fields) {
+                if (input.ids.includes(field.id) && !result.attempted.includes(field.id)) {
+                    inputs.tasks.outcomes.delete(fieldKey(field, scan.step));
+                }
+            }
+        }
         if (signal.aborted && input.action === "batch" && result.kind === "progress" && result.untouched) {
             // The paused checkpoint owns these reservations. Never update
             // the visible form or release an ambiguous write after cancel.

@@ -14,6 +14,7 @@ import type {
     HistoryKind,
     JobSummary,
     Mapping,
+    MemoryJob,
     Materials,
     Posting,
     Remember,
@@ -75,6 +76,7 @@ export type Request =
               memory?: string | undefined;
           }[];
       }
+    | { action: "solve"; token: string; ids: string[]; jobId?: string | undefined }
     | { action: "match"; ids: string[]; jobId?: string | undefined }
     | {
           action: "analyze";
@@ -118,6 +120,7 @@ export type Result =
           resume?: string;
           next?: string;
           history?: HistoryEntry[];
+          memoryJob?: MemoryJob | undefined;
           learned?: number;
           conflicts?: number;
           learnedDetails?: boolean;
@@ -132,6 +135,15 @@ export type Result =
           };
       }
     | { kind: "rescan"; step: string }
+    | {
+          kind: "solved";
+          reused: string[];
+          verified: string[];
+          attempted: string[];
+          missing: string[];
+          review: Record<string, string>;
+          interrupted?: boolean;
+      }
     | { kind: "progress"; count: number; verified?: string[]; missing?: string[]; untouched?: string[] }
     | { kind: "document"; receipt: FileReceipt | "text"; saveFailed?: true }
     | { kind: "job"; text: string }

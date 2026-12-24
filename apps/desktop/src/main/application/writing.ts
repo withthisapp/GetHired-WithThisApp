@@ -21,6 +21,7 @@ import {
     type FieldDecision,
     type Field,
     type Mapping,
+    type Posting,
 } from "@get-hired/career-application";
 import { redact, type Request } from "@get-hired/agent-assistant";
 import {
@@ -31,6 +32,7 @@ import {
 } from "@get-hired/agent-assistant/service";
 import type { openCareerStore } from "@get-hired/career-storage";
 import { inspectPage } from "../page.ts";
+import type { formMemory } from "./memory.ts";
 import { pressMenuArrow } from "../frames.ts";
 
 export function fieldTools(
@@ -42,6 +44,8 @@ export function fieldTools(
         check,
         known,
         decisions,
+        memory,
+        posting,
         cache,
     }: {
         page: WebContents;
@@ -50,11 +54,14 @@ export function fieldTools(
         check(): void;
         known: Map<string, Mapping>;
         decisions: Map<string, FieldDecision>;
+        memory: ReturnType<typeof formMemory>;
+        posting: Posting | undefined;
         cache: DecisionCache;
     },
     recover: (field: Field, value: string, sample: MenuSample) => Promise<MenuDecision | undefined>,
 ) {
     let greenhouse = false;
+    let step: { step?: string; frame?: string } = {};
     let deferred = new Set<string>();
     const tools = {
         cache,
@@ -62,6 +69,7 @@ export function fieldTools(
         inspectFields: async () => {
             let current = await inspectPage(page, { action: "scan" });
             greenhouse = current?.platform === "Greenhouse";
+            step = current ?? {};
             if (request.action === "batch" && current) {
                 deferred = deferredLocationFields(
                     current.fields.filter(
@@ -101,6 +109,7 @@ export function fieldTools(
             if (request.action !== "match" && current) {
                 for (const field of current.fields) {
                     field.decision = decisions.get(field.id);
+                    memory.restore(field, current, record?.jobId ?? posting?.id);
                 }
             }
             return current;
@@ -151,7 +160,14 @@ export function fieldTools(
             !request.values.some(
                 (entry) => entry.id === field.id && (entry.profile || entry.memory || entry.resolveOption),
             );
-        let result: unknown = await inspectPage(page, { action: "fill", id: field.id, value, capture, adaptive });
+        let result: unknown = await inspectPage(page, {
+            action: "fill",
+            id: field.id,
+            value,
+            capture,
+            adaptive,
+            prerequisite: field.prerequisite?.affirmative ? field.prerequisite.question : undefined,
+        });
         // Each yielded control action is scoped to the original isolated frame.
         // Stop, tab switches, and profile changes must win over late results.
         while (
@@ -288,14 +304,28 @@ export function fieldTools(
                                 return false;
                             }
                             const policy = fieldPolicy(field, known.get(field.id));
-                            const saved = savedForField(field, store.answers(), job?.id, policy.mapping, job);
+                            const context =
+                                job ??
+                                (record?.jobId && record.jobId !== posting?.id ? store.posting(record.jobId) : posting);
+                            const saved = savedForField(field, store.answers(), context?.id, policy.mapping, context);
                             if (value.memory !== (saved && memoryVersion(saved))) {
                                 return false;
                             }
-                            return (
-                                policy.canBatch(answer, saved, undefined, store.preferences().reuse) &&
-                                write(field, answer)
-                            );
+                            if (
+                                !policy.canBatch(answer, saved, undefined, store.preferences().reuse) ||
+                                !(await write(field, answer))
+                            ) {
+                                return false;
+                            }
+                            if (saved && store.preferences().learn) {
+                                const convert = typeof policy.mapping === "object" && policy.mapping.convert;
+                                memory.reused(field, step, context?.id, {
+                                    answerId: saved.id,
+                                    version: memoryVersion(saved),
+                                    ...(convert && { convert }),
+                                });
+                            }
+                            return true;
                         },
                     },
                     snapshot,

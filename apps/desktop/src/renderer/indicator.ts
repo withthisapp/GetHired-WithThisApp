@@ -70,12 +70,18 @@ function makeRow(q: ApplicationQuestion) {
             remember = document.createElement("input");
             remember.type = "checkbox";
             remember.checked = editor.remember !== "source";
-            const caption = editor.remember === "source" ? "Set as default" : "Remember";
+            const caption = {
+                source: "Set as default",
+                profile: "Remember",
+                job: "This job",
+                company: "This company",
+                shared: "Across jobs",
+            }[editor.remember];
             remember.ariaLabel = caption + " · " + q.label;
             save.title =
-                editor.remember === "shared"
-                    ? "Save in local answers after filling"
-                    : "Save in My details after filling";
+                editor.remember === "profile" || editor.remember === "source"
+                    ? "Save in My details after filling"
+                    : "Remember after filling · " + caption;
             save.append(remember, caption);
             line.append(save);
         }
@@ -145,7 +151,7 @@ function display(list: ApplicationQuestion[], submitting = false) {
             entry = makeRow(q);
             if (old?.input && entry.input && old.input.constructor === entry.input.constructor) {
                 entry.input.value = old.input.value;
-                if (entry.remember && old.remember) {
+                if (entry.remember && old.remember && entry.remember.ariaLabel === old.remember.ariaLabel) {
                     entry.remember.checked = old.remember.checked;
                 }
             }

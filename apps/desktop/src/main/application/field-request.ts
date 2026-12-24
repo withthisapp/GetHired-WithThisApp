@@ -5,12 +5,19 @@
  * @description Field Request
  */
 
-import { semanticCandidate } from "@get-hired/career-application";
+import {
+    canSolve,
+    deferredLocationFields,
+    profileSuggestion,
+    semanticCandidate,
+    type Field,
+} from "@get-hired/career-application";
 import { redact, type Result, type Request } from "@get-hired/agent-assistant";
 import {
     addRows,
     AssistantError,
     runAssistant,
+    solveForm,
     stale,
     menuRecovery,
     type MenuDecision,
@@ -19,11 +26,11 @@ import type { Pool, Ticket } from "../pool.ts";
 import type { Preparation } from "../preparation.ts";
 import { inspectPage } from "../page.ts";
 import { fieldTools } from "./writing.ts";
-import { planSave } from "./memory.ts";
+import { planSave, postingForMemory } from "./memory.ts";
 
 type FieldRequest =
     | Exclude<Parameters<typeof runAssistant>[1], { action: "analyze" | "scan" }>
-    | Extract<Request, { action: "add" | "batch" }>;
+    | Extract<Request, { action: "add" | "batch" | "solve" }>;
 
 export async function runFieldRequest(
     request: FieldRequest,
@@ -78,6 +85,87 @@ export async function runFieldRequest(
             controller.signal.removeEventListener("abort", cancel);
         }
     });
+    if (request.action === "solve") {
+        const { jobId } = request;
+        const job = jobId ? store.application(jobId) : undefined;
+        // A form can ask career questions without accepting documents.
+        // Reuse its verified posting even when no PDF has been prepared.
+        const posting = job ? undefined : postingForMemory(store, jobId, context.posting);
+        const profile = snapshot();
+        if (
+            (jobId && !job && !posting) ||
+            (job && job.report.selection.revision !== profile.revision) ||
+            (record?.jobId && jobId && record.jobId !== jobId)
+        ) {
+            throw new AssistantError(stale);
+        }
+        const details = store.readDetails();
+        const initial = await tools.inspectFields();
+        check();
+        if (!initial || initial.token !== request.token) {
+            throw new AssistantError(stale);
+        }
+        const ids = new Set(request.ids);
+        function eligible(fields: Field[]) {
+            const deferred = deferredLocationFields(fields);
+            return fields.filter((f) => {
+                const match = known.get(f.id);
+                return (
+                    ids.has(f.id) && !deferred.has(f.id) && canSolve(f, match) && !profileSuggestion(f, details, job)
+                );
+            });
+        }
+        return pool.run({ label: "Complete application questions", priority: 0, controller }, (ticket) =>
+            solveForm(
+                { ...client, ...ticket },
+                {
+                    order: initial.fields.map((f: Field) => f.id),
+                    fields: eligible(initial.fields),
+                    memory: {
+                        job: job ?? posting,
+                        read: () => (store.preferences().reuse ? store.answers() : []),
+                        plan(field, retention) {
+                            check();
+                            if (store.preferences().learn) {
+                                context.memory.plan(field, initial, jobId, retention);
+                            }
+                        },
+                        reused(field, origin) {
+                            check();
+                            if (store.preferences().learn) {
+                                context.memory.reused(field, initial, jobId, origin);
+                            }
+                        },
+                    },
+                    profile,
+                    details,
+                    job: job
+                        ? { title: job.report.title, employer: job.employer, description: job.description }
+                        : posting,
+                    context: redact(store.preferences().answerContext?.trim() ?? ""),
+                    async inspect() {
+                        const scan = await tools.inspectFields();
+                        check();
+                        if (
+                            !scan ||
+                            scan.step !== initial.step ||
+                            scan.frame !== initial.frame ||
+                            JSON.stringify(store.readDetails()) !== JSON.stringify(details)
+                        ) {
+                            throw new AssistantError(stale);
+                        }
+                        return eligible(scan.fields);
+                    },
+                    async write(field, value, draft) {
+                        if (draft && record && record.jobId === jobId) {
+                            store.tracker.answer(record.id, { question: redact(field.label), draft: value });
+                        }
+                        return write(field, value);
+                    },
+                },
+            ),
+        );
+    }
     if (request.action === "batch" || request.action === "add") {
         const job = request.jobId ? store.application(request.jobId) : undefined;
         if (request.jobId && !job) {
@@ -133,7 +221,14 @@ export async function runFieldRequest(
                 fillField:
                     request.action === "fill"
                         ? async (field) => {
-                              const commit = planSave(store, field, known.get(field.id), request, record?.jobId);
+                              const commit = planSave(
+                                  store,
+                                  field,
+                                  known.get(field.id),
+                                  request,
+                                  record?.jobId ?? context.posting?.id,
+                                  context.posting,
+                              );
                               const ok = await write(field, request.value);
                               if (ok && commit) {
                                   try {

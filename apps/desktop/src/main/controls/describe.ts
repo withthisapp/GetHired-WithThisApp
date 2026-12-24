@@ -245,10 +245,34 @@ export function createInspector(
                     ("validity" in element && !element.validity.valid) ||
                     element.matches("[aria-invalid=true]")));
         const appendable = multiple && occupied && !invalid;
+        // Native radios may be transparent beneath a visible, associated
+        // label. Require one complete group and an actionable label per input.
+        const group = element.closest(
+            "fieldset,[role=radiogroup],.application-question,.ashby-application-form-field-entry",
+        );
+        const labelledRadio = (r: HTMLInputElement) => {
+            const caption = r.labels?.[0];
+            return (
+                group &&
+                caption &&
+                r.labels.length === 1 &&
+                caption.control === r &&
+                group.contains(caption) &&
+                group.contains(r) &&
+                available(caption) &&
+                !caption.querySelector("a,button,[formaction],[role=link]") &&
+                !r.closest(
+                    "[hidden],[inert],[aria-hidden=true],[aria-disabled=true],button,a,[formaction],[role=link]",
+                ) &&
+                !r.matches(":disabled,[readonly]") &&
+                r.checkVisibility({ visibilityProperty: true }) &&
+                r.getClientRects().length > 0 &&
+                getComputedStyle(r).opacity === "0"
+            );
+        };
         const siteOnly =
             invalid ||
-            radios.some((r) => !available(r)) ||
-            hiddenRadio ||
+            radios.some((r) => !available(r) && !labelledRadio(r)) ||
             !!(
                 runtime.workdayStep &&
                 /\b(voluntary disclosures?|self.identif\w*|review)\b/i.test(runtime.workdayStep.innerText)

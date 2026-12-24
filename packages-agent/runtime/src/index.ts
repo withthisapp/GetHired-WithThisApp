@@ -49,7 +49,7 @@ const policies = {
     job: { agent: "application", tools: ["read_job"] },
     add: { agent: "application", tools: ["inspect_fields", "add_row"] },
     fill: { agent: "application", tools: ["inspect_fields", "fill_field"] },
-    flow: { agent: "application", tools: ["plan_application"] },
+    flow: { agent: "application", tools: ["plan_application", "loop"] },
     match: { agent: "application", tools: ["classify_fields", "loop"] },
     option: { agent: "application", tools: ["confirmed_skills", "select_option", "loop"] },
     fit: { agent: "resume", tools: ["loop"] },
@@ -209,7 +209,7 @@ export function startTask(client: ModelClient, feature: Feature) {
     // deadline, profile/page guard, credential snapshot and usage identity.
     async function openLoop() {
         claim("loop");
-        if (feature === "import" || feature === "flow") {
+        if (feature === "import") {
             throw new AssistantError("This task does not support a loop.");
         }
         return { ...(await credentials()), feature, agent: policies[feature].agent, id, check };

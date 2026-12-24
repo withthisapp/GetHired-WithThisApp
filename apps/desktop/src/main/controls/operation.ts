@@ -25,6 +25,7 @@ export type Operation =
     | { action: "next"; id: string }
     | { action: "scan"; learn?: boolean }
     | { action: "observe"; force: boolean }
+    | { action: "overview"; route: string; form: string }
     | { action: "job" | "detect" | "entry" }
     | { action: "add"; id: string; section: HistoryKind }
     | {
@@ -32,5 +33,6 @@ export type Operation =
           id: string;
           value: string;
           adaptive?: boolean;
+          prerequisite?: string | undefined;
           capture?: { record: string; question: string } | undefined;
       };

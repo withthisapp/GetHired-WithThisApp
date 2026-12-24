@@ -13,16 +13,30 @@ import { z } from "zod";
 import { AssistantError, type AgentTask } from "./index.ts";
 
 const policy = {
-    match: { calls: 2, read: ["inspect_labels"], finish: "review_matches", tokens: 2000 },
-    option: { calls: 2, read: ["compare_skills"], finish: "review_option", tokens: 2000 },
-    chat: { calls: 3, read: ["search_profile", "review_profile"], finish: "reply_to_profile_chat", tokens: 12000 },
-    profile: { calls: 3, read: ["read_bullets"], finish: "ask_profile_questions", tokens: 2000 },
-    draft: { calls: 3, read: ["search_evidence"], finish: "draft_answer", tokens: 4000 },
-    fit: { calls: 1, read: [], finish: "suggest_layout", tokens: 6500 },
-    analyze: { calls: 3, read: ["search_evidence"], finish: "analyze_job", tokens: 12000 },
+    flow: {
+        calls: 7,
+        tools: [
+            "read_job",
+            "search_evidence",
+            "inspect_fields",
+            "apply_answers",
+            "search_memory",
+            "inspect_memory",
+            "plan_memory",
+        ],
+        finish: "finish_form",
+        tokens: 5000,
+    },
+    match: { calls: 2, tools: ["inspect_labels"], finish: "review_matches", tokens: 2000 },
+    option: { calls: 2, tools: ["compare_skills"], finish: "review_option", tokens: 2000 },
+    chat: { calls: 3, tools: ["search_profile", "review_profile"], finish: "reply_to_profile_chat", tokens: 12000 },
+    profile: { calls: 3, tools: ["read_bullets"], finish: "ask_profile_questions", tokens: 2000 },
+    draft: { calls: 3, tools: ["search_evidence"], finish: "draft_answer", tokens: 4000 },
+    fit: { calls: 1, tools: [], finish: "suggest_layout", tokens: 6500 },
+    analyze: { calls: 3, tools: ["search_evidence"], finish: "analyze_job", tokens: 12000 },
     explore: {
         calls: 12,
-        read: ["list_directory", "search_files", "read_documents"],
+        tools: ["list_directory", "search_files", "read_documents"],
         finish: "propose_profile_change",
         tokens: 12000,
     },
@@ -82,7 +96,7 @@ export async function runLoop<T>(
     task: AgentTask,
     instructions: string,
     input: string,
-    reads: AgentTool[],
+    actions: AgentTool[],
     result: { schema: z.ZodType<T>; description: string },
 ): Promise<T> {
     const {
@@ -96,13 +110,13 @@ export async function runLoop<T>(
         beforeRequest,
         rateLimited,
     } = await task.openLoop();
-    const { calls, read, finish, tokens } = policy[feature];
-    if (reads.some((t) => !read.some((name) => name === t.name))) {
+    const { calls, tools: allowed, finish, tokens } = policy[feature];
+    if (actions.some((t) => !allowed.some((name) => name === t.name))) {
         throw new AssistantError("Tool not allowed.");
     }
     let final: { value: T } | undefined;
     const tools = [
-        ...reads,
+        ...actions,
         tool(
             finish,
             result.description,
@@ -114,8 +128,8 @@ export async function runLoop<T>(
             true,
         ),
     ];
-    // With no additional context to read, finish in a single turn.
-    let remaining: number = reads.length ? calls : 1;
+    // With no intermediate tools, finish in a single turn.
+    let remaining: number = actions.length ? calls : 1;
     let status: number | undefined;
     const transport: StreamFn = (_, context) => {
         check();

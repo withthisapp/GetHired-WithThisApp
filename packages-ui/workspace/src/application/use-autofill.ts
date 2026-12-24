@@ -11,9 +11,9 @@ import type { Request, Result } from "@get-hired/agent-assistant";
 import type { Details } from "@get-hired/career-profile";
 import type { AutofillInputs } from "./state.ts";
 import { batchValue, type FieldReview } from "./review.ts";
-import { suggestField, type Field } from "@get-hired/career-application";
+import { fieldKey, suggestField, type Field } from "@get-hired/career-application";
 import { measureAutofill, runBatch } from "./run-batch.ts";
-import { canAdvance, fieldKey, pendingBatch, type Batch } from "./batch.ts";
+import { canAdvance, pendingBatch, type Batch } from "./batch.ts";
 
 import { applicationStatus } from "./status.ts";
 import { useScan } from "./use-scan.ts";
@@ -80,6 +80,7 @@ export function useAutofill({
                 job,
                 details,
                 scan?.history,
+                job ?? scan?.memoryJob,
             );
             return !!batchValue(item, settings?.reuse);
         },
@@ -160,7 +161,12 @@ export function useAutofill({
                                 setStage("Writing…");
                             } else if (action === "analyze" || action === "refresh") {
                                 setStage(scan.resume ? "Resume…" : "Reading job…");
-                            } else if (action === "batch" || action === "upload" || action === "add") {
+                            } else if (
+                                action === "batch" ||
+                                action === "solve" ||
+                                action === "upload" ||
+                                action === "add"
+                            ) {
                                 setStage(action === "upload" ? "Attaching…" : "Filling…");
                             } else {
                                 setStage(action === "plan" ? "Checking form" : "Matching answers");
@@ -339,7 +345,7 @@ export function useAutofill({
             warn(message);
             return { kind: "error", message };
         }
-        if (!["fill", "batch", "add", "upload", "letter"].includes(request.action)) {
+        if (!["fill", "batch", "solve", "add", "upload", "letter"].includes(request.action)) {
             return run(request);
         }
         setStage(request.action === "upload" ? "Attaching PDF" : "Filling application");

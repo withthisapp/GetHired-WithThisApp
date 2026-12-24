@@ -82,6 +82,11 @@ test("aliases respect the field and never resolve multiple matching candidates",
     assert.equal(historyValue(degree, entry), "");
     assert.ok(!fieldPolicy(degree).canBatch("B.S."));
     assert.ok(!optionPlan("School", "B.S.", placeKey).matches("Bachelor of Science"));
+    const location = optionPlan("Location", "New York, NY, United States", placeKey);
+    assert.ok(location.matches("New York City, New York, United States"));
+    assert.ok(!location.matches("New York, United States"));
+    assert.ok(!location.matches("New York City, New York, Canada"));
+    assert.ok(!optionPlan("City", "Kansas, MO, US", placeKey).matches("Kansas City, Missouri, US"));
     const city = optionPlan("City", "Chicago, Illinois, United States", placeKey);
     assert.ok(city.matches("Chicago, IL"));
     assert.ok(!city.matches("Chicago"));

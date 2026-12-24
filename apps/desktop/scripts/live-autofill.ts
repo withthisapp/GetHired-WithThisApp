@@ -42,7 +42,7 @@ async function check() {
     await page.loadURL(url.href);
     const { scan, observed } = await readForm(page, url);
     const route = applicationRoute(url.href);
-    const posting = observed.posting || (route && route !== url.href && (await recoverPosting(page, route, url.href)));
+    const posting = observed.posting || (route && route !== url.href && (await recoverPosting(page, url.href)));
     const fields: Field[] = scan.fields;
     const eligible = fields.filter((f) => fieldPolicy(f).allowMatch).slice(0, 8);
     console.log(scan.platform, fields.length, "empty controls, posting found", !!posting);

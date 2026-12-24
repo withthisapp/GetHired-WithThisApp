@@ -258,7 +258,20 @@ export function createMenuWriter(
                 current[0] !== option ||
                 text(option) !== expected ||
                 option.dataset.value !== key ||
-                option.matches("[aria-selected=true]")
+                // Autocomplete lists may highlight the first search hit with
+                // aria-selected. Only a new, owned single-choice search can
+                // accept that highlight, still requiring a retained receipt.
+                (option.matches("[aria-selected=true]") &&
+                    !(
+                        input === element &&
+                        query &&
+                        !prior.length &&
+                        scope?.id &&
+                        element.getAttribute("aria-controls") === scope.id &&
+                        element.getAttribute("aria-expanded") === "true" &&
+                        !scope.matches("[aria-multiselectable=true]") &&
+                        scope.querySelectorAll("[aria-selected=true]").length === 1
+                    ))
             ) {
                 return fail("The list changed. Review this field.");
             }

@@ -84,11 +84,27 @@ export function optionPlan(label: string, value: string, normalize: (s: string) 
     }
     const target = key(value);
     const alias = school ? campusAlias(target) : undefined;
+    // Some lists disambiguate a city from its namesake state. Compare
+    // all three components and never reduce "City" in unrelated names.
+    function qualifiedCity(text: string) {
+        const parts = plain(text)
+            .split(",")
+            .map((p) => p.trim());
+        const locality = parts[0];
+        return (
+            parts.length === 3 &&
+            !!parts[1] &&
+            !!parts[2] &&
+            locality === parts[1] + " city" &&
+            normalize([parts[1], parts[1], parts[2]].join(",")) === target
+        );
+    }
     const matches = (text: string) => {
         const candidate = key(text);
         return (
             !!target &&
             (candidate === target ||
+                (city && qualifiedCity(text)) ||
                 (school && (candidate === alias || campusAlias(candidate) === target)) ||
                 (city && target.endsWith(",us") && target.split(",").length === 3 && candidate + ",us" === target))
         );

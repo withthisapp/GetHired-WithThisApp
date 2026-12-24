@@ -99,7 +99,10 @@ export async function fillControl(
         }
         ids.delete(element);
         match.click();
-        return verify(element, () => match.checked);
+        return verify(
+            element,
+            () => match.isConnected && match.checked && radios.every((r) => r === match || !r.checked),
+        );
     }
     const roleDescription =
         runtime.workdayStep &&

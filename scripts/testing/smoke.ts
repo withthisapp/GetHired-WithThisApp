@@ -133,6 +133,23 @@ async function run(reopen: boolean) {
             assert.equal(await current("document.cookie"), "fixture=ok");
             assert.equal(await current('localStorage.getItem("example")'), "active");
             assert.equal((await shell.evaluate(() => window.career.readDetails()))?.city, "Madison");
+
+            // Starting from a form with no description must not replace its live controls.
+            const direct = "https://boards.greenhouse.io/example/jobs/42/apply?utm_source=example";
+            await shell.evaluate((url) => void window.browser.tab({ action: "new", url }), direct);
+            await waitForPage(direct);
+            const values = await app.evaluate(async ({ webContents }, url) => {
+                const form = webContents.getAllWebContents().find((page) => page.getURL() === url)!;
+                return form.executeJavaScript(`new Promise(resolve => {
+                    const city = document.querySelector("#city");
+                    const draft = document.querySelector("#draft");
+                    const finish = () => resolve([city.value, draft.value, location.href]);
+                    if (city.value) finish();
+                    else city.addEventListener("input", finish, {once:true});
+                    setTimeout(finish, 6000);
+                })`);
+            }, direct);
+            assert.deepEqual(values, ["Madison", "Unsent notes", direct]);
             return;
         }
         const shortcut = (key: string) =>

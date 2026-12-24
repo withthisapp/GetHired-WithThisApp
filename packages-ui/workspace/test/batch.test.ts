@@ -5,10 +5,11 @@
  * @description Batch Test
  */
 
+import { fieldKey } from "@get-hired/career-application";
 import { scanStatus } from "../src/application/use-scan.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canAdvance, fieldKey, pendingBatch, pendingRows } from "../src/application/batch.ts";
+import { canAdvance, pendingBatch, pendingRows } from "../src/application/batch.ts";
 import { applicationScope, continues, createFormRun, taskState } from "../src/application/session.ts";
 import type { Scan } from "../src/application/state.ts";
 

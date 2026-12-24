@@ -24,7 +24,7 @@ import type { Preparation } from "../preparation.ts";
 import type { createTracker } from "../tracker.ts";
 import { inspectPage } from "../page.ts";
 import { applicationSite, detect, recoverPosting } from "../postings.ts";
-import { learnSiteChanges } from "./memory.ts";
+import { formMemory, learnSiteChanges, postingForMemory } from "./memory.ts";
 import { sourceChannel } from "./navigation.ts";
 type Store = ReturnType<typeof openCareerStore>;
 export function keepSource(store: Store, job: Application, source?: string) {
@@ -34,10 +34,17 @@ export function keepSource(store: Store, job: Application, source?: string) {
     return job;
 }
 export function createInspection(preparation: Preparation, tracker: Pick<ReturnType<typeof createTracker>, "current">) {
-    // Field IDs belong to inspected DOM nodes and change with their fingerprints.
-    const matches = new WeakMap<WebContents, Map<string, Mapping>>();
-
-    const metadata = new WeakMap<WebContents, Map<string, FieldDecision>>();
+    // Release all mappings when the tab starts a new document.
+    const sessions = new WeakMap<
+        WebContents,
+        {
+            document: string | undefined;
+            url: string;
+            known: Map<string, Mapping>;
+            decisions: Map<string, FieldDecision>;
+            memory: ReturnType<typeof formMemory>;
+        }
+    >();
     const postings = new WeakMap<WebContents, Posting>();
     const lookups = new WeakMap<WebContents, { document: string; url: string; result: Promise<Posting | undefined> }>();
     const sources = new WeakMap<WebContents, { url: string; source: string }>();
@@ -73,19 +80,20 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
                 posting = previous;
             } else if (new URL(url).pathname.replace(/\/+$/, "") !== new URL(route).pathname) {
                 posting = store.postingForForm(route);
-                if (!posting && observed.kind === "application" && !observed.frame) {
+                if (!posting && !accountGate && !observed.frame) {
                     let lookup = lookups.get(page);
                     if (lookup?.document !== observed.document || lookup.url !== url) {
                         lookup = {
                             document: observed.document,
                             url,
-                            result: recoverPosting(page, route, url).catch(() => undefined),
+                            result: recoverPosting(page, url).catch(() => undefined),
                         };
                         lookups.set(page, lookup);
                     }
                     posting = await lookup.result;
                     check();
-                    if (preparation.snapshot(page)?.document !== observed.document) {
+                    const current = preparation.snapshot(page);
+                    if (current?.document !== observed.document || current.kind !== observed.kind || current.frame) {
                         throw new AssistantError(stale);
                     }
                     if (posting) {
@@ -114,19 +122,25 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         if (!scan) {
             throw new AssistantError(stale);
         }
-        const decisions = metadata.get(page);
-        for (const f of [...scan.fields, ...scan.learned.map((item: { field: Field }) => item.field)]) {
-            f.decision = decisions?.get(f.id);
-            if (letterField(f)) {
-                f.letter = true;
+        const binding = tracker.current(page)?.jobId;
+        const { memory, decisions, known, posting } = fieldState(page);
+        const jobId = binding ?? posting?.id;
+        const memoryPosting = postingForMemory(store, jobId, posting);
+        function restore(field: Field) {
+            field.decision = decisions.get(field.id);
+            if (letterField(field)) {
+                field.letter = true;
             }
+            return memory.restore(field, scan, jobId);
         }
-        const learning = learnSiteChanges(
-            store,
-            learn ? scan.learned : [],
-            matches.get(page),
-            tracker.current(page)?.jobId ?? preparation.snapshot(page)?.posting?.id,
-        );
+        scan.fields.forEach(restore);
+        const edits = learn
+            ? scan.learned.map((edit: { field: Field; value: string }) => ({
+                  ...edit,
+                  origin: restore(edit.field),
+              }))
+            : [];
+        const learning = learnSiteChanges(store, edits, known, memoryPosting);
         const detected = sources.get(page);
         const channel =
             scan.fields.find((field: Field) => field.source)?.source ??
@@ -137,9 +151,8 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
                 field.source ??= channel;
             }
         }
-        const bound = tracker.current(page)?.jobId;
-        if (bound && channel && learn) {
-            const job = store.application(bound);
+        if (binding && channel && learn) {
+            const job = store.application(binding);
             if (job) {
                 keepSource(store, job, channel);
             }
@@ -149,17 +162,30 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             kind: "fields",
             ...scan,
             ...learning,
+            memoryJob: memoryPosting
+                ? { id: memoryPosting.id, employer: memoryPosting.employer, location: memoryPosting.location }
+                : undefined,
             history,
             settings: { applyOnOpen, autoStart, autoNext, upload, reuse, learn },
         };
     }
 
     function fieldState(page: WebContents) {
-        const known = matches.get(page) ?? new Map<string, Mapping>();
-        matches.set(page, known);
-        const decisions = metadata.get(page) ?? new Map<string, FieldDecision>();
-        metadata.set(page, decisions);
-        return { known, decisions };
+        const document = preparation.snapshot(page)?.document;
+        const url = page.getURL();
+        let state = sessions.get(page);
+        if (!state || state.document !== document || state.url !== url) {
+            state = { document, url, known: new Map(), decisions: new Map(), memory: formMemory() };
+            sessions.set(page, state);
+        }
+        const posting = postings.get(page);
+        const route = applicationRoute(page.getURL());
+        return {
+            ...state,
+            posting:
+                preparation.snapshot(page)?.posting ??
+                (route && applicationRoute(posting?.url) === route ? posting : undefined),
+        };
     }
     return { sources, context, fields, fieldState };
 }

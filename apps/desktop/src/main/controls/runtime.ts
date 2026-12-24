@@ -28,13 +28,26 @@ export function createRuntime(
         !node.closest("[inert],[hidden],[aria-hidden=true]") &&
         node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
         node.getClientRects().length > 0;
+    // Accessible popovers can temporarily hide the rest of the page from
+    // screen readers. Compare the still-rendered headings while resuming
+    // the same menu. Control availability always requires full visibility.
+    const menuOpen =
+        operation.action === "resumeInteraction" &&
+        !!document.querySelector("[role=combobox][aria-expanded=true][aria-controls]");
     const headings = () =>
         Array.from(
             document.querySelectorAll<HTMLElement>(
                 '[aria-current=step],[data-automation-id="progressBarActiveStep"],h1,h2,h3,[role=heading]',
             ),
         )
-            .filter(visible)
+            .filter(
+                (node) =>
+                    visible(node) ||
+                    (menuOpen &&
+                        !node.closest("[inert],[hidden]") &&
+                        node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+                        node.getClientRects().length > 0),
+            )
             .map((node) => node.innerText.trim());
     const titles = headings();
     const errorTitle = (title: string) =>

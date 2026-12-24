@@ -184,11 +184,12 @@ dialogs take priority over the posting behind them.
   is selected until you fill it. Use **↗** to find a field on the site.
   Files, sensitive questions and uncertain writes stay on the site or
   in application details. File inputs are never clicked or focused.
-- **Remember** stores eligible answers locally after the site accepts
-  each one. Clear it for a one-time answer. For application sources,
-  **Set as default** starts unchecked. Existing saved values cannot be
-  replaced here. Change them in **My details**. Turning off learning
-  hides the save options. Automatic reuse follows your existing preferences.
+- Check the scope beside an answer before filling. **Across jobs**,
+  **This company** and **This job** show where it can be reused.
+  **Remember** saves a missing profile detail. Clear the checkbox to
+  use an answer once. **Set as default** for application sources starts
+  unchecked. Saving requires a verified write. To change an existing
+  answer, open **My details**. Turning off learning hides these options.
 - Press Escape to minimize while checking the same page. Unsaved answers
   stay in the indicator for the current controls and clear when you leave the
   document. After filling, an active session checks the page again. It can
@@ -263,13 +264,17 @@ has no application, the assistant can use one visible, direct HTTPS iframe
 for a same-origin application or a Workday, Greenhouse, Lever or Ashby form.
 Check the displayed frame host. Nested frames, multiple candidates, redirects,
 unrecognized controls and localized layouts can require manual entry.
-When you open a Lever or Ashby application directly without a known job,
-the assistant can read the matching public posting on the same origin.
-It sends no credentials or referrer and refuses redirects. It checks for a
-link from the public page back to this form. On client-rendered Ashby pages
-without that link, it can verify one public job listing against the job ID,
-visible tabs, active application tab, heading, title and employer.
-An ambiguous match or sign-in gate can require a manual selection.
+When you open an application directly and the job description is missing,
+the Application Agent can open a matching public overview in an isolated
+background view. Your form stays open with its existing answers and files.
+The agent uses a job-specific path on Lever and Workday. On Ashby and other
+sites with separate job and application links, it also checks the visible
+overview link and job heading. The public page must link back to the same
+application. Tracking parameters are excluded from the lookup.
+The reader does not use your signed-in session or follow redirects.
+After checking the original form again, the agent continues under your
+autofill settings. If it cannot verify the match, open the job description
+or select the job manually.
 Check the job selection before filling and choose another package if needed.
 
 ### Resume preferences and automatic preparation
@@ -520,13 +525,15 @@ server-side acceptance.
 ### Application preferences
 
 With multiple fields left, **Needs your input** filters the list to
-questions you can answer in application details, with required items first. Luna can classify an ordinary
-question as a fact, general or temporary preference, company preference or
-job-specific request. Luna also identifies conditional follow-ups, suggests
-a reuse scope and selects a review interval. Conditional questions require
-your input and stay out of automatic memory. Low-confidence
-ordinary suggestions ask for your answer. Sensitive or rejected mappings
-remain subject to local restrictions.
+questions you can answer in application details, with required items first.
+During autofill Sol can plan how to remember a future edit to each unanswered
+ordinary question. It chooses across jobs, this employer, this job or skip,
+and a review interval. A skip decision leaves automatic learning off for
+that question on the site, in the indicator and in application details.
+An explicit choice in details takes precedence within the allowed scopes.
+Replacing an equivalent control in the same document, URL, frame, step and
+job preserves the plan. A write still requires a fresh control check.
+**Match fields** uses Luna to suggest mappings and scope separately.
 
 Automatic memory is on by default. When you edit an answer in application details,
 **Remember this answer** shows the selected scope. Ordinary facts and
@@ -536,9 +543,9 @@ applicable location. Role-specific questions, application sources and
 unclassified long-form answers stay with the job. If the required context
 is missing, the assistant can use a narrower scope or leave the answer unsaved.
 Choose **Use once** to skip saving a field. Sol drafts and protected fields
-are excluded from automatic learning. Company and job scopes require a
-prepared job. An employer name must be available for company scope. Save
-only after checking the employer and conditions. **Save & fill** and **Apply
+are excluded from automatic learning. A verified posting supplies company
+and job context even before resume preparation. Company scope requires
+a known employer. Check the employer and conditions before saving. **Save & fill** and **Apply
 my answers** save each choice after the website retains the value. Review
 the previous answer and confirm before replacing an existing memory.
 A one-time answer may still appear in the application tracker.
@@ -561,26 +568,32 @@ While the application is active, enabled learning also observes
 committed edits in supported native text fields, dropdowns and radio groups.
 History rows, custom widgets and protected fields are excluded. An edit can
 fill a missing contact detail. A different contact value leaves the original
-in place. A changed saved answer creates a conflict. Under **My details**
-or **Career profile**, open **Application preferences** to search saved
+in place. When you correct a reused answer on the site, the app proposes
+the change on the original record, even if the question was reworded.
+It keeps the previous answer and review interval until you confirm.
+If the source has changed, was removed or required a unit conversion,
+the edit is excluded from automatic learning.
+
+Under **My details** or **Career profile**, open **Application preferences** to search saved
 answers, filter by scope or **Needs review**, compare old and new answers, or edit
 and remove memories. Confirming or editing an answer restarts its review
 period. Select multiple answers to confirm them and set a new review
 interval together. A conflict or stale selection cancels the entire update. Deleting prepared job materials removes job-only answers. Company
 and shared memories remain independent of the job and resume evidence.
 
-Automatic reuse is on by default. For ordinary questions the app first
-checks exact answers in the current scope, including the group and qualifying
-instructions. An applicable answer can fill without a category decision.
-Uncertainty about the category alone cannot veto it. Expired, disputed,
-unverified or conditional answers still need review.
+Automatic reuse is on by default. Sol can search saved questions by field
+and keyword, inspect the scope of a match and request reuse using a temporary
+reference specific to that field. The desktop resolves the answer locally.
+A supported conditional text answer stays with the job. Its preceding
+Yes/No question must match and the live radio group or dropdown must
+still show Yes when the answer is written. Other conditions need review.
 
 Only unconditional shared answers are eligible for comparison across different
-wordings. A separate Luna request compares pairs of question labels. Sol
-checks the proposed meaning, timeframe, polarity and scope. A single match
-at or above 90% with Sol approval can fill automatically. From 60% to below
-90%, approved matches need confirmation. Multiple plausible matches stay
-unfilled. The app can convert whole calendar weeks to days and back when
+wordings. Sol checks meaning, timeframe, polarity and qualifying conditions.
+For **Match fields**, a separate Luna request proposes pairs for Sol to
+review. An approved match at or above 90% can fill automatically. From 60%
+to below 90%, approved matches need confirmation. Multiple plausible matches
+should stay unfilled. The app can convert whole calendar weeks to days and back when
 the result is an exact integer. A converted suggestion never replaces the
 original answer in a different unit. Business days and rounding require review.
 Pending saves and edits require an explicit action. The desktop checks the
@@ -591,11 +604,15 @@ disclosure responses. Use the dedicated automatic answers settings above.
 
 Saved answers and labels are stored in `application_answers` in
 `career.sqlite` without extra encryption. Only save information you want
-to keep in local profile backups. Matching does not send answer values
-to AI. **Match fields** and autofill can send up to 20 eligible shared question labels.
-Local search prioritizes overlap with the current form before AI checks
-different wording. Company-specific, job-specific, conditional, expired,
-disputed and sensitive saved questions are excluded. Check suggested matches before
+to keep in local profile backups. Memory search does not send saved answer
+values to AI. Sol can request pages of up to 20 eligible redacted question
+labels and references. Exact matches may include scoped questions for this
+employer or job. Expired, disputed and protected answers are excluded.
+For reworded questions, local search ranks labels by shared words, giving
+more weight to uncommon words. It offers the top match for each field
+before alternatives. It can miss synonyms without shared words.
+**Match fields** can send up to 20 eligible shared question labels.
+Check suggested matches before
 submission. Classification can include group labels and short help text.
 For supported source and work arrangement menus, Luna can map displayed
 options to public categories. The saved choice stays local.
@@ -647,7 +664,7 @@ You can also choose a saved job or paste a description in **Job & resume**.
 The assistant skips your pending edits and starts with confirmed contact
 details while job materials are being prepared. It reads the form again after
 these writes, a history expansion or a resume upload. It checks saved answers
-and profile rules before matching up to eight remaining fields at a time.
+and profile rules before handing unresolved career questions to Sol.
 The assistant rechecks the page between menu choices and drafted answers.
 If a control disappears before a write starts, the assistant can reconsider
 its replacement once. Pausing during a batch leaves untouched controls eligible
@@ -660,7 +677,8 @@ For a single, clearly identified application form on a supported board,
 the desktop can confirm the fill step without a Luna request. This requires
 an editable contact field, a matching document observation and no sign-in,
 step navigation, pending upload or error cues. The app rechecks the form
-before starting. Field matching, menu recovery and job preparation remain
+before starting. Once the contact field is filled, the same verified
+step can continue while the remaining controls only shrink. Field matching, menu recovery and job preparation remain
 available as needed.
 
 GPT-6 Luna Decisions handles other form stages, including whether to open
@@ -678,14 +696,20 @@ require another decision. The app rechecks live controls after each
 model request. Uncertain decisions pause the action. Without an unlocked
 key, local matching and supported navigation remain available. Model calls can incur charges.
 
-Autofill uses the matching, skill and drafting actions below. Each new job
-or answer can use up to four paid OpenAI requests. Each batch of up to
-eight distinct eligible fields uses one Luna classification request
-and, when applicable, a separate comparison request. Sol reviews proposed
-equivalences. A skills menu can use up to three requests. Only accepted open career questions go to
-Sol for automatic drafting with the field length limit, confirmed experience
-and available job description. Basic contact fields can fill while the job
-is being analyzed. Application details list remaining empty fields after each pass.
+Sol can work on up to 20 ordinary questions together in up to seven model turns.
+It can read the job description, search saved questions and confirmed career facts, inspect the
+remaining choices, write a batch and use the receipts to decide what to do next.
+For example, Sol can select a supported experience option and describe the
+work in a follow-up. It can request an existing professional detail by name.
+The desktop resolves its value locally, including a unique range for total
+years of experience. Contact values, saved answer values, site identifiers
+and source notes are excluded from the tools. Protected questions continue
+to require your input or an applicable rule you explicitly enabled.
+Sol can get the meaning of a question or its evidence wrong. Review the text
+and choices before submitting.
+
+Separate matching requests handle history columns, contextual rules, eligible
+saved question comparisons and specialized controls. Application details list remaining empty fields after each pass.
 Missing evidence, unsupported answers, pending saves and unsent edits need
 individual review. Sites can save changes and files immediately. Review
 all answers and submit the application yourself.
@@ -719,10 +743,8 @@ requests interrupted before a batch finished.
   the selected row directly. Ambiguous labels and fields with additional
   instructions or group context remain eligible for classification. An
   unresolved dropdown can still request a separate menu decision.
-  Autofill leaves an unfamiliar Yes/No question for review when a complete
-  radio group or native menu has no plausible profile or reusable answer.
-  This shortcut excludes job-context checks, questionnaires and partial
-  search results. You can still request matching manually. An unclassified
+  Sol can choose an affirmative experience answer with supporting evidence.
+  Missing evidence never implies a negative answer. An unclassified
   Yes/No answer defaults to this application when saved automatically.
   **Match fields** sends redacted labels, groups, instructions, types, history
   sections and eligible saved question labels to Luna. Values stay local.
@@ -1251,13 +1273,22 @@ again. Sign-in follows a separate site-specific opt-in.
 ### Application code
 
 - [Application rules](packages-career/application/src) own field policy,
-  memory scope and suggestions. The [preference helpers](packages-career/application/src/preferences)
+  memory scope and suggestions. Both preview and execution use
+  `answerAction` to route a field and `canSolve` to check eligibility for Sol.
+  `fieldKey` identifies equivalent controls across scans for retention
+  and retry tracking. The [preference helpers](packages-career/application/src/preferences)
   share the same terms for reading and learning a rule.
 - [Assistant decisions](packages-agent/assistant/src/application) build
   public model inputs and plan application steps. [Field interpretation](packages-agent/assistant/src/application/interpret.ts)
   applies confidence thresholds and selects candidates for independent review.
+  [Sol](packages-agent/assistant/src/application/solve.ts) can plan retention
+  through `plan_memory` or `finish_form`. [Memory search](packages-agent/assistant/src/application/memory.ts)
+  provides field-specific references through `search_memory` and metadata
+  through `inspect_memory`. Only a local lookup can resolve the reference
+  to a value for `apply_answers`.
 - [Desktop application actions](apps/desktop/src/main/application) recheck
-  the live field, write answers and commit verified changes.
+  the live field, write answers and commit verified changes. A verified
+  reuse links the field to the saved answer ID and version for later edits.
   [Job tasks](apps/desktop/src/main/application/work.ts) share in-flight
   requests and cancel reports and answer drafts when a job is forgotten. The
   [page readers](apps/desktop/src/main/page) and [control helpers](apps/desktop/src/main/controls) execute in the isolated
@@ -1294,7 +1325,7 @@ again. Sign-in follows a separate site-specific opt-in.
   [Quick answers](packages-ui/workspace/src/application/quick-answers.ts) map
   edits from the isolated indicator to the current review plan. The indicator
   only gets display labels, menu options and temporary keys. The workspace
-  owns live field IDs and decides which answers may be remembered.
+  maps them back to live fields and applies the shared retention policy.
   The [batch runner](packages-ui/workspace/src/application/run-batch.ts)
   checks the plan and cancellation signal before writing. The
   [advance timer](packages-ui/workspace/src/application/use-advance.ts) cancels
@@ -1356,8 +1387,11 @@ independently reviewable changes across multiple records. The model has no write
 transaction checks the revision again when you approve an answer or chat suggestion.
 The Application Agent inspects fields and reads job text locally. Explicit
 row additions and field writes use local tools bound to the reviewed button
-or field and value. Autofill uses the same local write checks after matching
-and drafting. Model requests have no direct access to the form. The Resume
+or field and value. Sol sees redacted prompts and numbered choices. Its
+application tools bind answers to live empty controls and accept citations
+only for evidence returned in this session. The desktop checks the current
+step, profile revision, policy and control identity before dispatch. No tool
+accepts selectors, executable content, navigation targets or submission. The Resume
 Agent receives the detected or reviewed job description or a question label and uses confirmed evidence. It validates
 citations and assembles work and project sections locally from up to eight
 original bullets with Auto, five with a one-page limit or twelve with a
@@ -1367,14 +1401,15 @@ job-specific answers can run from captured inputs without a live page.
 A profile revision change invalidates pending work based on older evidence.
 
 All four agents use the shared sequential Pi Agent Core loop. Each loop
-exposes only the read tools allowed for that action and a single tool to
+exposes only the tools allowed for that action and a single tool to
 return a structured result. The last turn is reserved for that result.
-When no further evidence is available, Sol gets one turn. Local rules still
+Tasks with only a terminal tool use one turn. Local rules still
 handle standard fields, profile checks, citations and resume formatting.
 
 | Action                                                  | Maximum OpenAI requests per action                                                  |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Decide an autofill step                                 | 0 for a locally confirmed or reused step, otherwise up to 1 Luna decision request   |
+| Complete up to 20 ordinary application questions | Up to 7 Sol turns, including the final answer batch |
 | Match up to 8 fields                                    | 1 Luna classification, 1 optional Luna comparison and up to 2 Sol turns             |
 | Classify up to 8 eligible Workday questionnaire prompts | 1 Luna decision request |
 | Check job conditions for up to 8 supported questions    | 1 Luna decision request, 1 optional city lookup and 1 optional Luna rule comparison |
@@ -1449,7 +1484,7 @@ The browser, career and UI packages ship with the desktop version.
   site acceptance, document upload or end-to-end fill accuracy.
 - `make test-application FORM_URL='<public application URL>'` **writes fictional
   answers and uploads documents to a live site**. Run only with permission.
-  Use a direct Lever `/apply` or Ashby `/application` URL with a job UUID.
+  Use a direct Lever `/apply` or Ashby `/application` URL with a job UUID. Recognized tracking parameters are allowed.
   The [runner](apps/desktop/scripts/live-application.ts) opens the built desktop
   in a disposable profile with [fictional experience](apps/desktop/scripts/live-profile.ts).
   It uses `OPENAI_API_KEY` by default. Explicitly set `LIVE_KEY=development`

@@ -6,6 +6,7 @@
  */
 
 import {
+    fieldKey,
     deferredLocationFields,
     type Field,
     type AddRow,
@@ -15,28 +16,6 @@ import {
 import type { Details } from "@get-hired/career-profile";
 import type { TaskState } from "./session.ts";
 import type { ApplicationDraft, Scan } from "./state.ts";
-
-// A site may rebuild its controls after every change. Only a fresh scan can
-// authorize a write, but a replacement alone must not trigger another AI call.
-export function fieldKey(field: Field, step?: string) {
-    // A single letter can switch between a file and a text editor. A
-    // transient mode change never authorizes a second automatic delivery.
-    if (field.letter) {
-        return JSON.stringify([step, "letter"]);
-    }
-    return JSON.stringify([
-        step,
-        field.section,
-        field.row,
-        field.kind,
-        field.label,
-        field.autocomplete,
-        field.group,
-        field.help,
-        field.limit,
-        field.custom ? [] : field.options.map((o) => o.text),
-    ]);
-}
 
 type History = readonly Pick<HistoryEntry, "kind">[];
 

@@ -55,6 +55,7 @@ apps/desktop/src/main/ipc/settings.ts
 apps/desktop/src/main/ipc/shell.ts
 apps/desktop/src/main/ipc/updates.ts
 apps/desktop/src/main/observer.ts
+apps/desktop/src/main/overview.ts
 apps/desktop/src/main/page.ts
 apps/desktop/src/main/page/entry.ts
 apps/desktop/src/main/page/posting.ts
@@ -78,6 +79,7 @@ apps/desktop/src/shared/ipc.ts
 apps/desktop/test/accounts.test.ts
 apps/desktop/test/backup.test.ts
 apps/desktop/test/discovery.test.ts
+apps/desktop/test/memory.test.ts
 apps/desktop/test/observer.test.ts
 apps/desktop/test/pool.test.ts
 apps/desktop/test/preparation.test.ts
@@ -98,15 +100,18 @@ packages-agent/assistant/src/application/decisions.ts
 packages-agent/assistant/src/application/flow.ts
 packages-agent/assistant/src/application/interpret.ts
 packages-agent/assistant/src/application/matching.ts
+packages-agent/assistant/src/application/memory.ts
 packages-agent/assistant/src/application/options.ts
 packages-agent/assistant/src/application/recovery.ts
 packages-agent/assistant/src/application/requests.ts
+packages-agent/assistant/src/application/solve.ts
 packages-agent/assistant/src/import.ts
 packages-agent/assistant/src/index.ts
 packages-agent/assistant/src/profile.ts
 packages-agent/assistant/src/resume.ts
 packages-agent/assistant/src/service.ts
 packages-agent/assistant/test/resume.test.ts
+packages-agent/assistant/test/solve.test.ts
 packages-agent/runtime/package.json
 packages-agent/runtime/src/index.ts
 packages-agent/runtime/src/loop.ts

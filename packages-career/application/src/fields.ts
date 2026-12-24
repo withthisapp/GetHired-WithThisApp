@@ -11,6 +11,7 @@ import type { QuestionnaireFact } from "@get-hired/career-profile";
 import type { HistoryEntry } from "./materials.ts";
 import { optionPlan } from "./options.ts";
 
+export type MemoryOrigin = { version: string; answerId: string; convert?: true };
 export type Mapping =
     | Contact
     | "fact"
@@ -116,6 +117,8 @@ export interface FieldDecision {
     sourceConfidence?: number | undefined;
 }
 export interface Field {
+    retention?: { scope: "shared" | "company" | "job" | "skip"; lifetime: Lifetime } | undefined;
+    prerequisite?: { question: string; affirmative: boolean } | undefined;
     decision?: FieldDecision | undefined;
     custom?: boolean;
     control?: "dropdown" | "combobox" | "autocomplete" | "multi" | "tokens" | "tree" | "date" | "radio" | undefined;
@@ -587,4 +590,27 @@ export function suggestedValue(field: Field, contact: string) {
         field.control === "tree" ||
         field.control === "multi";
     return field.custom && partial && !privacy(field) && !questionnaireField(field) ? value : "";
+}
+
+// A site may rebuild its controls after every change. Only a fresh scan can
+// authorize a write, but a replacement alone must not trigger another AI call.
+export function fieldKey(field: Field, step?: string) {
+    // A single letter can switch between a file and a text editor. A
+    // transient mode change never authorizes a second automatic delivery.
+    if (field.letter) {
+        return JSON.stringify([step, "letter"]);
+    }
+    return JSON.stringify([
+        step,
+        field.section,
+        field.row,
+        field.kind,
+        field.label,
+        field.autocomplete,
+        field.group,
+        field.prerequisite?.question,
+        field.help,
+        field.limit,
+        field.custom ? [] : field.options.map((o) => o.text),
+    ]);
 }

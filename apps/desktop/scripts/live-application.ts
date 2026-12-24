@@ -16,6 +16,7 @@ import { configureBrowserPermissions } from "@get-hired/browser-permissions";
 import { getBrowserSession } from "@get-hired/browser-session";
 import { createSettingsStore } from "@get-hired/agent-settings/store";
 import { openCareerStore } from "@get-hired/career-storage";
+import { trackingOnly } from "@get-hired/career-application/route";
 import type { Result } from "@get-hired/agent-assistant";
 import { createDesktopWindow } from "../src/main/window.ts";
 import { inspectPage } from "../src/main/page.ts";
@@ -111,7 +112,7 @@ function guard(site: Session, target: URL) {
                 allow =
                     !!payload &&
                     op === operation &&
-                    ((/^Api(JobPosting|OrganizationFromHostedJobsPageName)$/.test(op) &&
+                    ((/^Api(JobPosting|OrganizationFromHostedJobsPageName|AutocompleteGeoLocation)$/.test(op) &&
                         !/\bmutation\s/i.test(payload)) ||
                         (guarded !== undefined &&
                             /^Api\w*(?:Upload|File)\w*$/.test(op) &&
@@ -176,8 +177,10 @@ async function check() {
         limit < 1 ||
         limit > 12 ||
         !/^https:\/\/(?:jobs\.lever\.co\/[\w.-]+\/[a-f\d-]{36}\/apply|jobs\.ashbyhq\.com\/[\w.-]+\/[a-f\d-]{36}\/application)$/.test(
-            href,
-        )
+            href.split("?")[0]!,
+        ) ||
+        href.includes("#") ||
+        !trackingOnly(new URL(href).searchParams)
     ) {
         throw new Error("Expected a public Lever or Ashby application URL and a limit of 1 to 12 requests.");
     }
@@ -260,7 +263,7 @@ async function check() {
             !/^(?:\d+ left|Check form|Step checked|Ready to review|Review letter|Paused|Needs attention)$/.test(
                 title,
             ) ||
-            ++stable < 6
+            ++stable < 12
         ) {
             continue;
         }
@@ -348,7 +351,7 @@ async function check() {
             before.y === after.y &&
             before.width === after.width &&
             before.height === after.height;
-        const report = { ...initial, details, sameBounds, failures };
+        const report = { ...initial, details, sameBounds, failures, originalUrl: page.getURL() === href };
         console.log("Autofill details", details);
         await writeFile(join(dir, "results.json"), JSON.stringify(report, null, 2));
         if (failures.length) {

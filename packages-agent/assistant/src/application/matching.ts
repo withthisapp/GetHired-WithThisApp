@@ -20,6 +20,7 @@ import {
 import type { ModelClient } from "@get-hired/agent-runtime";
 import { runLoop } from "@get-hired/agent-runtime/loop";
 import type { Result } from "../index.ts";
+import { questionIndex } from "./memory.ts";
 import { decideFields, type Sources } from "./decisions.ts";
 import { interpretFields, thresholds } from "./interpret.ts";
 
@@ -40,21 +41,16 @@ export async function matchFields(
     const safe = saved.filter((a) => !privacy({ label: a.question }) && !jobQuestion(a.question));
     // Search the full eligible memory locally before limiting labels sent to Luna.
     // This order never authorizes reuse. The same independent checks still apply.
-    const terms = (text: string) => new Set(questionKey(text).match(/[\p{L}\p{N}+#]{3,}/gu) ?? []);
-    const wanted = terms(
-        fields
-            .filter((f) => !f.section && !localMapping(f) && fieldPolicy(f).allowMatch)
-            .map((f) => f.label)
-            .join(" "),
-    );
-    const questions =
-        safe.length <= 20
-            ? safe
-            : safe
-                  .map((item) => ({ item, score: [...terms(item.question)].filter((term) => wanted.has(term)).length }))
-                  .sort((a, b) => b.score - a.score)
-                  .slice(0, 20)
-                  .map(({ item }) => item);
+    const rank = questionIndex(safe);
+    const eligible = fields.filter((f) => !f.section && !localMapping(f) && fieldPolicy(f).allowMatch);
+    const ranked = eligible
+        .flatMap((f) =>
+            rank(f.label)
+                .slice(0, 20)
+                .map((item, position) => ({ item, position })),
+        )
+        .sort((a, b) => a.position - b.position);
+    const questions = [...new Set([...ranked.map((r) => r.item), ...safe])].slice(0, 20);
     const pending: { field: Field; key: string; ids: string[] }[] = [];
     const groups = new Map<string, string[]>();
     for (const f of fields) {
