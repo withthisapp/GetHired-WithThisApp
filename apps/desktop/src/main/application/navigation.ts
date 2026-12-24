@@ -124,8 +124,18 @@ export function createNavigation(
                 throw new AssistantError(stale);
             }
             const { document, kind, signedIn, posting } = snapshot;
-            // This proof belongs to one live scan. Never grant a cached
-            // approval to a later step or disable adaptive field matching.
+            const prior = plans.get(page);
+            const cache = prior?.document === document ? prior.cache : new Map<string, Approval>();
+            const fill = input.candidate === "fill_fields";
+            const stage = fill ? { ...input, fields: undefined, canAnswer: undefined, upload: undefined } : input;
+            const fingerprint = JSON.stringify([url, scope, kind, signedIn, posting?.id, stage]);
+            const { current, allowed } = fillControls(fields);
+            // After a contact is filled it leaves the scan. Recheck the live
+            // document and retain the contact proof only for the same shrinking step.
+            if (cache.size >= 24 && !cache.has(fingerprint)) {
+                cache.clear();
+            }
+            const proof = cache.get(fingerprint);
             if (
                 input.candidate === "fill_fields" &&
                 editableDocument === document &&
@@ -135,17 +145,15 @@ export function createNavigation(
                 input.platform &&
                 !input.upload &&
                 !fields.some((field) => field.unverified || field.questionnaire || field.kind === "file") &&
-                hasContactInput(fields)
+                (hasContactInput(fields) ||
+                    (proof?.plan.decision === "local" && current.every((id) => proof.allowed.has(id))))
             ) {
-                return { ...fillPlan(input), decision: "local" };
+                const plan: FlowPlan = { ...fillPlan(input), decision: "local" };
+                cache.set(fingerprint, { plan, allowed: new Set(current) });
+                plans.set(page, { document, cache });
+                return plan;
             }
-            const prior = plans.get(page);
-            const cache = prior?.document === document ? prior.cache : new Map<string, Approval>();
-            const fill = input.candidate === "fill_fields";
-            const stage = fill ? { ...input, fields: undefined, canAnswer: undefined, upload: undefined } : input;
-            const fingerprint = JSON.stringify([url, scope, kind, signedIn, posting?.id, stage]);
-            const { current, allowed } = fillControls(fields);
-            const cached = cache.get(fingerprint);
+            const cached = proof?.plan.decision === "local" ? undefined : proof;
             if (cached && !fill) {
                 return cached.plan;
             }
@@ -175,9 +183,6 @@ export function createNavigation(
             check();
             if (preparation.snapshot(page)?.document !== document) {
                 throw new AssistantError(stale);
-            }
-            if (cache.size >= 24) {
-                cache.clear();
             }
             if (result.action === input.candidate) {
                 cache.set(fingerprint, { plan: result, allowed });

@@ -5,6 +5,7 @@
  * @description Page
  */
 
+import { trackingOnly } from "@get-hired/career-application/route";
 import { inspectChild } from "./frames.ts";
 import { placeKey, privacy } from "@get-hired/career-application";
 import { controlHelpers, inspectControls } from "./controls.ts";
@@ -12,9 +13,9 @@ import type { Operation } from "./controls/operation.ts";
 import { classifyPage } from "./context.ts";
 import type { WebContents } from "electron";
 import { readPosting, readJobText } from "./page/posting.ts";
-import { findEntry } from "./page/entry.ts";
+import { findEntry, jobLinks, overviewEvidence } from "./page/entry.ts";
 
-const pageReaders = { classifyPage, readPosting, readJobText, findEntry };
+const pageReaders = { classifyPage, readPosting, readJobText, findEntry, jobLinks, overviewEvidence, trackingOnly };
 const serializedReaders =
     "({" +
     Object.entries(pageReaders)
@@ -73,6 +74,15 @@ function inspect(
         changes.sampled = performance.now();
     }
     const context = readers.classifyPage();
+    if (operation.action === "overview") {
+        return readers.overviewEvidence(
+            context,
+            operation.route,
+            operation.form,
+            readers.readPosting,
+            readers.jobLinks(readers.trackingOnly),
+        );
+    }
     const blocked = ["sign-in", "register", "verify", "submitted"].includes(context.kind);
     let child: string | undefined;
     if (!embedded && context.kind === "ordinary" && operation.action !== "detect" && operation.action !== "job") {
@@ -101,7 +111,10 @@ function inspect(
         }
     }
 
-    const entry = () => (!embedded && !child && context.kind === "ordinary" ? readers.findEntry(context) : undefined);
+    const entry = () =>
+        !embedded && !child && context.kind === "ordinary"
+            ? readers.findEntry(context, readers.jobLinks(readers.trackingOnly))
+            : undefined;
     if (operation.action === "entry") {
         const link = entry();
         return (
@@ -163,6 +176,7 @@ export function inspectPage(contents: WebContents, operation: Operation) {
     if (!url.startsWith("https://") || contents.isLoadingMainFrame()) {
         throw new Error("No active document");
     }
+    const readOnly = ["observe", "detect", "job", "entry", "overview"].includes(operation.action);
     const code = (target: string, embedded = false, posting?: string) =>
         "(" +
         inspect.toString() +
@@ -173,16 +187,14 @@ export function inspectPage(contents: WebContents, operation: Operation) {
         "," +
         serializedReaders +
         "," +
-        (["observe", "detect", "job"].includes(operation.action) ? "null" : inspectControls.toString()) +
+        (readOnly ? "null" : inspectControls.toString()) +
         "," +
-        (["observe", "detect", "job"].includes(operation.action)
-            ? "null,null"
-            : placeKey.toString() + "," + controlHelpers) +
+        (readOnly ? "null,null" : placeKey.toString() + "," + controlHelpers) +
         "," +
         embedded +
         "," +
         JSON.stringify(posting) +
-        (operation.action === "scan" && operation.learn ? "," + privacy.toString() : "") +
+        (operation.action === "scan" || operation.action === "fill" ? "," + privacy.toString() : "") +
         ")";
     return contents.executeJavaScriptInIsolatedWorld(1001, [{ code: code(url) }]).then((raw) => {
         if (!raw?.child) {

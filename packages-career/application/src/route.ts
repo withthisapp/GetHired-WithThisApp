@@ -11,8 +11,8 @@ export function applicationRoute(link?: string) {
     if (!link || !URL.canParse(link)) {
         return;
     }
-    const { protocol, origin, hostname, pathname } = new URL(link);
-    if (protocol !== "https:") {
+    const { protocol, origin, hostname, pathname, searchParams, hash, username, password } = new URL(link);
+    if (protocol !== "https:" || username || password) {
         return;
     }
     const path = pathname.replace(/\/+$/, "");
@@ -26,7 +26,17 @@ export function applicationRoute(link?: string) {
         }
     }
 
+    // A separate application must retain the full, job-specific path.
+    const job = path.match(/^(.*\/(?:jobs?|positions|openings)\/[a-z0-9_-]+)(?:\/(?:apply|application))?$/i);
+    if (job && !hash && trackingOnly(searchParams)) {
+        return origin + job[1];
+    }
+
     return undefined;
+}
+
+export function trackingOnly(params: URLSearchParams) {
+    return [...params.keys()].every((key) => /^utm_(source|medium|campaign|term|content)$/i.test(key));
 }
 
 export function postingIdentity(link: string) {

@@ -5,7 +5,7 @@
  * @description Preferences
  */
 
-import { defaultShortcuts, type SiteShortcut, type WorkspaceScreen } from "@get-hired/browser-core";
+import { defaultShortcuts, isLocalScreen, type SiteShortcut, type WorkspaceScreen } from "@get-hired/browser-core";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { restorableURL, secureURL } from "./url.ts";
 
@@ -42,15 +42,7 @@ function read(db: DatabaseSync): Preferences | undefined {
         return;
     }
     const { screen, collapsed, active } = row;
-    if (
-        screen !== "Browser" &&
-        screen !== "Environment" &&
-        screen !== "Career profile" &&
-        screen !== "Resumes" &&
-        screen !== "Settings" &&
-        screen !== "Applications" &&
-        screen !== "Background tasks"
-    ) {
+    if (screen !== "Browser" && !isLocalScreen(screen)) {
         return;
     }
     const urls: unknown = JSON.parse(String(row.urls));

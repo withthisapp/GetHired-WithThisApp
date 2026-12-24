@@ -5,7 +5,13 @@
  * @description Index
  */
 
-import type { Command, LocalScreen, TabAction, WorkspaceState } from "@get-hired/browser-core";
+import {
+    isLocalScreen,
+    type Command,
+    type LocalScreen,
+    type TabAction,
+    type WorkspaceState,
+} from "@get-hired/browser-core";
 import { isolatedPreferences } from "@get-hired/browser-permissions";
 import { WebContentsView, type Session } from "electron";
 import { openPreferences } from "./preferences.ts";
@@ -132,11 +138,7 @@ export function createBrowserWorkspace(
     }
 
     function show(value: LocalScreen) {
-        if (
-            !["Environment", "Career profile", "Resumes", "Settings", "Applications", "Background tasks"].includes(
-                value,
-            )
-        ) {
+        if (!isLocalScreen(value)) {
             return;
         }
         screen = value;

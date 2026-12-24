@@ -11,7 +11,7 @@ import type { Posting } from "@get-hired/career-application";
 import type { WebContents } from "electron";
 import { createHash } from "node:crypto";
 import { inspectPage } from "./page.ts";
-import { readPosting, readPublicPosting } from "./page/posting.ts";
+import { applicationRoute } from "@get-hired/career-application/route";
 
 export function identify(host: string, description: string) {
     return createHash("sha256")
@@ -36,23 +36,15 @@ export async function detect(page: WebContents): Promise<Posting | undefined> {
     return postingFor(host, item, page.getURL());
 }
 
-export async function recoverPosting(page: WebContents, route: string, url: string) {
-    const { hostname } = new URL(url);
-    if (hostname !== "jobs.lever.co" && hostname !== "jobs.ashbyhq.com") {
+export async function recoverPosting(page: WebContents, url: string) {
+    const route = applicationRoute(url);
+    const form = new URL(url);
+    if (!route || !restorableURL(url) || form.pathname.replace(/\/+$/, "") === new URL(route).pathname) {
         return;
     }
-    const code =
-        "(" +
-        readPublicPosting.toString() +
-        ")(" +
-        JSON.stringify(route) +
-        "," +
-        JSON.stringify(url) +
-        "," +
-        readPosting.toString() +
-        ")";
-    const result = await page.executeJavaScriptInIsolatedWorld(1001, [{ code }]);
-    return postingFor(hostname, result, route);
+    const { readOverview } = await import("./overview.ts");
+    const item = await readOverview(page, route, url);
+    return postingFor(form.hostname, item, route);
 }
 
 export function postingFor(
