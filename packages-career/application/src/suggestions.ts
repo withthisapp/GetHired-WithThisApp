@@ -9,8 +9,16 @@ import type { ApplicationKey as Contact, Details } from "@get-hired/career-profi
 import { memoryIssue, type SavedAnswer } from "@get-hired/career-profile/answers";
 import { countryName, countryRecord, sponsorship } from "./preferences/countries.ts";
 import { preference } from "./preferences.ts";
-import { historyColumn, localMapping, placeKey, suggestedValue, type Field, type Mapping } from "./fields.ts";
-import { fieldPolicy, savedForField, savedValue } from "./memory.ts";
+import {
+    contextKind,
+    historyColumn,
+    localMapping,
+    placeKey,
+    suggestedValue,
+    type Field,
+    type Mapping,
+} from "./fields.ts";
+import { canSolve, fieldPolicy, savedForField, savedValue, type MemoryJob } from "./memory.ts";
 import type { Application, HistoryEntry, Materials } from "./materials.ts";
 
 export function historyValue(field: Field, entry: HistoryEntry) {
@@ -175,6 +183,7 @@ export function suggestField(
     job?: Materials,
     details?: Details | null,
     history?: HistoryEntry[],
+    memoryJob: MemoryJob | undefined = job,
 ) {
     const policy = fieldPolicy(field, match);
     const { mapping, contact } = policy;
@@ -182,7 +191,7 @@ export function suggestField(
     const entries = (job?.history ?? history)?.filter((e) => e.kind === field.section) ?? [];
     const index = rows[group] ?? field.row ?? 0;
     const entry = entries[index];
-    const saved = savedForField(field, answers, job?.id, mapping, job);
+    const saved = savedForField(field, answers, memoryJob?.id, mapping, memoryJob);
     const skillList = job && /^(technical )?skills\s*\*?$/i.test(field.label) && field.kind !== "select";
     // Only split a two-part name when the stored given name independently
     // confirms the order. Never derive legal identity from a display name.
@@ -264,5 +273,31 @@ export function suggestField(
         return "";
     };
     const value = edit ?? (rule?.value || getSuggestedText());
-    return { field, policy, rule, value, group, index, entries, saved, raw, issue, staleDate };
+    return { field, match, policy, rule, value, group, index, entries, saved, raw, issue, staleDate };
+}
+
+// Assign one owner per question. Previewed mappings and profile rules use
+// local validation even when the same control could otherwise go to Sol.
+export function answerAction(
+    { field, match, policy, saved, rule }: ReturnType<typeof suggestField>,
+    { local, answer }: { local?: boolean; answer: boolean },
+    jobId?: string,
+    reuse?: boolean,
+) {
+    if (saved && !reuse) {
+        return "review";
+    }
+    if (local) {
+        return "batch";
+    }
+    if (!saved && jobId && contextKind(field) && field.decision?.context?.job !== jobId) {
+        return "match";
+    }
+    if (rule || typeof match === "object") {
+        return "batch";
+    }
+    if (answer && canSolve(field, match)) {
+        return "solve";
+    }
+    return !saved && policy.allowMatch ? "match" : "batch";
 }

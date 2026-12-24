@@ -17,6 +17,7 @@ import {
     rulePrompt,
     suggestField,
     type Materials,
+    type MemoryJob,
 } from "@get-hired/career-application";
 import type { Details } from "@get-hired/career-profile";
 import type { Scan, ApplicationDraft } from "./state.ts";
@@ -40,13 +41,17 @@ function memoryPlan(
     { remember, edits, memory }: Pick<ApplicationDraft, "remember" | "edits" | "memory">,
     learn: boolean | undefined,
     answers: SavedAnswer[],
-    job?: Materials,
+    job?: MemoryJob,
     details?: Details | null,
 ) {
     const advice = memoryAdvice(field, policy.mapping);
     const chosen = Object.hasOwn(remember, field.id);
     const automatic = learn && edits[field.id] !== undefined && !chosen;
-    const proposed = automatic ? automaticMemory(field, policy, value, job, saved) : remember[field.id];
+    const defaultScope = learn ? automaticMemory(field, policy, undefined, job, saved) : undefined;
+    const proposed =
+        automatic && defaultScope && policy.canSave(defaultScope, value, job?.id, job)
+            ? defaultScope
+            : remember[field.id];
     const oldContact = proposed && proposed === policy.contact ? details?.[proposed] : undefined;
     const scope = automatic && oldContact === value.trim() ? undefined : proposed;
     const scopes = policy.memoryScopes.filter((s) => policy.canSave(s, value, job?.id, job));
@@ -68,6 +73,7 @@ function memoryPlan(
     };
     return {
         advice,
+        defaultScope,
         scopes,
         target,
         save,
@@ -146,6 +152,7 @@ export function reviewFields(
     const { matches, edits, rows, remember } = draft;
     const settings = scan?.settings;
     const fields = scan?.fields ?? [];
+    const memoryJob = job ?? scan?.memoryJob;
     const prepared = fields.map((field) => {
         const suggestion = suggestField(
             field,
@@ -156,12 +163,13 @@ export function reviewFields(
             job,
             details,
             scan?.history,
+            memoryJob,
         );
         const { policy, saved } = suggestion;
         const prompt =
             job && details && settings?.learn && !saved && !policy.manual ? rulePrompt(field, job, details) : undefined;
 
-        const plan = memoryPlan(suggestion, draft, settings?.learn, answers, job, details);
+        const plan = memoryPlan(suggestion, draft, settings?.learn, answers, memoryJob, details);
         const ask = needsReview(suggestion, plan, edits[field.id] !== undefined, !!prompt, settings?.reuse);
         const choices = edits[field.id] === undefined ? reviewChoices(suggestion, details, job) : [];
         return { ...suggestion, prompt, ask, plan, choices };

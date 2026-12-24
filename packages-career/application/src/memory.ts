@@ -26,6 +26,7 @@ import {
 } from "./fields.ts";
 
 type Context = { employer: string; location?: string | undefined };
+export type MemoryJob = Context & { id: string };
 
 export function companyKey(job?: Context) {
     const employer = job?.employer.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
@@ -47,6 +48,12 @@ export function answerCondition(field: Field, job?: Context, jobOnly = false) {
         .filter(Boolean)
         .map((s) => questionKey(s!))
         .filter((s) => s && s !== questionKey(field.label));
+    if (field.prerequisite) {
+        if (!jobOnly || !field.prerequisite.affirmative) {
+            return;
+        }
+        parts.unshift(questionKey(field.prerequisite.question) + " = yes");
+    }
     if (!jobOnly && locationBound([field.label, ...parts].join(" "))) {
         if (!job?.location?.trim()) {
             return undefined;
@@ -56,13 +63,39 @@ export function answerCondition(field: Field, job?: Context, jobOnly = false) {
     return parts.join(" · ");
 }
 
+// Also serialized into the page inspector. Never infer a positive condition
+// from a negative, alternative or ambiguous branch.
+export function affirmativeFollowUp(label: string) {
+    return (
+        /^(?:if (?:yes|so|you (?:did|have|are|do|were))\b|如(?:选|果选择)是)/i.test(label) &&
+        !/\b(?:not|never|no|or)\b|n['’]t\b/i.test(label)
+    );
+}
+
 // A follow-up without its preceding answer has no standalone meaning.
-function dependent(field: Pick<Field, "label" | "group" | "help" | "decision">) {
+export function dependent(field: Pick<Field, "label" | "group" | "help" | "decision">) {
     return (
         field.decision?.scope === "dependent" ||
-        /\bif (?:yes|no|so|other|selected)\b|other[,: ]+please specify|如(?:选|果选择)[是否]/i.test(
+        affirmativeFollowUp(field.label) ||
+        /^if\b|\bif (?:yes|no|so|other|selected)\b|other[,: ]+please specify|如(?:选|果选择)[是否]/i.test(
             [field.label, field.group, field.help].join(" "),
         )
+    );
+}
+
+// Conditional memories require the same job and a fresh affirmative
+// selection on the preceding question. They never enter semantic search.
+function boundFollowUp(field: Field) {
+    return (
+        !!field.prerequisite?.affirmative &&
+        !privacy(field) &&
+        !privacy({ label: field.prerequisite.question }) &&
+        !field.section &&
+        !field.custom &&
+        !field.unverified &&
+        !letterField(field) &&
+        !field.appendable &&
+        (field.kind === "text" || field.kind === "textarea")
     );
 }
 
@@ -177,7 +210,7 @@ export function savedForField(field: Field, answers: SavedAnswer[], jobId?: stri
         letterField(field) ||
         questionnaireField(field) ||
         mapping === "manual" ||
-        dependent(field) ||
+        (dependent(field) && !boundFollowUp(field)) ||
         field.section ||
         privacy(field) === "manual" ||
         skillMenu(field) ||
@@ -186,7 +219,7 @@ export function savedForField(field: Field, answers: SavedAnswer[], jobId?: stri
         return;
     }
     const specific = memoryTarget(field, answers, "job", jobId)?.previous;
-    if (specific) {
+    if (specific || dependent(field)) {
         return specific;
     }
     if (
@@ -236,7 +269,10 @@ export function unmappedYesNo(field: Field) {
 export function memoryAdvice(field: Field, mapping?: Mapping) {
     const contact = contactMapping(mapping);
     const decision = field.decision;
-    const duration = decision?.lifetime ?? (mapping === "temporaryPreference" ? "90" : defaultLifetime(field.label));
+    const duration =
+        field.retention?.lifetime ??
+        decision?.lifetime ??
+        (mapping === "temporaryPreference" ? "90" : defaultLifetime(field.label));
     let scope: Remember;
     if (
         privacy(field) ||
@@ -245,13 +281,18 @@ export function memoryAdvice(field: Field, mapping?: Mapping) {
         mapping === "question" ||
         contact === "source" ||
         contact === "referrer" ||
+        dependent(field) ||
+        field.retention?.scope === "job" ||
         decision?.scope === "job" ||
-        decision?.scope === "dependent" ||
-        (!decision?.scope && (!mapping || mapping === "ask") && (field.kind === "textarea" || unmappedYesNo(field)))
+        (!decision?.scope &&
+            !field.retention &&
+            (!mapping || mapping === "ask") &&
+            (field.kind === "textarea" || unmappedYesNo(field)))
     ) {
         scope = "job";
     } else if (
         mapping === "companyPreference" ||
+        field.retention?.scope === "company" ||
         decision?.scope === "company" ||
         locationBound(field.label) ||
         contact === "workLocation"
@@ -274,7 +315,7 @@ export function memoryAdvice(field: Field, mapping?: Mapping) {
     } else {
         reason = "General preference";
     }
-    return { scope, reason, duration };
+    return { scope, reason, duration, skip: field.retention?.scope === "skip" };
 }
 
 // Panel edits and trusted site changes use the same decision. Never widen a
@@ -282,12 +323,13 @@ export function memoryAdvice(field: Field, mapping?: Mapping) {
 export function automaticMemory(
     field: Field,
     policy: ReturnType<typeof fieldPolicy>,
-    value: string,
-    job?: Context & { id: string },
+    value: string | undefined,
+    job?: MemoryJob,
     saved?: SavedAnswer,
 ) {
     if (
-        dependent(field) ||
+        (dependent(field) && !boundFollowUp(field)) ||
+        (!saved && field.retention?.scope === "skip") ||
         policy.manual ||
         policy.review ||
         field.unverified ||
@@ -308,7 +350,9 @@ export function automaticMemory(
     } else {
         preferred = advice.scope;
     }
-    const allowed = (scope: Remember) => policy.canSave(scope, value, job?.id, job);
+    // Offer the same scope in an empty editor and after a verified edit.
+    const allowed = (scope: Remember) =>
+        value === undefined ? policy.canRemember(scope, job?.id, job) : policy.canSave(scope, value, job?.id, job);
     if (allowed(preferred)) {
         return preferred;
     }
@@ -354,6 +398,9 @@ export function fieldPolicy(field: Field, match?: Mapping) {
     const allowAI = !letter && !field.section && !protectedField && !manual && !fixed;
     const allowDraft = allowAI && field.kind !== "select" && (mapping === "question" || !mapping);
     const memoryScopes: Remember[] = [];
+    if (dependent(field) && boundFollowUp(field) && !manual) {
+        memoryScopes.push("job");
+    }
     if (
         !letter &&
         !field.appendable &&
@@ -398,7 +445,18 @@ export function fieldPolicy(field: Field, match?: Mapping) {
         }
         return suggestedValue(field, value) === value.trim();
     }
+    function canRemember(scope: Remember, jobId?: string, job?: Context) {
+        return (
+            (field.decision?.scope !== "job" || scope === "job") &&
+            (field.decision?.scope !== "company" || scope === "company" || scope === "job") &&
+            memoryScopes.includes(scope) &&
+            (scope !== "job" || !!jobId) &&
+            (scope !== "company" || (!!jobId && !!companyKey(job))) &&
+            ((scope !== "shared" && scope !== "company") || answerCondition(field, job) !== undefined)
+        );
+    }
     return {
+        canRemember,
         mapping,
         contact,
         skill,
@@ -420,16 +478,7 @@ export function fieldPolicy(field: Field, match?: Mapping) {
         allowDraft,
         showDraft: allowDraft && (mapping === "question" || field.kind === "textarea"),
         canSave(scope: Remember, value: string, jobId?: string, job?: Context) {
-            return (
-                (field.decision?.scope !== "job" || scope === "job") &&
-                (field.decision?.scope !== "company" || scope === "company" || scope === "job") &&
-                memoryScopes.includes(scope) &&
-                valid(value) &&
-                (scope !== "job" || !!jobId) &&
-                (scope !== "company" || (!!jobId && !!companyKey(job))) &&
-                ((scope !== "shared" && scope !== "company") || answerCondition(field, job) !== undefined) &&
-                (!contact || value.length <= contactLimit)
-            );
+            return canRemember(scope, jobId, job) && valid(value) && (!contact || value.length <= contactLimit);
         },
         canFill(value: string, confirmed = false) {
             return !manual && (!review || confirmed) && valid(value);
@@ -443,7 +492,10 @@ export function fieldPolicy(field: Field, match?: Mapping) {
                     !reuse ||
                     saved.review ||
                     memoryIssue(saved) ||
-                    dependent(field) ||
+                    (dependent(field) &&
+                        (!boundFollowUp(field) ||
+                            !saved.jobId ||
+                            saved.condition !== answerCondition(field, undefined, true))) ||
                     savedValue(field, saved, mapping) !== value
                 ) {
                     return false;
@@ -465,4 +517,33 @@ export function fieldPolicy(field: Field, match?: Mapping) {
             );
         },
     };
+}
+
+// Keep resolved mappings with the local executor and respect prior review decisions.
+export function canSolve(field: Field, match?: Mapping) {
+    if (match && match !== "question" && match !== "fact") {
+        return false;
+    }
+    const policy = fieldPolicy(field, match);
+    return (
+        !privacy(field) &&
+        !policy.manual &&
+        !policy.skill &&
+        (!policy.contact || (policy.allowMatch && !jobPreference(policy.contact))) &&
+        !field.section &&
+        !field.questionnaire &&
+        !field.unverified &&
+        !field.appendable &&
+        !letterField(field) &&
+        !contextKind(field) &&
+        !field.custom &&
+        (field.kind === "text" ||
+            field.kind === "textarea" ||
+            field.kind === "number" ||
+            field.kind === "url" ||
+            (field.kind === "select" &&
+                field.options.length > 0 &&
+                !field.virtual &&
+                (field.control === "radio" || field.control === "dropdown")))
+    );
 }

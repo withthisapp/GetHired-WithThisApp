@@ -7,6 +7,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { quickAnswers } from "../src/application/quick-answers.ts";
+import { autofill } from "../src/application/autofill.ts";
+import { taskState } from "../src/application/session.ts";
+import type { Scan } from "../src/application/state.ts";
 import { fieldEdits } from "../src/application/field-edits.ts";
 import type { ApplicationDraft } from "../src/application/state.ts";
 import type { Materials } from "@get-hired/career-application";
@@ -73,4 +77,91 @@ test("combined sponsorship memory offers a country choice without authorizing a 
     assert.deepEqual(review(combined).values, []);
     assert.deepEqual(review(combined, "2020-01-01").questions[0]?.choices, []);
     assert.deepEqual(review("Will you require visa sponsorship in the future?").questions[0]?.choices, []);
+});
+
+test("quick answers and the panel agree on retention, including skip and use once", () => {
+    const draft: ApplicationDraft = { key: "", matches: {}, edits: {}, remember: {}, memory: {}, rows: {} };
+    for (const scope of ["skip", "job", "company", "shared"] as const) {
+        const scan: Scan = {
+            kind: "fields",
+            add: [],
+            settings: { learn: true },
+            memoryJob: { id: "job", employer: "Example" },
+            fields: [
+                {
+                    id: "q",
+                    kind: "text",
+                    label: "Preferred tool",
+                    options: [],
+                    autocomplete: "",
+                    retention: { scope, lifetime: "90" },
+                },
+            ],
+        };
+        const quick = quickAnswers(scan, { draft, answers: { items: [] }, details: {} }, undefined, {});
+        const expected = scope === "skip" ? undefined : scope;
+        assert.equal(quick.question("q")?.editor?.remember, expected);
+        const panel = reviewFields(scan, { ...draft, edits: { q: "Vim" } }, [], undefined, {}).prepared[0]!;
+        assert.equal(panel.plan.save.remember, expected);
+        if (expected === "job") {
+            assert.equal(panel.plan.save.jobId, "job");
+        }
+        const prepare = (remember: boolean) =>
+            quick.prepare([{ key: "key", value: "Vim", remember }], new Map([["key", "q"]]));
+        assert.equal(prepare(false)?.[0]?.plan.save.remember, undefined);
+        assert.equal(prepare(true)?.[0]?.plan.save.remember, expected);
+    }
+});
+
+test("an approved manual match shown in preview is dispatched exactly once without another model request", async () => {
+    const draft: ApplicationDraft = {
+        key: "",
+        matches: { q: { answerId: "source" } },
+        edits: {},
+        remember: {},
+        memory: {},
+        rows: {},
+    };
+    const answers = [
+        { id: "source", question: "Preferred programming language", answer: "Python", review: false, updated: 1 },
+    ];
+    const scan: Scan = {
+        kind: "fields",
+        add: [],
+        token: "scan",
+        settings: { reuse: true },
+        fields: [
+            {
+                id: "q",
+                label: "Which programming language do you prefer?",
+                kind: "text",
+                options: [],
+                autocomplete: "",
+                decision: { confidence: 0.99, scope: "shared", source: "saved_answer" },
+            },
+        ],
+    };
+    const preview = reviewFields(scan, draft, answers, undefined, {}).values;
+    assert.equal(preview.length, 1);
+    const requests: string[] = [];
+    await autofill(
+        { fields: scan.fields, row: undefined, upload: undefined, letter: undefined },
+        {
+            scan,
+            tasks: taskState(),
+            draft,
+            answers,
+            details: {},
+            application: { accept() {} },
+            update() {},
+            plan: { kind: "plan", action: "fill_fields", answer: true, attach: false, prepare: false },
+            async request(request) {
+                requests.push(request.action);
+                assert.ok(request.action === "batch");
+                assert.deepEqual(request.values, preview);
+                return { kind: "progress", count: 1, verified: ["q"] };
+            },
+        },
+    );
+    assert.deepEqual(requests, ["batch"]);
 });

@@ -8,6 +8,7 @@
 import { memoryVersion } from "@get-hired/career-profile/answers";
 import {
     automaticMemory,
+    fieldKey,
     fieldPolicy,
     learnRule,
     memoryAdvice,
@@ -15,6 +16,8 @@ import {
     savedForField,
     type Field,
     type Mapping,
+    type MemoryOrigin,
+    type Posting,
 } from "@get-hired/career-application";
 import { redact, type Request } from "@get-hired/agent-assistant";
 import { AssistantError, stale } from "@get-hired/agent-assistant/service";
@@ -22,23 +25,65 @@ import type { openCareerStore } from "@get-hired/career-storage";
 
 type Store = ReturnType<typeof openCareerStore>;
 
+type Step = { step?: string | undefined; frame?: string | undefined };
+type Retention = NonNullable<Field["retention"]>;
+
+// Page-scoped decisions survive replacement of equivalent controls. They
+// never supply a DOM id or authorize a write on a replacement node.
+export function formMemory() {
+    const notes = new Map<string, { jobId: string | undefined; retention?: Retention; origin?: MemoryOrigin }>();
+    const key = (field: Field, scan: Step) => fieldKey(field, JSON.stringify([scan.step, scan.frame]));
+    const skip: Retention = { scope: "skip", lifetime: "always" };
+    return {
+        plan(field: Field, scan: Step, jobId: string | undefined, retention: Retention) {
+            notes.set(key(field, scan), { jobId, retention });
+        },
+        reused(field: Field, scan: Step, jobId: string | undefined, origin: MemoryOrigin) {
+            notes.set(key(field, scan), { jobId, origin });
+        },
+        restore(field: Field, scan: Step, jobId: string | undefined) {
+            const note = notes.get(key(field, scan));
+            if (!note) {
+                return;
+            }
+            if (note.jobId !== jobId) {
+                field.retention = skip;
+                return;
+            }
+            field.retention = note.retention;
+            return note.origin;
+        },
+    };
+}
+
+export function postingForMemory(store: Store, jobId?: string, posting?: Posting) {
+    if (!jobId) {
+        return;
+    }
+    return posting?.id === jobId ? posting : store.posting(jobId);
+}
+
 export function learnSiteChanges(
     store: Store,
-    entries: { field: Field; value: string }[],
+    entries: { field: Field; value: string; origin?: MemoryOrigin | undefined }[],
     matches?: Map<string, Mapping>,
-    jobId?: string,
+    job?: Posting,
 ) {
     let learned = 0,
         conflicts = 0,
         learnedDetails = false,
         changedDetails = false;
     if (entries.length && store.preferences().learn) {
-        const job = jobId ? store.application(jobId) : undefined;
         const details = store.readDetails();
-        for (const { field, value } of entries) {
-            const policy = fieldPolicy(field, matches?.get(field.id));
+        for (const { field, value, origin } of entries) {
             const answers = store.answers();
+            const policy = fieldPolicy(field, origin ?? matches?.get(field.id));
             const saved = savedForField(field, answers, job?.id, policy.mapping, job);
+            // A stale, deleted or converted source cannot become a new
+            // independent fact just because the user edited a paraphrase.
+            if (origin && (!saved || memoryVersion(saved) !== origin.version || origin.convert)) {
+                continue;
+            }
             const scope = automaticMemory(field, policy, value, job, saved);
             if (!scope) {
                 continue;
@@ -58,6 +103,9 @@ export function learnSiteChanges(
             const target = memoryTarget(field, answers, scope, job?.id, job, policy.mapping);
             if (!target) {
                 continue;
+            }
+            if (scope === "job" && job) {
+                store.rememberPosting(job);
             }
             const status = store.rememberAnswer(
                 target.previous?.question ?? field.label,
@@ -89,7 +137,14 @@ type Fill = Extract<Request, { action: "fill" }>;
 
 // A save is authorized only for this field and only after a verified site
 // write. Return a commit callback so the page never sees storage options.
-export function planSave(store: Store, field: Field, mapping: Mapping | undefined, request: Fill, boundJob?: string) {
+export function planSave(
+    store: Store,
+    field: Field,
+    mapping: Mapping | undefined,
+    request: Fill,
+    boundJob?: string,
+    posting?: Posting,
+) {
     const { remember, jobId, value, rule } = request;
     if (!remember && !rule) {
         return;
@@ -117,7 +172,10 @@ export function planSave(store: Store, field: Field, mapping: Mapping | undefine
         next();
         return () => void store.saveDetails(next());
     }
-    const job = jobId ? store.application(jobId) : undefined;
+    if (remember && jobId && boundJob && jobId !== boundJob) {
+        throw new AssistantError(stale);
+    }
+    const job = postingForMemory(store, jobId, posting);
     if (remember && (!policy.canSave(remember, value, jobId, job) || (jobId && !job))) {
         throw new AssistantError(stale);
     }
@@ -147,6 +205,9 @@ export function planSave(store: Store, field: Field, mapping: Mapping | undefine
             }
             store.saveDetails({ ...store.readDetails(), [contact]: value.trim() });
         } else if (target) {
+            if (remember === "job" && job) {
+                store.rememberPosting(job);
+            }
             store.rememberAnswer(
                 target.previous?.question ?? field.label,
                 value,

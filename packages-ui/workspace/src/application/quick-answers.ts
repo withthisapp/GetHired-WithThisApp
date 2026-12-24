@@ -11,7 +11,7 @@ import { letterField, previewMenu, questionnaireField, type Materials } from "@g
 import { reviewFields, type ReviewedField } from "./review.ts";
 import type { FormProps, Scan } from "./state.ts";
 
-type Form = Pick<FormProps, "answers" | "draft" | "details">;
+type Form = Pick<FormProps, "draft" | "details"> & { answers: Pick<FormProps["answers"], "items"> };
 type Editor = NonNullable<ApplicationQuestion["editor"]>;
 type Answers = Extract<ApplicationAction, { action: "fill" }>["answers"];
 
@@ -36,15 +36,14 @@ function editor(item: ReviewedField, { draft, details }: Form, learn: boolean, c
     }
     let remember: Editor["remember"];
     const contact = policy.contact;
-    if (learn && !saved && !field.section && (!field.decision?.scope || field.decision.scope === "shared")) {
-        if (contact && !details?.[contact] && policy.memoryScopes.includes(contact)) {
-            if (contact === "source") {
-                remember = "source";
-            } else if (plan.advice.scope === contact) {
-                remember = "profile";
-            }
-        } else if (!contact && plan.advice.scope === "shared" && policy.memoryScopes.includes("shared")) {
-            remember = "shared";
+    if (learn && !saved && !field.section && !plan.advice.skip) {
+        const scope = plan.defaultScope;
+        if (contact === "source" && !details?.source && policy.memoryScopes.includes(contact)) {
+            remember = "source";
+        } else if (scope === "shared" || scope === "company" || scope === "job") {
+            remember = scope;
+        } else if (contact && scope === contact && !details?.[contact]) {
+            remember = "profile";
         }
     }
     const limit = Math.min(field.limit ?? 5000, contact ? contactLimit : 5000);
@@ -129,7 +128,7 @@ export function quickAnswers(scan: Scan, form: Form, job: Materials | undefined,
             }
             selected.add(id);
             edits[id] = value;
-            const scope = control.remember === "shared" ? "shared" : item.policy.contact;
+            const scope = control.remember === "source" ? item.policy.contact : item.plan.defaultScope;
             remember[id] = answer.remember ? scope : undefined;
         }
         const prepared = review({ ...draft, edits, remember }).filter((item) => selected.has(item.field.id));

@@ -145,7 +145,7 @@ export function ReviewList({
                         key={job?.id}
                         item={item}
                         jobId={job?.id}
-                        employer={job?.employer}
+                        employer={job?.employer ?? scan.memoryJob?.employer}
                         edited={edits[field.id] !== undefined}
                         edits={changes}
                         busy={locked}

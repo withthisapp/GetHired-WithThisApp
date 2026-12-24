@@ -128,7 +128,7 @@ export function AnswerMemory({
 
     return (
         <>
-            {canSave && suggested && !scope && (
+            {canSave && suggested && !scope && !advice.skip && (
                 <div className="ga-row ga-suggest">
                     <small>{advice.reason}</small>
                     <button
