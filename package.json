@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "pnpm --filter @get-hired/desktop dev",
     "build": "pnpm --filter @get-hired/desktop build",
+    "website": "pnpm --filter @get-hired/website dev",
+    "build-website": "pnpm --filter @get-hired/website build",
     "compile": "tsc --noEmit",
     "test": "node --test \"{apps,packages-agent,packages-browser,packages-career,packages-tools,packages-ui}/*/test/*.test.ts\" \"scripts/**/*.test.ts\"",
     "smoke": "pnpm build && node scripts/testing/smoke.ts",
-    "validate": "pnpm compile && pnpm lint && pnpm version:dry-run && pnpm test && pnpm build && node scripts/maintenance/organize.ts check",
+    "validate": "pnpm compile && pnpm lint && pnpm version:dry-run && pnpm test && pnpm build && pnpm build-website && node scripts/maintenance/organize.ts check",
     "changeset": "node scripts/release/changeset.ts",
     "version:dry-run": "node scripts/release/version.ts plan",
     "version:packages": "node scripts/release/version.ts apply",

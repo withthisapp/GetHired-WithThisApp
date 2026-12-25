@@ -1,0 +1,29 @@
+{
+  "name": "@get-hired/website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build"
+  },
+  "dependencies": {
+    "@get-hired/ui-brand": "workspace:*",
+    "@gridui/button": "catalog:",
+    "@gridui/disclosure": "catalog:",
+    "@gridui/grid": "catalog:",
+    "@gridui/motion": "catalog:",
+    "@gridui/theme": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@astrojs/react": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "astro": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:"
+  }
+}

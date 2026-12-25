@@ -26,7 +26,7 @@ export function inventory() {
         "pnpm-workspace.yaml",
         ".prettierrc.json",
         ...files
-            .filter((file) => /\.(?:[cm]?[jt]sx?|css|html|mk|json|svg)$/.test(file))
+            .filter((file) => /\.(?:[cm]?[jt]sx?|astro|css|html|mk|json|svg)$/.test(file))
             .map((file) => file.replaceAll("\\", "/")),
     ].sort();
 }

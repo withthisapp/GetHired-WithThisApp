@@ -1,0 +1,30 @@
+---
+import { THEME_BOOTSTRAP_SCRIPT } from "@gridui/theme";
+import wordmark from "@get-hired/ui-brand/wordmark.svg?url";
+import { Landing } from "../landing.tsx";
+import "../website.css";
+
+const title = "Get Hired — A browser built for getting hired";
+const description = "Tailor your resume, autofill forms, and track applications across job sites in one desktop browser. You review and submit every application.";
+---
+
+<!doctype html>
+<html lang="en" data-theme="system" data-gridui-color-variant="plain">
+    <head>
+        <meta charset="utf-8" />
+        <style is:inline>@layer theme, base, components, utilities;</style>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={Astro.site} />
+        <link rel="icon" type="image/svg+xml" href={wordmark} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={Astro.site} />
+        <script is:inline set:html={THEME_BOOTSTRAP_SCRIPT}></script>
+    </head>
+    <body id="top">
+        <Landing client:load />
+    </body>
+</html>

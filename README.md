@@ -31,6 +31,19 @@ An empty development profile is expected. No profile or credential is
 copied between the two directories. System key stores can request approval
 again when the application signature changes.
 
+## Website
+
+The [Get Hired homepage](https://get-hired.withthis.app) lives in
+`apps/website`. Astro renders the React page at build time. GridUI supplies the
+frame, responsive grids, controls, and motion. Tailwind utilities use GridUI
+theme tokens for local styling. Load the theme, reset, component styles, and
+utilities once through `src/website.css`. The hero owns the landscape and
+flight animations. The site uses Lucide icons and the shared Get Hired wordmark.
+
+After installation, run `make website` for the local preview at
+`http://localhost:4321`. Run `make build-website` to produce static files in
+`apps/website/dist`. The desktop build and packaging commands stay separate.
+
 ## About and updates
 
 Open **Settings → About & updates** to see the installed version and build number. Release
@@ -1513,7 +1526,7 @@ The browser, career and UI packages ship with the desktop version.
   source imports, including type-only imports. Use declared dependencies
   and public package exports for cross-package references.
   `make check-workflows` requires full commit SHAs for external actions.
-- `make validate` runs compilation, lint, release preview, tests and build,
+- `make validate` runs compilation, lint, release preview, tests and both builds,
   then checks the inventory, dependency ordering and headers without
   rewriting sources. Desktop CI runs the same checks before smoke testing.
 - `make smoke` builds and runs Playwright against Electron with a temporary

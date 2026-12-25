@@ -88,6 +88,13 @@ apps/desktop/test/tex.test.ts
 apps/desktop/test/updates.test.ts
 apps/desktop/version.json
 apps/desktop/vite.config.ts
+apps/website/astro.config.mjs
+apps/website/package.json
+apps/website/src/hero/hero.css
+apps/website/src/hero/hero.tsx
+apps/website/src/landing.tsx
+apps/website/src/pages/index.astro
+apps/website/src/website.css
 eslint.config.mjs
 make/checks.mk
 make/development.mk

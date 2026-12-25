@@ -1,0 +1,150 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "@gridui/theme/tailwind.css";
+@import "@gridui/theme/reset.css";
+@import "@gridui/grid/styles.css";
+@import "@gridui/button/styles.css";
+@import "@gridui/disclosure/styles.css";
+@import "./hero/hero.css";
+@import "tailwindcss/utilities.css" layer(utilities) source("./");
+
+:root {
+    --gridui-font-body: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --gridui-font-display: var(--gridui-font-body);
+    --gridui-background: light-dark(#fcfdf9, #0e1c22);
+    --gridui-foreground: light-dark(#102725, #eef8f2);
+    --gridui-muted: light-dark(#405856, #bfd3d0);
+    --gridui-link: light-dark(#06785a, #7ae9bf);
+    --gridui-focus-color: var(--gridui-link);
+    --gridui-border: light-dark(#cedad4, #334b50);
+    --gridui-decoration: light-dark(#809890, #86a49e);
+    --gridui-accent-background: light-dark(#113c34, #7ae9bf);
+    --gridui-accent-foreground: light-dark(white, #0d332c);
+    --gridui-accent-hover: light-dark(#1b564a, #a5eed6);
+    --gridui-accent-pressed: light-dark(#0a312a, #66cca6);
+    --gridui-type-title: 640 clamp(1.95rem, 3.55vw, 2.7rem) / 1.1 var(--gridui-font-display);
+    --gridui-type-heading: 640 clamp(1.28rem, 2.2vw, 1.65rem) / 1.15 var(--gridui-font-display);
+    --gridui-type-subheading: 550 clamp(1rem, 1.65vw, 1.2rem) / 1.35 var(--gridui-font-body);
+    --gridui-type-body: 400 1rem / 1.55 var(--gridui-font-body);
+    --page-inset: clamp(1rem, 5vw, 4rem);
+    -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 25rem) {
+    :root {
+        --gridui-page-gutter: 6px;
+    }
+}
+
+@layer components {
+    .masthead {
+        width: 100%;
+        padding: var(--gridui-space-16) var(--page-inset);
+        font: 500 clamp(0.85rem, 1.5vw, 1rem) / 1.25 var(--gridui-font-body);
+    }
+
+    .wordmark {
+        width: clamp(2.75rem, 5.4vw, 3.75rem);
+        aspect-ratio: 363 / 319;
+        mask: url("@get-hired/ui-brand/wordmark.svg") center / contain no-repeat;
+        background: var(--gridui-accent-background);
+    }
+
+    .answer a {
+        color: var(--gridui-link);
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .masthead nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--gridui-foreground);
+        text-decoration: none;
+    }
+
+    .sun,
+    [data-theme="dark"] .moon {
+        display: none;
+    }
+
+    [data-theme="dark"] .sun {
+        display: block;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        [data-theme="system"] .moon {
+            display: none;
+        }
+        [data-theme="system"] .sun {
+            display: block;
+        }
+    }
+
+    .masthead nav a:hover {
+        color: var(--gridui-link);
+    }
+
+    #privacy {
+        background: color-mix(in srgb, var(--gridui-link) 7%, var(--gridui-background));
+    }
+
+    .privacy-copy {
+        font-size: clamp(1rem, 1.65vw, 1.2rem);
+        line-height: 1.55;
+    }
+
+    .question {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        list-style: none;
+        gap: var(--gridui-space-16);
+    }
+
+    .question::-webkit-details-marker {
+        display: none;
+    }
+
+    @media (max-width: 25rem) {
+        .masthead {
+            padding-inline: 0.5rem;
+            font-size: 0.8rem;
+        }
+        .wordmark {
+            width: 2.25rem;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        html {
+            scroll-behavior: smooth;
+        }
+        .feature svg {
+            transition: transform 300ms ease;
+        }
+        .feature:hover svg {
+            transform: translateY(-4px) rotate(-8deg);
+        }
+        details[open] .answer {
+            animation: arrive 280ms ease-out;
+        }
+        .sun,
+        .moon {
+            animation: sunrise 360ms ease-out;
+        }
+    }
+    @keyframes arrive {
+        from {
+            opacity: 0;
+            translate: 0 12px;
+        }
+    }
+
+    @keyframes sunrise {
+        from {
+            rotate: -75deg;
+            opacity: 0;
+        }
+    }
+}

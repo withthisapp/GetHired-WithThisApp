@@ -15,16 +15,24 @@ allowBuilds:
   protobufjs: false
 
 catalog:
+  "@astrojs/react": 7.1.10
   "@earendil-works/pi-agent-core": 1.10.0
   "@earendil-works/pi-ai": 1.10.0
+  "@gridui/button": 6.0.0
+  "@gridui/disclosure": 3.0.0
+  "@gridui/grid": 3.3.0
+  "@gridui/motion": 1.1.2
+  "@gridui/theme": 5.1.0
   "@resvg/resvg-js": 2.6.2
   "@sudoui-react/button": 1.0.0
   "@sudoui-react/native-select": 1.0.0
   "@sudoui-react/theme": 1.0.0
+  "@tailwindcss/vite": 4.3.5
   "@types/node": 26.6.12
   "@types/react": 19.3.4
   "@types/react-dom": 19.3.0
   "@vitejs/plugin-react": 6.3.1
+  astro: 7.5.2
   electron: 45.8.2
   electron-builder: 26.18.0
   electron-updater: 6.8.11
@@ -40,6 +48,7 @@ catalog:
   react-dom: 19.3.1
   stylelint: 18.2.0
   stylelint-config-recommended: 19.1.0
+  tailwindcss: 4.3.5
   typescript: 6.0.3
   typescript-eslint: 8.76.0
   vite: 8.4.4
