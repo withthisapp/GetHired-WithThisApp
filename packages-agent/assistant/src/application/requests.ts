@@ -5,12 +5,12 @@
  * @description Requests
  */
 
-import { applicationTools } from "../index.ts";
 import { z } from "zod";
 import { applicationFields, contactLimit } from "@get-hired/career-profile";
 import { lifetimes } from "@get-hired/career-profile/answers";
 import { documentBudget, categories, type Remember } from "@get-hired/career-application";
 
+const applicationTools = ["questions", "history", "resume", "letter"] as const;
 const id = z.uuid();
 const jobId = z.string().regex(/^[a-f0-9]{64}$/);
 export const applicationRequest = z.discriminatedUnion("action", [
@@ -29,7 +29,7 @@ export const applicationRequest = z.discriminatedUnion("action", [
         tools: z
             .array(z.enum(applicationTools))
             .min(1)
-            .max(4)
+            .max(applicationTools.length)
             .refine((items) => new Set(items).size === items.length),
         documents: z.boolean().optional(),
         token: id,
@@ -48,17 +48,17 @@ export const applicationRequest = z.discriminatedUnion("action", [
     z.strictObject({
         action: z.literal("letter"),
         preview: z.literal(true).optional(),
-        documents: z.boolean().optional(),
+        documents: z.boolean(),
         jobId,
         id,
         reviewed: id.optional(),
     }),
     z.strictObject({
         action: z.literal("upload"),
-        version: z.string().max(64).optional(),
-        documents: z.boolean().optional(),
+        version: z.string().max(64),
+        documents: z.boolean(),
         id,
-        jobId: jobId.optional(),
+        jobId,
         profile: z.literal(true).optional(),
     }),
     z.strictObject({ action: z.literal("reveal"), id }),
@@ -89,7 +89,6 @@ export const applicationRequest = z.discriminatedUnion("action", [
             .max(100),
     }),
     z.strictObject({ action: z.literal("detect"), version: z.int().positive().optional() }),
-    z.strictObject({ action: z.literal("prepare"), jobId }),
     z.strictObject({ action: z.literal("refresh"), jobId }),
     z.strictObject({ action: z.literal("load"), jobId }),
     z.strictObject({ action: z.literal("forget"), jobId }),
@@ -135,3 +134,5 @@ export const requestSchema = z.discriminatedUnion("action", [
         remember: z.enum(["shared", "company", "job", ...Object.keys(applicationFields)] as Remember[]).optional(),
     }),
 ]);
+
+export type AssistantRequest = z.infer<typeof applicationRequest> | z.infer<typeof requestSchema>;

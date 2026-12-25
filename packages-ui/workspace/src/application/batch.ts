@@ -6,6 +6,7 @@
  */
 
 import {
+    mayAdvance,
     fieldKey,
     documentCandidate,
     documentSlot,
@@ -15,7 +16,7 @@ import {
     type HistoryEntry,
     type Materials,
 } from "@get-hired/career-application";
-import type { Details } from "@get-hired/career-profile";
+import { documentAccess } from "@get-hired/career-profile";
 import type { TaskState } from "./session.ts";
 import type { ApplicationDraft, Scan } from "./state.ts";
 
@@ -48,7 +49,7 @@ export function pendingRows(
 
 export function pendingUpload(scan: Scan, outcomes?: ReadonlyMap<string, unknown>, documents = false) {
     const key = JSON.stringify([scan.step, "resume"]);
-    if (!scan.resume || (!documents && !scan.settings?.upload) || outcomes?.has(key)) {
+    if (!scan.resume || !documentAccess(scan.settings, documents).resume || outcomes?.has(key)) {
         return undefined;
     }
     return { key, id: scan.resume };
@@ -67,25 +68,23 @@ interface Options {
     history?: Scan["history"];
     documents?: boolean;
     draft?: Pick<ApplicationDraft, "edits" | "remember">;
-    mode?: Details["letter"];
     hasOptionalValue?: (field: Field) => boolean;
 }
 
 // Derive work once per scan, before any paid plan or tracker mutation.
 // Block automatic work on edited or ambiguous controls, but keep them in review.
-export function pendingBatch(scan: Scan, { tasks, history, documents, draft, mode, hasOptionalValue }: Options = {}) {
+export function pendingBatch(scan: Scan, { tasks, history, documents = false, draft, hasOptionalValue }: Options = {}) {
     const previous = tasks?.outcomes;
-    const slot = mode === "skip" || (!mode && !documents) ? undefined : letterSlot(scan);
+    const access = documentAccess(scan.settings, documents);
+    const slot = access.letter === "skip" ? undefined : letterSlot(scan);
     const pending = scan.fields.filter(
         (field) =>
             !field.appendable &&
             !field.unverified &&
+            (field.purpose !== "additional" || scan.settings?.additional) &&
             (field.purpose === "letter"
                 ? field === slot
-                : !field.siteOnly ||
-                  (field.purpose === undefined &&
-                      documentCandidate(field) &&
-                      ((mode !== "skip" && !!(documents || mode)) || !!scan.settings?.upload || documents === true))) &&
+                : !field.siteOnly || (field.purpose === undefined && documentCandidate(field) && access.resume)) &&
             draft?.edits[field.id] === undefined &&
             (!draft || !Object.hasOwn(draft.remember, field.id)) &&
             !previous?.has(fieldKey(field, scan.step)) &&
@@ -110,10 +109,8 @@ export type Batch = NonNullable<ReturnType<typeof pendingBatch>>;
 
 export function canAdvance(scan: Scan, tasks: TaskState | undefined, automaticJob: boolean) {
     return (
-        !!scan.next &&
-        !scan.final &&
-        !scan.blocked &&
-        (!!scan.settings?.autoNext || automaticJob) &&
+        automaticJob &&
+        mayAdvance(scan.settings, scan) &&
         (tasks?.counted.size ?? 0) < 100 &&
         !Array.from(tasks?.outcomes.values() ?? []).some((status) => status === "review" || status === "failed")
     );

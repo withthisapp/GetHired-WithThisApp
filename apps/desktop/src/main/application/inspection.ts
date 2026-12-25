@@ -9,6 +9,7 @@ import type { WebContents } from "electron";
 import { redact, type Result } from "@get-hired/agent-assistant";
 import { AssistantError, stale } from "@get-hired/agent-assistant/service";
 import type { openCareerStore } from "@get-hired/career-storage";
+import { mayApply } from "@get-hired/career-profile";
 import type { CareerProfile } from "@get-hired/career-profile";
 import {
     applicationHistory,
@@ -84,11 +85,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         url: string;
         check(): void;
     }
-    async function context(
-        { page, store, url, check }: Context,
-        version: number | undefined,
-        automatic: boolean,
-    ): Promise<Result> {
+    async function context({ page, store, url, check }: Context, version: number | undefined): Promise<Result> {
         const observed = preparation.snapshot(page);
         if (version && version !== observed?.version) {
             throw new AssistantError(stale);
@@ -125,9 +122,9 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
                     if (current?.document !== observed.document || current.kind !== observed.kind || current.frame) {
                         throw new AssistantError(stale);
                     }
-                    if (posting) {
-                        postings.set(page, posting);
-                    }
+                }
+                if (posting) {
+                    postings.set(page, posting);
                 }
             }
         }
@@ -136,16 +133,17 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             posting,
             entry: observed?.entry,
             // Never authorize an inherited job selection or an unrelated embedded frame.
-            automaticJobId:
-                !observed?.frame && applicationSite(url) && store.preferences().applyOnOpen ? posting?.id : undefined,
-            automatic,
+            automaticJobId: mayApply(store.permissions(), applicationSite(url), observed?.frame)
+                ? posting?.id
+                : undefined,
             jobs: store.applications(),
             revision: store.revision(),
         };
     }
 
     async function fields({ page, store, url, check }: Context, snapshot: () => CareerProfile): Promise<Result> {
-        const { learn, applyOnOpen, autoStart, autoNext, upload, reuse } = store.preferences();
+        const settings = store.permissions();
+        const { learn } = settings;
         const scan = await inspectPage(page, { action: "scan", learn: !!learn });
         check();
         if (!scan) {
@@ -162,7 +160,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         }
         reusable.clear();
         const cached = jobId && store.application(jobId)?.letter;
-        if (cached && cached.context === redact(store.preferences().answerContext?.trim() ?? "")) {
+        if (cached && cached.context === redact(store.preferences().writing)) {
             const eligible = scan.fields.filter(
                 (field: Field) => documentCandidate(field) && matchesTarget(documentTarget(field), cached.target),
             );
@@ -211,7 +209,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
                 ? { id: memoryPosting.id, employer: memoryPosting.employer, location: memoryPosting.location }
                 : undefined,
             history,
-            settings: { applyOnOpen, autoStart, autoNext, upload, reuse, learn },
+            settings,
         };
     }
 

@@ -88,12 +88,12 @@ export function useAssistant({
         setNote("");
         setError("");
     }
-    async function openApplication(documents = false) {
+    async function openApplication(documents = false, automatic = false) {
         clearMessages();
         setRequestPending("Opening application…");
         pendingAction.current = true;
         try {
-            const result = await application.openApplication(documents);
+            const result = await application.openApplication(documents, automatic);
             if (result?.kind === "error") {
                 setError(result.message);
             }

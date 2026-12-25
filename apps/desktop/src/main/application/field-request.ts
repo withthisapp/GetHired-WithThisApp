@@ -40,12 +40,14 @@ export async function runFieldRequest(
         controller,
         pool,
         preparation,
+        allowed,
         snapshot,
         pinRevision,
     }: {
         client: Parameters<typeof runAssistant>[0];
         controller: AbortController;
         pool: Pick<Pool, "run">;
+        allowed: (() => boolean) | undefined;
         preparation: Pick<Preparation, "answer" | "research">;
         snapshot: Parameters<typeof runAssistant>[3];
         pinRevision(revision: number): void;
@@ -114,10 +116,15 @@ export async function runFieldRequest(
             (!context.posting || context.posting.id === jobId);
         function eligible(fields: Field[]) {
             const deferred = deferredLocationFields(fields);
-            const { learn, reuse } = store.preferences();
+            const { learn, reuse, additional } = store.permissions();
             return fields.filter((f) => {
                 const match = known.get(f.id);
-                if (!ids.has(f.id) || deferred.has(f.id) || !canSolve(f, match, bound && !!(learn || reuse))) {
+                if (
+                    (f.purpose === "additional" && !additional) ||
+                    !ids.has(f.id) ||
+                    deferred.has(f.id) ||
+                    !canSolve(f, match, bound && !!(learn || reuse))
+                ) {
                     return false;
                 }
                 const rule = profileSuggestion(f, details, job);
@@ -132,16 +139,16 @@ export async function runFieldRequest(
                     fields: eligible(initial.fields),
                     memory: {
                         job: job ?? posting,
-                        read: () => (store.preferences().reuse ? store.answers() : []),
+                        read: () => (store.permissions().reuse ? store.answers() : []),
                         plan(field, retention) {
                             check();
-                            if (store.preferences().learn) {
+                            if (store.permissions().learn) {
                                 context.memory.plan(field, initial, jobId, retention);
                             }
                         },
                         reused(field, origin) {
                             check();
-                            if (store.preferences().learn) {
+                            if (store.permissions().learn) {
                                 context.memory.reused(field, initial, jobId, origin);
                             }
                         },
@@ -152,7 +159,8 @@ export async function runFieldRequest(
                     job: job
                         ? { title: job.report.title, employer: job.employer, description: job.description }
                         : posting,
-                    context: redact(store.preferences().answerContext?.trim() ?? ""),
+                    context: redact(store.preferences().writing),
+                    additional: store.permissions().additional,
                     async inspect() {
                         const scan = await tools.inspectFields();
                         check();
@@ -200,17 +208,17 @@ export async function runFieldRequest(
             request,
             {
                 job: request.action === "match" && request.jobId ? store.application(request.jobId) : undefined,
-                answerContext: redact(store.preferences().answerContext?.trim() ?? ""),
+                writing: redact(store.preferences().writing),
                 answer:
                     request.action === "draft" && request.jobId
-                        ? (label, limit) => preparation.answer(request.jobId!, redact(label), limit)
+                        ? (label, limit) => preparation.answer(request.jobId!, redact(label), limit, allowed)
                         : undefined,
                 recordDraft:
                     record && request.action === "draft" && record.jobId === request.jobId
                         ? (label, draft) => void store.tracker.answer(record.id, { question: redact(label), draft })
                         : undefined,
                 ...tools,
-                preferences: () => (store.preferences().reuse ? store.readDetails() : undefined),
+                preferences: () => (store.permissions().reuse ? store.readDetails() : undefined),
                 availableSources: () => {
                     const profile = snapshot();
                     const roles = profile.experiences.filter((e) => e.kind === "work");
@@ -222,7 +230,7 @@ export async function runFieldRequest(
                     };
                 },
                 savedQuestions: () =>
-                    store.preferences().reuse
+                    store.permissions().reuse
                         ? store
                               .answers()
                               .filter(semanticCandidate)

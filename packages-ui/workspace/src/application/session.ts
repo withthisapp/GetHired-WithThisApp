@@ -52,7 +52,7 @@ export interface TaskState {
 export interface Progress {
     tasks: TaskState;
     documents: boolean;
-    automatic: "applyOnOpen" | "autoStart" | undefined;
+    automaticJob: string | undefined;
     frame: string | undefined;
 }
 

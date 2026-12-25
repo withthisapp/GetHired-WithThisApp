@@ -31,13 +31,17 @@ type BatchInputs = Omit<Parameters<typeof autofill>[1], "plan" | "request">;
 
 // Measure active work once across model calls and local writes.
 // Text letters have write receipts too. Drafts and file selections are separate.
-export function measureAutofill(assistant: Pick<AutofillInputs["assistant"], "run">, previous?: AutofillStats) {
+export function measureAutofill(
+    assistant: Pick<AutofillInputs["assistant"], "run">,
+    previous?: AutofillStats,
+    automaticJob?: string,
+) {
     const started = performance.now();
     const stats = previous ? { ...previous } : emptyStats();
 
     return {
         async run(input: Request) {
-            const result = await assistant.run(input);
+            const result = await assistant.run(input, automaticJob);
             stats.requests += result.requests ?? 0;
             if (result.usage) {
                 stats.usage = addModelUsage(stats.usage, result.usage);

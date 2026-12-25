@@ -29,8 +29,8 @@ import type { Pool, Ticket } from "../pool.ts";
 
 export type Renderer = (profile: CareerProfile, details: Details) => DocumentRenderer;
 
-function lookupAnswer(job: Application, question: string, maxCharacters: number, answerContext?: string) {
-    const context = redact(answerContext?.trim() ?? "");
+function lookupAnswer(job: Application, question: string, maxCharacters: number, writing?: string) {
+    const context = redact(writing?.trim() ?? "");
     const label = question.trim().replace(/\s+/g, " ");
     const keyHash = createHash("sha256")
         .update(JSON.stringify([label, maxCharacters, context]))
@@ -91,16 +91,12 @@ export function createApplicationWork(
     function documentContext(store: ReturnType<typeof openCareerStore>, post: Posting, kind: "resume" | "letter") {
         const profile = store.read();
         const preferences = store.preferences();
-        const memory = store.documentMemory(post, preferences.learn, preferences.reuse);
+        const memory = store.documentMemory(post);
         const settings = (p: typeof preferences) => [
-            p.pages,
-            p.template,
-            p.paper,
-            p.optimize,
-            kind === "resume" && p.sectionOrder,
-            p.learn,
-            p.reuse,
-            p.answerContext,
+            kind === "resume" && [p.documents.pages, p.documents.sectionOrder, p.design],
+            kind === "letter" && p.documents.letter,
+            p.memory,
+            p.writing,
         ];
         const details = store.readDetails();
         function unchanged() {
@@ -125,7 +121,7 @@ export function createApplicationWork(
         };
     }
 
-    async function prepare(post: Posting, automatic = false) {
+    async function prepare(post: Posting, allowed?: () => boolean) {
         if (!pool.accepting()) {
             throw new AssistantError("Task cancelled.");
         }
@@ -136,19 +132,22 @@ export function createApplicationWork(
         if (cached) {
             return cached;
         }
+        if (allowed && !allowed()) {
+            throw new AssistantError("Automatic preparation is off.");
+        }
         const identity = id + "/" + revision;
         store.rememberPosting(post);
         return reports.run(
             id,
             identity,
-            { priority: automatic ? 2 : 1, label: "Prepare application", jobId: id, revision },
+            { priority: allowed ? 2 : 1, allowed, label: "Prepare application", jobId: id, revision },
             async (ticket) => {
                 function check() {
                     ticket.signal.throwIfAborted();
                     if (store.revision() !== revision) {
                         throw new AssistantError("Profile changed. Prepare again.");
                     }
-                    if (automatic && !store.preferences().prepare) {
+                    if (allowed && !allowed()) {
                         throw new AssistantError("Automatic preparation is off.");
                     }
                 }
@@ -190,7 +189,12 @@ export function createApplicationWork(
         );
     }
 
-    async function answer(jobId: string, question: string, maxCharacters: number): Promise<Result> {
+    async function answer(
+        jobId: string,
+        question: string,
+        maxCharacters: number,
+        allowed?: () => boolean,
+    ): Promise<Result> {
         const store = career();
         const job = store.application(jobId);
         if (!job) {
@@ -200,7 +204,7 @@ export function createApplicationWork(
             job,
             question,
             maxCharacters,
-            store.preferences().answerContext,
+            store.preferences().writing,
         );
         if (prior) {
             return { kind: "answer", text: prior.text, sources: prior.sources };
@@ -210,14 +214,14 @@ export function createApplicationWork(
         return answers.run(
             jobId,
             identity,
-            { label: "Draft application answer", priority: 1, revision },
+            { label: "Draft application answer", priority: 1, revision, allowed },
             async (ticket) => {
                 const check = () => {
                     ticket.signal.throwIfAborted();
                     if (
                         store.revision() !== revision ||
                         !store.posting(jobId) ||
-                        redact(store.preferences().answerContext?.trim() ?? "") !== context
+                        redact(store.preferences().writing) !== context
                     ) {
                         throw new AssistantError("Job or profile changed.");
                     }
@@ -238,7 +242,7 @@ export function createApplicationWork(
         );
     }
 
-    async function letter(jobId: string, target: LetterTarget, regenerate = false) {
+    async function letter(jobId: string, target: LetterTarget, regenerate = false, allowed?: () => boolean) {
         const store = career();
         const job = store.application(jobId);
         const post = store.posting(jobId);
@@ -247,40 +251,45 @@ export function createApplicationWork(
         }
         const current = documentContext(store, post, "letter");
         const prior = job.letter;
-        const writing = redact(current.preferences.answerContext?.trim() ?? "");
+        const writing = redact(current.preferences.writing);
         if (!regenerate && prior && eligibleLetter(prior, target, writing)) {
             return prior;
         }
         const { revision, version, id } = job.report.selection;
         const identity = JSON.stringify([jobId, id, version, target, writing, prior?.id]);
-        return letters.run(jobId, identity, { priority: 1, label: "Write cover letter", revision }, async (ticket) => {
-            function check() {
-                ticket.signal.throwIfAborted();
-                current.unchanged();
-                const latest = store.application(jobId);
-                if (
-                    !latest ||
-                    latest.report.selection.id !== id ||
-                    latest.report.selection.version !== version ||
-                    latest.letter?.id !== prior?.id
-                ) {
-                    throw new AssistantError("The material changed. Reopen it.");
+        return letters.run(
+            jobId,
+            identity,
+            { priority: 1, label: "Write cover letter", revision, allowed },
+            async (ticket) => {
+                function check() {
+                    ticket.signal.throwIfAborted();
+                    current.unchanged();
+                    const latest = store.application(jobId);
+                    if (
+                        !latest ||
+                        latest.report.selection.id !== id ||
+                        latest.report.selection.version !== version ||
+                        latest.letter?.id !== prior?.id
+                    ) {
+                        throw new AssistantError("The material changed. Reopen it.");
+                    }
+                    return latest;
                 }
-                return latest;
-            }
-            check();
-            const output = await writeDocument({ ...ticket, key, record, check }, current, {
-                kind: "letter",
-                target,
-                report: job.report,
-                previous: prior?.text,
-            });
-            if (output.kind !== "letter") {
-                throw new AssistantError("Review the letter.");
-            }
-            check();
-            return store.commitLetter(jobId, prior?.id, output.letter, current.memory);
-        });
+                check();
+                const output = await writeDocument({ ...ticket, key, record, check }, current, {
+                    kind: "letter",
+                    target,
+                    report: job.report,
+                    previous: prior?.text,
+                });
+                if (output.kind !== "letter") {
+                    throw new AssistantError("Review the letter.");
+                }
+                check();
+                return store.commitLetter(jobId, prior?.id, output.letter, current.memory);
+            },
+        );
     }
 
     function cancel(jobId: string) {

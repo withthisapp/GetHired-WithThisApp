@@ -459,12 +459,7 @@ export function fieldPolicy(field: Field, match?: Mapping) {
     let mapping: Mapping | undefined;
     if (questionnaireField(field) && privacy(field) !== "manual") {
         mapping = "ask";
-    } else if (
-        !privacy(field) &&
-        !field.section &&
-        field.kind === "textarea" &&
-        /^additional information$/i.test(field.label)
-    ) {
+    } else if (!privacy(field) && !field.section && field.kind === "textarea" && field.purpose === "additional") {
         mapping = "question";
     } else if (fixed) {
         mapping = local;

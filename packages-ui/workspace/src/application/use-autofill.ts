@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useLayoutEffect, useState, useEffectEvent, useRef } from "react";
+import { mayApply, documentAccess } from "@get-hired/career-profile";
 import { emptyStats, taskState, type Progress } from "./session.ts";
 import type { Request, Result } from "@get-hired/agent-assistant";
 import type { Details } from "@get-hired/career-profile";
@@ -55,20 +56,22 @@ export function useAutofill({
         report,
     });
     const settings = scan?.settings;
-    const automaticJob = application.autoFillJob && !!scan?.platform && !scan.frame;
-    // A tab can be resumed after preferences changed in another workspace screen.
-    const revoked = !!session?.automatic && !settings?.[session.automatic];
+    const automaticJob = mayApply(settings, application.autoFillJob && !!scan?.platform, scan?.frame)
+        ? jobId
+        : undefined;
+    const revoked = !!session?.automaticJob && session.automaticJob !== automaticJob;
     const checkpoint = application.checkpoint;
     const saved =
         session ??
-        (checkpoint && checkpoint.frame === scan?.frame && (!checkpoint.automatic || settings?.[checkpoint.automatic])
+        (checkpoint &&
+        checkpoint.frame === scan?.frame &&
+        (!checkpoint.automaticJob || checkpoint.automaticJob === automaticJob)
             ? checkpoint
             : undefined);
-    const documents = saved?.documents ?? ((automaticJob || application.documents) && !scan?.frame);
+    const documents = !revoked && (saved?.documents ?? ((!!automaticJob || application.documents) && !scan?.frame));
     const options = {
         history: job?.history,
         draft,
-        mode: details?.letter,
         documents,
         hasOptionalValue(field: Field) {
             const item = suggestField(
@@ -85,12 +88,6 @@ export function useAutofill({
             return !!batchValue(item, settings?.reuse);
         },
     };
-    let automatic = saved?.automatic;
-    if (!saved && automaticJob) {
-        automatic = "applyOnOpen";
-    } else if (!saved && !application.fromPosting && settings?.autoStart) {
-        automatic = "autoStart";
-    }
     const editsPending = scan?.fields.some(
         (f) => draft.edits[f.id] !== undefined || Object.hasOwn(draft.remember, f.id),
     );
@@ -112,12 +109,13 @@ export function useAutofill({
             return;
         }
         const tasks = taskState(saved?.tasks, !scheduled);
+        const originJob = saved ? saved.automaticJob : automaticJob;
         const target = scheduled ?? pendingBatch(scan, { ...options, documents: attach, tasks });
         const current: Progress = {
             tasks,
             documents: attach,
             frame: scan.frame,
-            automatic: scheduled ? automatic : undefined,
+            automaticJob: scheduled ? originJob : undefined,
         };
         if (!target) {
             if (form && (!scan.final || scan.next)) {
@@ -144,7 +142,7 @@ export function useAutofill({
 
         await active.execute(async (signal) => {
             pending.current = current;
-            const meter = measureAutofill(assistant, saved && application.autofillStats);
+            const meter = measureAutofill(assistant, saved && application.autofillStats, current.automaticJob);
             try {
                 const batch = await runBatch(
                     target,
@@ -204,16 +202,15 @@ export function useAutofill({
             }
         }, setAutofilling);
     }
-    const automaticStart = !!(
-        application.canStart &&
-        (settings?.autoStart || application.fromPosting || automaticJob) &&
-        scan?.platform
-    );
+    const automaticStart = !!(application.canStart && (application.fromPosting || automaticJob) && scan?.platform);
     // One decision for the current snapshot. Pending work always takes
     // precedence over Next, including on steps with only optional fields.
     const target =
         scan && (session || automaticStart) ? pendingBatch(scan, { ...options, tasks: session?.tasks }) : undefined;
-    const advanceAllowed = !!scan && !editsPending && canAdvance(scan, session?.tasks, automaticJob);
+    const advanceAllowed =
+        !!scan &&
+        !editsPending &&
+        canAdvance(scan, session?.tasks, !!automaticJob && (!session || !!session.automaticJob));
     const retryable =
         !!scan &&
         (application.paused || (!!saved && [...saved.tasks.outcomes.values()].includes("failed"))) &&
@@ -246,7 +243,7 @@ export function useAutofill({
             void start(documents, target);
         } else if (!session && automaticStart && advanceAllowed) {
             // An already completed intermediate step needs no fill plan.
-            application.startAutofill({ tasks: taskState(), documents, automatic, frame: scan.frame }, emptyStats());
+            application.startAutofill({ tasks: taskState(), documents, automaticJob, frame: scan.frame }, emptyStats());
         }
     });
     useEffect(() => {
@@ -374,7 +371,7 @@ export function useAutofill({
             scan?.fields.some((f) => f.purpose === "letter")
                 ? issue
                 : ""),
-        reviewLetter: details?.letter === "preview",
+        reviewLetter: documentAccess(settings, documents).letter === "preview",
     });
     return {
         state,

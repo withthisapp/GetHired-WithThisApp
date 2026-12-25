@@ -22,6 +22,7 @@ export interface Opening {
     jobId: string;
     path: string;
     manual?: boolean;
+    automatic?: boolean;
     documents?: boolean;
 }
 
@@ -166,7 +167,10 @@ export function createJobObserver({
                 view.kind === "ordinary"
             ) {
                 entry.manual = true;
-                const opened = await run({ action: "open", jobId: entry.jobId });
+                const opened = await run(
+                    { action: "open", jobId: entry.jobId },
+                    entry.automatic ? entry.jobId : undefined,
+                );
                 if (opening.current === entry && !disposed() && opened.kind !== "progress") {
                     opening.current = undefined;
                 }

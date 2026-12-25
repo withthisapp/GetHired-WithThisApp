@@ -9,7 +9,7 @@ export * from "./materials.ts";
 export * from "./fields.ts";
 export * from "./options.ts";
 export * from "./memory.ts";
-export { authorize } from "./policy.ts";
+export { authorize, mayAdvance } from "./policy.ts";
 export * from "./suggestions.ts";
 export * from "./preferences/learning.ts";
 export * from "./preferences.ts";

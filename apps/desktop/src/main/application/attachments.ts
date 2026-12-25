@@ -7,7 +7,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import type { BrowserWindow, WebContents } from "electron";
-import { confirmed } from "@get-hired/career-profile/evidence";
+import { documentAccess, letterDelivery } from "@get-hired/career-profile";
 import { compose, newVersion } from "@get-hired/career-profile/resume";
 import type { CareerProfile } from "@get-hired/career-profile";
 import {
@@ -36,6 +36,7 @@ export async function attachDocument(
         parent,
         store,
         preparation,
+        allowed,
         record,
         check,
         snapshot,
@@ -45,6 +46,7 @@ export async function attachDocument(
         parent: BrowserWindow;
         store: ReturnType<typeof openCareerStore>;
         preparation: Preparation;
+        allowed: (() => boolean) | undefined;
         record: { jobId?: string | undefined; id: string } | undefined;
         check(): void;
         snapshot(): CareerProfile;
@@ -61,8 +63,7 @@ export async function attachDocument(
             job: request.jobId,
             enabled,
         });
-    // Both the one-job shortcut and automatic mode bind uploads to the active tracked job.
-    const documents = request.documents && !!request.jobId && record?.jobId === request.jobId;
+    const access = () => documentAccess(store.permissions(), request.documents);
     // Once a native write starts, a lost response or a changed page is
     // a review item. Retrying preparation must never dispatch that write again.
     async function deliver(
@@ -103,7 +104,7 @@ export async function attachDocument(
         );
     }
     if (request.action === "letter") {
-        const letterMode = () => store.readDetails().letter ?? (documents ? "attach" : "skip");
+        const letterMode = () => access().letter;
         const mode = letterMode();
         let editor: { document: string; step: string; field: Field } | undefined;
         const current = async (expected?: string) => {
@@ -119,11 +120,7 @@ export async function attachDocument(
                 job.report.selection.revision !== store.revision() ||
                 (expected !== undefined &&
                     (job.letter?.id !== expected ||
-                        !eligibleLetter(
-                            job.letter,
-                            documentTarget(slot),
-                            redact(store.preferences().answerContext?.trim() ?? ""),
-                        )))
+                        !eligibleLetter(job.letter, documentTarget(slot), redact(store.preferences().writing))))
             ) {
                 return;
             }
@@ -150,17 +147,18 @@ export async function attachDocument(
         if (!target) {
             throw new AssistantError(stale);
         }
-        const draft = await preparation.letter(request.jobId, documentTarget(target));
+        const draft = await preparation.letter(request.jobId, documentTarget(target), false, allowed);
         check();
         const live = await current(draft.id);
         if (!live) {
             throw new AssistantError(stale);
         }
-        if (request.preview || (mode === "preview" && request.reviewed === undefined)) {
-            return { kind: "drafted" };
-        }
-        if (request.reviewed !== undefined && draft.id !== request.reviewed) {
+        const delivery = letterDelivery(letterMode(), draft.id, request);
+        if (delivery === "deny") {
             throw new AssistantError(stale);
+        }
+        if (delivery === "draft") {
+            return { kind: "drafted" };
         }
         if (target.kind === "textarea") {
             const field = live;
@@ -200,38 +198,24 @@ export async function attachDocument(
         return scan && documentSlot(scan.fields, "resume")?.id;
     }
     const prefs = store.preferences();
-    if (record?.jobId && request.jobId !== record.jobId) {
-        throw new AssistantError(stale);
-    }
-    if (!permitted(await liveResume(), !!(prefs.upload || documents))) {
+    if (!permitted(await liveResume(), access().resume)) {
         throw new AssistantError(stale);
     }
     check();
     const profile = snapshot();
-    let selection = request.jobId ? store.application(request.jobId)?.report.selection : newVersion(profile, prefs);
+    let selection = store.application(request.jobId)?.report.selection;
     if (!selection || selection.revision !== profile.revision) {
         throw new AssistantError(stale);
     }
-    const binding = request.jobId ? versionKey(selection) : undefined;
+    const binding = versionKey(selection);
     if (request.version !== binding) {
         throw new AssistantError(stale);
     }
-    if (request.profile && request.jobId) {
+    if (request.profile) {
         if (selection.highlights.length) {
             throw new AssistantError(stale);
         }
         selection = newVersion(profile, prefs);
-    }
-    if (
-        !request.jobId &&
-        !request.profile &&
-        (selection.entries.length !== profile.experiences.length ||
-            selection.highlights.length !== profile.facts.filter(confirmed).length ||
-            selection.skills.length !== profile.tags.filter((t) => t.category).length)
-    ) {
-        throw new AssistantError(
-            "The profile resume uses a limited selection. Review it in Resumes or explicitly attach the profile PDF.",
-        );
     }
     if (!selection.highlights.length) {
         throw new AssistantError("Review your resume and select matching highlights before attaching.");
@@ -243,21 +227,22 @@ export async function attachDocument(
     if ("error" in pdf) {
         throw new AssistantError(pdf.error);
     }
-    if (!("bytes" in pdf) || !permitted(await liveResume(), !!(store.preferences().upload || documents))) {
+    if (!("bytes" in pdf) || !permitted(await liveResume(), access().resume)) {
         throw new AssistantError(stale);
     }
     check();
-    const current = request.jobId ? store.application(request.jobId) : undefined;
+    const current = store.application(request.jobId);
     if (
-        (request.jobId && (!current || versionKey(current.report.selection) !== binding)) ||
+        !current ||
+        versionKey(current.report.selection) !== binding ||
         !isDeepStrictEqual(details, store.readDetails()) ||
-        ((!request.jobId || request.profile) && !isDeepStrictEqual(prefs, store.preferences()))
+        (request.profile && !isDeepStrictEqual(prefs, store.preferences()))
     ) {
         throw new AssistantError(stale);
     }
     return attach(pdf.bytes, () => {
         if (record) {
-            if (current && !request.profile) {
+            if (!request.profile) {
                 store.tracker.saveReport(record.id, current.report);
             }
             store.tracker.attach(

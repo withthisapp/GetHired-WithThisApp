@@ -43,7 +43,7 @@ interface PageTools {
         "fields" | "add" | "step" | "platform" | "frame"
     > | null>;
     readJob(): Promise<string | null>;
-    answerContext?: string;
+    writing?: string;
     recordDraft?: ((question: string, text: string) => void) | undefined;
     answer?: ((label: string, maxCharacters: number) => Promise<Result>) | undefined;
     fillField?: ((field: Field) => Promise<boolean>) | undefined;
@@ -218,7 +218,7 @@ export async function runAssistant(
         : await draftAnswer(
               client,
               createResearch(profile(), "").open(question),
-              JSON.stringify({ question: redact(question), maxCharacters, context: page.answerContext }),
+              JSON.stringify({ question: redact(question), maxCharacters, context: page.writing }),
           );
     if (result.kind === "answer") {
         page.recordDraft?.(field.label, result.text);

@@ -15,7 +15,7 @@ import { formMemory, learnSiteChanges, planSave } from "../src/main/application/
 test("a replacement control retains the skip decision and edits target the original verified answer", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
-    store.savePreferences({ ...store.preferences(), learn: true });
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     const memory = formMemory();
     const step = { step: "education" };
     const field: Field = {
@@ -67,7 +67,7 @@ test("job-only answers can use the verified posting before resume preparation an
     };
     const field: Field = { id: "q", kind: "text", label: "Preferred tool", options: [], autocomplete: "" };
     const request = { action: "fill", id: field.id, value: "Vim", jobId: posting.id, remember: "job" } as const;
-    store.savePreferences({ ...store.preferences(), learn: true });
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     const skipped = { ...field, retention: { scope: "skip", lifetime: "always" } as const };
     learnSiteChanges(store, [{ field: skipped, value: request.value }], undefined, posting);
     assert.throws(() => planSave(store, field, undefined, request, "other", posting));
@@ -75,7 +75,12 @@ test("job-only answers can use the verified posting before resume preparation an
     assert.ok(commit);
     assert.equal(store.posting(posting.id), undefined);
     assert.equal(store.answers().length, 0);
-    commit();
+    store.savePreferences({ ...store.preferences(), memory: "reuse" });
+    assert.throws(commit, /Learning is off/);
+    assert.throws(() => planSave(store, field, undefined, request, undefined, posting), /Learning is off/);
+    assert.equal(store.answers().length, 0);
+    store.savePreferences({ ...store.preferences(), memory: "learn" });
+    planSave(store, field, undefined, request, undefined, posting)?.();
     assert.equal(store.posting(posting.id)?.employer, posting.employer);
     assert.equal(store.answers()[0]?.jobId, posting.id);
 });
@@ -99,14 +104,14 @@ test("a planned applicant answer is learned only after a real choice, scoped to 
         autocomplete: "",
     };
     const learn = (value: string) => learnSiteChanges(store, [{ field, value }], undefined, job);
-    store.savePreferences({ ...store.preferences(), learn: true });
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     assert.equal(learn("No").learned, 0);
     field.retention = { scope: "skip", lifetime: "30" };
     assert.equal(learn("No").learned, 0);
     field.retention = { scope: "job", lifetime: "30" };
-    store.savePreferences({ ...store.preferences(), learn: false });
+    store.savePreferences({ ...store.preferences(), memory: "reuse" });
     assert.equal(learn("No").learned, 0);
-    store.savePreferences({ ...store.preferences(), learn: true });
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     assert.equal(learn("Unknown").learned, 0);
     assert.equal(learn("No").learned, 1);
     assert.equal(learn("Yes").conflicts, 1);
@@ -119,7 +124,7 @@ test("a planned applicant answer is learned only after a real choice, scoped to 
 test("qualified experience stays out of the global total on read, learning and explicit save", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
-    store.savePreferences({ ...store.preferences(), learn: true });
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     const total: Field = { id: "years", label: "Years of experience", kind: "number", autocomplete: "", options: [] };
     const qualified = { ...total, help: "Only count full-time roles after graduation." };
     assert.equal(suggestField(qualified, undefined, undefined, {}, [], undefined, { yearsExperience: "7" }).value, "");
@@ -139,7 +144,7 @@ test("qualified experience stays out of the global total on read, learning and e
 test("skip suppresses even proposals on existing answers", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
-    store.savePreferences({ ...store.preferences(), learn: true });
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     const field: Field = {
         id: "a",
         kind: "text",

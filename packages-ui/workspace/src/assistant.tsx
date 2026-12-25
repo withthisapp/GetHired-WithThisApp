@@ -73,7 +73,7 @@ export default function ApplicationController({
         setTab(primary);
     }, [primary]);
     const shouldOpen = application.autoOpen && tracking.ready && !busy && !loading && !error && tab === "Job & resume";
-    const beginApplication = useEffectEvent(() => openApplication());
+    const beginApplication = useEffectEvent(() => openApplication(false, true));
     useEffect(() => {
         if (!shouldOpen) {
             return;

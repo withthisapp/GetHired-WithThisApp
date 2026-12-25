@@ -122,7 +122,7 @@ export function useJobContext(
             tab,
             url,
             signal: lifecycle.signal,
-            run: (request) => assistant.run(request),
+            run: (request, automaticJob) => assistant.run(request, automaticJob),
             linked: linked.current,
             applying: applying.current,
             paused: paused.current,

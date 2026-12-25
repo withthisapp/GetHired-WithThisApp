@@ -18,6 +18,7 @@ type Options = {
     controller?: AbortController;
     jobId?: string;
     revision?: number;
+    allowed?: (() => boolean) | undefined;
 };
 export type Ticket = {
     taskId: string;
@@ -30,6 +31,7 @@ interface Pending {
     info: TaskInfo;
     measurement: Measurement | undefined;
     priority: Options["priority"];
+    allowed: Options["allowed"];
     controller: AbortController;
     start: () => Promise<void>;
 }
@@ -88,11 +90,14 @@ export function createPool(
         }, blockedUntil - Date.now());
         changed();
     }
-    async function beforeRequest(signal: AbortSignal) {
+    async function beforeRequest(signal: AbortSignal, allowed?: () => boolean) {
         while (blockedUntil > Date.now()) {
             await delay(blockedUntil - Date.now(), undefined, { signal });
         }
         signal.throwIfAborted();
+        if (allowed && !allowed()) {
+            throw new AssistantError("Sol access changed. Review this step again.");
+        }
         beforeModelRequest?.();
     }
     function run<T>(options: Options, execute: (ticket: Ticket) => Promise<T>): Promise<T> {
@@ -136,7 +141,12 @@ export function createPool(
                 changed(info);
                 try {
                     signal.throwIfAborted();
-                    const value = await execute({ taskId: info.id, signal, beforeRequest, rateLimited });
+                    const value = await execute({
+                        taskId: info.id,
+                        signal,
+                        beforeRequest: (current) => beforeRequest(current, options.allowed),
+                        rateLimited,
+                    });
                     signal.throwIfAborted();
                     finish("completed");
                     resolve(value);
@@ -154,6 +164,7 @@ export function createPool(
                 measurement: measured.getStore(),
                 controller,
                 priority: options.priority,
+                allowed: options.allowed,
                 start: AsyncLocalStorage.bind(start),
             });
             signal.addEventListener("abort", abort, { once: true });
@@ -239,11 +250,11 @@ export function createPool(
             changed();
             queueMicrotask(dispatch);
         },
-        invalidate(revision: number, automatic: boolean) {
+        invalidate(revision: number) {
             for (const task of pending.values()) {
                 if (
                     (task.info.revision !== undefined && task.info.revision !== revision) ||
-                    (!automatic && task.priority === 2 && task.info.jobId)
+                    (task.allowed && !task.allowed())
                 ) {
                     task.controller.abort();
                 }

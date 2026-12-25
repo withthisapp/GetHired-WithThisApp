@@ -115,8 +115,7 @@ export function createDesktopWindow(profile: Session, devURL?: string, beforeMod
     const history = createTaskHistory(win, publishTasks, beforeModelRequest);
     const { pool, getUsage, record } = history;
     function invalidateTasks() {
-        const store = getCareer();
-        pool.invalidate(store.revision(), store.preferences().prepare);
+        pool.invalidate(getCareer().revision());
         publishTasks();
     }
     preparation = createPreparation(

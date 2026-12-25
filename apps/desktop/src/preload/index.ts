@@ -38,7 +38,7 @@ function subscribe<K extends keyof Events>(channel: K) {
 const bridge: DesktopBridge = {
     assistant: {
         track: (command) => invoke("assistant:track", command),
-        run: (request) => invoke("assistant:run", request),
+        run: (request, automaticJob) => invoke("assistant:run", request, automaticJob),
         cancel: () => void send("assistant:cancel"),
     },
     aiSettings: {

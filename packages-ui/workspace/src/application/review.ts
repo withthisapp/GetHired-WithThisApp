@@ -53,8 +53,8 @@ function memoryPlan(
             ? defaultScope
             : remember[field.id];
     const oldContact = proposed && proposed === policy.contact ? details?.[proposed] : undefined;
-    const scope = automatic && oldContact === value.trim() ? undefined : proposed;
-    const scopes = policy.memoryScopes.filter((s) => policy.canSave(s, value, job?.id, job));
+    const scope = !learn || (automatic && oldContact === value.trim()) ? undefined : proposed;
+    const scopes = learn ? policy.memoryScopes.filter((s) => policy.canSave(s, value, job?.id, job)) : [];
     const target =
         scope && scope !== policy.contact
             ? memoryTarget(field, answers, scope, job?.id, job, policy.mapping)

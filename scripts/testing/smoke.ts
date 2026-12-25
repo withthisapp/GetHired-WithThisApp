@@ -181,6 +181,23 @@ async function run(reopen: boolean) {
             assert.equal(await cityState(), 1);
             await changeForm('document.querySelector("#city").dispatchEvent(new Event("input"))');
             assert.equal(await cityState(), "review");
+            // A stale renderer cannot keep running after the applicant revokes Apply.
+            const access = await shell.evaluate(async () => {
+                const context = await window.assistant.run({ action: "detect" });
+                if (context.kind !== "context" || !context.automaticJobId) {
+                    throw new Error("Expected a verified automatic job");
+                }
+                const prefs = await window.career.preferences();
+                const scan = async (id?: string) => (await window.assistant.run({ action: "scan" }, id)).kind;
+                const job = context.automaticJobId;
+                const results = [await scan(job), await scan("0".repeat(64))];
+                for (const autonomy of ["prepare", "manual"] as const) {
+                    await window.career.savePreferences({ ...prefs, autonomy });
+                    results.push(await scan(job), await scan());
+                }
+                return results;
+            });
+            assert.deepEqual(access, ["fields", "error", "error", "fields", "error", "fields"]);
             return;
         }
         const shortcut = (key: string) =>

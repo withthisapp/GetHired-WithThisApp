@@ -48,6 +48,7 @@ interface Form {
     job: Pick<Posting, "title" | "description" | "employer"> | undefined;
     profile: CareerProfile;
     context: string;
+    additional?: boolean;
     details: Details;
     inspect(): Promise<Field[]>;
     write(field: Field, value: string, draft: boolean): Promise<boolean>;
@@ -169,10 +170,7 @@ export function formSession(
         if (!value || redact(value) !== value || /https?:\/\/|www\./i.test(value)) {
             return;
         }
-        if (
-            a.source === "narrative" &&
-            (!job || (!details.additional && /^additional information$/i.test(field.label)))
-        ) {
+        if (a.source === "narrative" && (!job || (!form.additional && field.purpose === "additional"))) {
             return;
         }
         return permit(value);

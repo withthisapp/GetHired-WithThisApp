@@ -5,6 +5,7 @@
  * @description Review Test
  */
 
+import { solPermissions, defaults } from "@get-hired/career-profile";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { quickAnswers } from "../src/application/quick-answers.ts";
@@ -73,7 +74,7 @@ test("combined sponsorship memory offers a country choice without authorizing a 
                 step: "form",
                 add: [],
                 fields: [{ id: "visa", kind: "select", label, autocomplete: "", options: [], custom: true }],
-                settings: { reuse: true },
+                settings: solPermissions({ ...defaults, memory: "reuse" }),
             },
             draft,
             [],
@@ -93,7 +94,7 @@ test("quick answers and the panel agree on retention, including skip and use onc
         const scan: Scan = {
             kind: "fields",
             add: [],
-            settings: { learn: true },
+            settings: solPermissions({ ...defaults, memory: "learn" }),
             memoryJob: { id: "job", employer: "Example" },
             fields: [
                 {
@@ -144,7 +145,7 @@ test("an approved manual match shown in preview is dispatched exactly once witho
         kind: "fields",
         add: [],
         token: "scan",
-        settings: { reuse: true },
+        settings: solPermissions({ ...defaults, memory: "reuse" }),
         fields: [
             {
                 id: "q",

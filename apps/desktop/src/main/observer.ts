@@ -30,7 +30,7 @@ export function observePages(
     active: () => WebContents | undefined,
     loaded: () => Loaded[],
     publish: (contents: WebContents, url: string, page: Snapshot) => void,
-    stable: (posting: Posting) => boolean,
+    stable: (posting: Posting, page: WebContents) => boolean,
     changed: () => void,
     canSample: () => boolean,
     recordEdit?: (edit: { record: string; question: string; answer: string }) => void,
@@ -97,7 +97,7 @@ export function observePages(
                     !entry.attempted.has(post.id) &&
                     entry.attempted.size < 3 &&
                     loaded().some((item) => item.contents === contents && item.tab === tab) &&
-                    stable(post)
+                    stable(post, contents)
                 ) {
                     entry.attempted.add(post.id);
                 }

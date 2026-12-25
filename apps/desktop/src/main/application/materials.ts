@@ -15,21 +15,13 @@ import { restorableURL } from "@get-hired/browser-navigation/url";
 import { detect, identify } from "../postings.ts";
 
 type Store = ReturnType<typeof openCareerStore>;
-type PreparationRequest = Extract<Request, { action: "analyze" }> | { action: "refresh" | "prepare"; jobId: string };
+type PreparationRequest = Extract<Request, { action: "analyze" }> | { action: "refresh"; jobId: string };
 
 export async function preparationTarget(
     request: PreparationRequest,
-    {
-        page,
-        store,
-        automatic,
-        host,
-    }: { page: WebContents; store: Pick<Store, "posting">; automatic(): boolean; host: string },
+    { page, store, host }: { page: WebContents; store: Pick<Store, "posting">; host: string },
 ): Promise<Posting> {
     const posting = request.action === "refresh" ? store.posting(request.jobId) : await detect(page);
-    if (request.action === "prepare" && (!automatic() || !posting || posting.id !== request.jobId)) {
-        throw new AssistantError(stale);
-    }
     const description = request.action === "analyze" ? redact(request.text).slice(0, 16000) : posting?.description;
     if (description === undefined) {
         throw new AssistantError(stale);
@@ -51,7 +43,7 @@ export async function preparationTarget(
 
 export function materials(
     job: Application | undefined,
-    store: Pick<Store, "revision" | "preferences" | "documentMemory">,
+    store: Pick<Store, "revision" | "preferences" | "writingPreferences">,
     snapshot: () => CareerProfile,
     check: () => void,
 ): Result {
@@ -65,11 +57,8 @@ export function materials(
         report: job.report,
         materials: {
             ...job,
-            letter:
-                job.letter?.context === redact(store.preferences().answerContext?.trim() ?? "")
-                    ? job.letter
-                    : undefined,
-            styles: store.documentMemory({ ...job, title: job.report.title }, false, true).preferences,
+            letter: job.letter?.context === redact(store.preferences().writing) ? job.letter : undefined,
+            styles: store.writingPreferences({ ...job, title: job.report.title }),
             history: applicationHistory(currentProfile, job),
             skills: currentProfile.tags.filter((t) => job.report.selection.skills.includes(t.id)).map((t) => t.name),
         },

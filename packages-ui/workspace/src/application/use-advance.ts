@@ -37,7 +37,7 @@ export function useAdvance({
     const current = useEffectEvent(() => fresh);
     const afterScan = useRef<(() => void) | undefined>(undefined);
     const advance = useEffectEvent(async (id: string) => {
-        const meter = measureAutofill(assistant, application.autofillStats);
+        const meter = measureAutofill(assistant, application.autofillStats, session?.automaticJob);
         const result = await meter.run({ action: "next", id }).catch(() => undefined);
         application.recordAdvance(meter.snapshot());
         return result;

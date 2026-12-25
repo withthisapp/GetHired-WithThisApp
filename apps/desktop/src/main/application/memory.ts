@@ -129,7 +129,7 @@ export function learnSiteChanges(
         conflicts = 0,
         learnedDetails = false,
         changedDetails = false;
-    if (entries.length && store.preferences().learn) {
+    if (entries.length && store.permissions().learn) {
         const details = store.readDetails();
         for (const { field, value, origin } of entries) {
             const answers = store.answers();
@@ -208,6 +208,12 @@ export function planSave(
     if (!remember && !rule) {
         return;
     }
+    function checkLearning() {
+        if (!store.permissions().learn) {
+            throw new AssistantError("Learning is off. Fill this answer without saving.");
+        }
+    }
+    checkLearning();
     const policy = fieldPolicy(field, mapping);
     if (rule) {
         const next = () => {
@@ -218,7 +224,7 @@ export function planSave(
                 !authorize({
                     action: "learn_rule",
                     confirmed: !!request.confirmed,
-                    enabled: !!store.preferences().learn,
+                    enabled: !!store.permissions().learn,
                     reserved: !!savedForField(field, store.answers(), job.id, mapping, job),
                     job: job.id,
                     boundJob,
@@ -274,6 +280,7 @@ export function planSave(
         throw new AssistantError("Check the saved answer before replacing it.");
     }
     return () => {
+        checkLearning();
         if (contact) {
             if (!canReplaceContact()) {
                 throw new AssistantError(stale);

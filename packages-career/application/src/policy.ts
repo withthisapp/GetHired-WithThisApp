@@ -5,9 +5,32 @@
  * @description Policy
  */
 
+import { mayApply, type SolPermissions } from "@get-hired/career-profile";
+import { letterField } from "./fields.ts";
 import type { ApplicationFact } from "@get-hired/career-profile/answers";
 import type { Field, Mapping, Remember } from "./fields.ts";
 import { dependent, fieldPolicy, savedForField, answerFact, savedValue, type MemoryJob } from "./memory.ts";
+
+// Optional letter controls can coexist with Next. Keep the step open for review.
+export function mayAdvance(
+    access: SolPermissions | undefined,
+    step: {
+        next?: string;
+        blocked?: boolean;
+        final?: boolean;
+        frame?: string;
+        platform?: string;
+        fields: Field[];
+    },
+) {
+    return (
+        !!step.next &&
+        !step.blocked &&
+        !step.final &&
+        mayApply(access, !!step.platform, step.frame) &&
+        !(access?.letter === "preview" && step.fields.some(letterField))
+    );
+}
 
 // Both the batch writer and Sol must resolve a fresh, scoped record. A
 // reference is evidence of a selection, not authority to supply a value.
@@ -100,7 +123,7 @@ type Effect =
           action: "document";
           enabled: boolean;
           boundJob: string | undefined;
-          job: string | undefined;
+          job: string;
           expected: string;
           live: string | undefined;
       };
@@ -149,7 +172,8 @@ export function authorize(input: FieldAction | Effect) {
         case "document":
             return (
                 input.enabled &&
-                (!input.boundJob || input.job === input.boundJob) &&
+                !!input.boundJob &&
+                input.job === input.boundJob &&
                 !!input.expected &&
                 input.live === input.expected
             );

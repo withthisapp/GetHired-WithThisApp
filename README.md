@@ -182,7 +182,7 @@ count toward requests. Check your OpenAI account for actual charges.
 ## Application assistant
 
 Open a supported application in the active browser tab. Get Hired checks
-the form and starts work when it can verify the job. The small indicator
+the form and, in Apply mode, starts work when it can verify the job. The small indicator
 above the site shows progress and the remaining questions. It runs in a
 separate desktop view, so the site keeps its full width. Application
 dialogs take priority over the posting behind them.
@@ -214,19 +214,17 @@ dialogs take priority over the posting behind them.
   save answers and files immediately. Model requests can incur charges.
   Only you can submit the application.
 
-**Fill applications when I open a job** is on by default. Turn it off in
-**Career profile → Resume preferences** and save to keep it off. The
-independent form settings still apply. On Workday, Greenhouse, Lever and
-Ashby, the combined setting can follow a verified application link for
-the same job and advance completed numbered steps. Going back leaves the
-posting open. Previously applied jobs, missing job context, embedded forms
-and ambiguous links can require manual review.
+Choose how Sol starts in **Career profile → Sol preferences**. The default
+**Apply** mode can follow verified links for the same job on Workday,
+Greenhouse, Lever and Ashby. Going back leaves the posting open.
+Previously applied jobs, missing job context, embedded forms and
+ambiguous links can require manual review.
 
 Get Hired works from empty controls on the current step. It can fill contact
 details while preparing a tailored resume for an empty PDF input. A
 dedicated cover letter text area or PDF input can trigger a letter based
-on the job, current resume, target instructions and confirmed experience. **Draft for review** keeps it off the site
-until you approve it. **Skip** leaves the letter to you. Sol interprets the
+on the job, current resume, target instructions and confirmed experience. **Draft for review** keeps it off the site and pauses automatic navigation
+until you approve it or continue manually. **Skip** leaves the letter to you. Sol interprets the
 public label, instructions and format of each eligible control in any language.
 The app requires a single matching empty control and checks authorization
 and live identity again before delivery. Required questions take priority.
@@ -247,7 +245,7 @@ On other sites, open **Assistant** and choose **Review form** or
 **Job & resume** manually. **Applied** reflects a confirmation on the
 page. Verify it on the site.
 
-For a manual start, choose **Start autofill** to use your saved settings.
+For a manual start, choose **Start autofill** to fill fields without documents.
 **Fill and attach PDFs** authorizes resume and cover letter handling for
 one application without changing the saved settings. Letter review and
 skip choices still apply.
@@ -386,11 +384,11 @@ materials do not establish a submission history.
 Open **Background tasks** in the sidebar to see running and queued work,
 recent results and request counts. The tab icons indicate waiting, running,
 completed or failed preparation. A restored tab waits until you open it.
-The reader samples each loaded supported page independently, skips sign-in
+The reader samples authorized tabs independently, skips sign-in
 popup stacks and requires two matching observations before enqueuing a job.
 It considers up to three distinct postings per page navigation.
 
-Once captured, a job can finish after you change screens or close its tab.
+With background preparation enabled, a captured job can finish after you change screens or close its tab.
 The same host and normalized job text share a single preparation per profile
 revision. Identical questions on the same job also share work. Form edits
 and field matching remain bound to the visible page. Page changes stop them.
@@ -435,7 +433,7 @@ location. Confirm the choice before filling that field.
 ### Automatic answers
 
 In **My details → Automatic answers**, set only the answers you want to
-reuse. Automatic reuse must also be on in Resume preferences. These rules
+reuse. Choose **Reuse only** or **Learn and reuse** in Sol preferences. These rules
 are stored in the local details record without additional encryption.
 Review profile matches in application details before submitting.
 
@@ -473,13 +471,10 @@ the Yes or No answer. Setting one limit leaves the other unchanged.
 - **Voluntary disclosures** start blank. Enter an exact answer to share
   it with matching supported fields. Clear the answer to stop sharing.
   Consent, certifications and restrictive agreements stay manual.
-- **Sol writing** uses application settings by default. Combined mode and
-  the one-job PDF shortcut include a requested cover letter. Other modes
-  skip it by default. You can choose **Skip**, **Draft for review** or
-  **Fill text or attach PDF** independently of resume upload. A single
-  dedicated empty input is required. Review a new draft when the job or
-  writing preferences change. Optional additional information stays off
-  until enabled.
+- Under **Sol preferences**, choose **Skip**, **Draft for review** or
+  **Fill text or attach PDF** for a requested letter. Delivery requires
+  document access for the job. Review applies to the exact draft and target.
+  **Optional answers** controls additional information boxes separately.
 
 For a prepared job, Sol can check public eligibility, compensation,
 employer and workplace questions in batches of eight. This sends the
@@ -682,30 +677,28 @@ into the form and reuses its resume and cached answers when possible.
 **View resume** opens the preview and export controls. In manual mode,
 check the selected job in application details and choose **Start autofill**.
 
-**Career profile → Resume preferences → More options** contains independent
-settings. Learning and reuse default to on. Individual start, upload and
-navigation switches default to off. The default combined mode allows all
-three for recognized jobs on the four boards. Turning it off leaves those
-independent settings in effect.
+Automatic filling requires Apply mode and a verified job in the active
+tab. Generic forms require a manual start. Sites may save answers and
+files immediately. Model requests can incur charges.
 
-- Start autofill when the active tab recognizes a Workday, Greenhouse,
-  Lever or Ashby application. This can start paid model requests. Generic
-  forms still require a manual start.
-- Attach the generated PDF to a single empty resume input accepting PDF.
-  Without a selected job the assistant uses a new resume from the profile
-  and current defaults. A failed job analysis does not upload a substitute.
-- Continue after a two-second pause on a clearly numbered intermediate step
-  with a single supported next button. Empty optional profile links such as
-  a portfolio URL can be skipped. Workday can also skip a blank optional
-  second address line or phone extension. Pending edits, invalid controls and other
-  unanswered fields prevent automatic navigation. Review, ambiguous and
-  submit controls require manual action.
-- Save supported site edits and missing details locally, including job-specific personal answers.
-- Reuse matching saved answers that do not require confirmation.
+- A PDF requires a single eligible empty input, a tracked job and a
+  current resume version. Failed analysis never uploads a substitute.
+- Only an automatic Apply session can continue after a two-second pause
+  on a clearly numbered intermediate step with a single supported next
+  button. Pending edits, invalid controls and unresolved required fields
+  prevent navigation. Review, ambiguous and submit controls stay manual.
 
-**Context for Sol answers** adds tone and emphasis to draft requests.
-Keep personal information out of this setting. The answer cache accounts
-for changes to this context and the field character limit.
+Choose **Memory** in **Sol preferences**. **Learn and reuse** is the default.
+**Learn only** records eligible answers and writing edits without applying
+previous memories. **Reuse only** lets Sol use eligible saved answers,
+rules and writing preferences without learning new ones. **Off** disables
+both and keeps existing records. You can still manage saved records
+yourself. Application tracking and your career profile remain separate.
+
+**Writing preferences** adds tone and emphasis to drafts. Keep personal
+information out of this setting. Instructions cannot grant tool access.
+The answer cache accounts for changes to these instructions and the field
+character limit.
 
 Autofill follows recognized steps in the same tab
 on the same origin for this job, considering up to 100 fields per run.

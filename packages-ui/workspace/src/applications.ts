@@ -94,6 +94,7 @@ export function useApplications(
             opening.current = undefined;
         }
     }, [kind, id, origin, tab, intent, login, opening]);
+    const manual = fromPosting && !intent.automatic;
     const automaticJob = !!id && context.automaticJobId === id && tab !== undefined && !paused.current.has(tab);
     const label = toolbarLabel(kind, preparing, !!context.materials && !!context.posting, !!error, !!context.posting);
     return {
@@ -110,7 +111,7 @@ export function useApplications(
         accept,
         detach,
         form,
-        fromPosting,
+        fromPosting: manual,
         // The launch guard flips immediately. Keep the controller that owns the pending request mounted.
         openingPosting: kind === "ordinary" && path !== undefined && path.replace(/\/$/, "") === intent?.path,
         autoOpen:
@@ -121,9 +122,9 @@ export function useApplications(
             !error &&
             opened.current.get(tab) !== id,
         paused: tab !== undefined && paused.current.has(tab),
-        autoFillJob: !!id && context.automaticJobId === id && form,
-        documents: !!(fromPosting && intent.documents),
-        async openApplication(documents = false) {
+        autoFillJob: !manual && !!id && context.automaticJobId === id && form,
+        documents: !!(manual && intent.documents),
+        async openApplication(documents = false, automatic = false) {
             if (!context.posting || !context.entry || !page || tab === undefined || !origin || tracking.duplicate) {
                 return;
             }
@@ -132,12 +133,16 @@ export function useApplications(
                 origin,
                 jobId: context.posting.id,
                 documents,
+                automatic,
                 path: new URL(page.url).pathname.replace(/\/$/, ""),
             };
             opened.current.set(tab, target.jobId);
             opening.current = target;
             paused.current.delete(tab);
-            const result = await assistant.run({ action: "open", jobId: target.jobId });
+            const result = await assistant.run(
+                { action: "open", jobId: target.jobId },
+                automatic ? target.jobId : undefined,
+            );
             if (result.kind !== "progress" && opening.current === target) {
                 opening.current = undefined;
             }

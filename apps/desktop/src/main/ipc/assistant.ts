@@ -59,8 +59,8 @@ export function assistantRoutes(
     return {
         requests: {
             "assistant:track": assistant.track,
-            "assistant:run": async (request) => {
-                const { result, ...usage } = await pool.measure(() => assistant.run(request));
+            "assistant:run": async (request, automaticJob) => {
+                const { result, ...usage } = await pool.measure(() => assistant.run(request, automaticJob));
                 return usage.requests ? { ...result, ...usage } : result;
             },
         },

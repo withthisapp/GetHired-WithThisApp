@@ -130,7 +130,7 @@ export interface Field {
     appendable?: boolean | undefined;
     issue?: string | undefined;
     questionnaire?: boolean;
-    purpose?: "resume" | "letter" | "other" | "manual";
+    purpose?: "resume" | "letter" | "additional" | "other" | "manual";
     accept?: string;
     characterBound?: number;
     pdf?: boolean;

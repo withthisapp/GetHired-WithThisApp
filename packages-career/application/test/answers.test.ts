@@ -420,6 +420,8 @@ test("authorization rejects a fabricated batch value, a stale upload and a final
         live: "pdf",
     };
     assert.ok(authorize(document));
+    assert.ok(!authorize({ ...document, enabled: false }));
+    assert.ok(!authorize({ ...document, boundJob: undefined }));
     assert.ok(!authorize({ ...document, job: "b" }));
     assert.ok(!authorize({ ...document, live: "other" }));
     const move = {

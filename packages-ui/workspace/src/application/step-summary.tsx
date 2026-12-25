@@ -68,7 +68,6 @@ export function StepSummary({
     const empty = job && emptyResume(job);
     const { fields, required, ready, title, detail, done, expected, working } = status.state;
     const adding = scan?.add ?? [];
-    const settings = scan?.settings;
     const complete = scan?.completed ?? 0;
     const compact = form && !!scan?.platform;
     const total = complete + fields.length;
@@ -126,7 +125,7 @@ export function StepSummary({
                     {!session &&
                         !status.starting &&
                         !autofilling &&
-                        (!!fields.length || !!adding.length || (!!resume && (settings?.upload || jobId))) && (
+                        (!!fields.length || !!adding.length || (!!resume && jobId)) && (
                             <>
                                 <div className="ga-start">
                                     <SudoButton
@@ -214,29 +213,27 @@ export function StepSummary({
                             </span>
                         )}
                     </div>
-                    {resume && (settings?.upload || status.documents) && !(session && working) && (
+                    {resume && job && status.documents && !(session && working) && (
                         <button
                             type="button"
                             className="ga-link"
-                            disabled={busy || loading || !fresh || (!!jobId && !job)}
+                            disabled={busy || loading || !fresh}
                             onClick={() => {
                                 warn("");
                                 void run({
                                     action: "upload",
                                     id: resume,
-                                    jobId: job?.id,
+                                    jobId: job.id,
                                     documents: status.documents,
-                                    profile: !job || empty ? true : undefined,
-                                    version: job && versionKey(job.report.selection),
+                                    profile: empty ? true : undefined,
+                                    version: versionKey(job.report.selection),
                                 });
                             }}
                         >
-                            {job && !empty ? "Attach tailored resume PDF" : "Attach profile resume PDF"}
+                            {!empty ? "Attach tailored resume PDF" : "Attach profile resume PDF"}
                         </button>
                     )}
-                    {scan?.resume && !settings?.upload && !status.documents && !canAttach && (
-                        <small>Attach your resume on the site.</small>
-                    )}
+                    {scan?.resume && !status.documents && !canAttach && <small>Attach your resume on the site.</small>}
                     {!!progress && !working && !ready && <small>{progress}</small>}
                     {(stats || !!sources.length || !!log.length) && (
                         <details>

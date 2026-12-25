@@ -11,6 +11,7 @@ import type { TaskState } from "@get-hired/browser-core";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { Pool } from "./pool.ts";
 import { observePages } from "./observer.ts";
+import { mayPrepare } from "@get-hired/career-profile";
 import { createApplicationWork } from "./application/work.ts";
 
 export function createPreparation(
@@ -40,13 +41,15 @@ export function createPreparation(
                 return [];
             }
             try {
-                return career().preferences().prepare ? pages : [];
+                const access = career().permissions();
+                const foreground = activePage();
+                return pages.filter(({ contents }) => mayPrepare(access, foreground === contents));
             } catch {
                 return [];
             }
         },
         publish,
-        (post) => {
+        (post, page) => {
             if (dismissed.has(post.id)) {
                 return true;
             }
@@ -55,7 +58,8 @@ export function createPreparation(
             if (store.posting(post.id)) {
                 return true;
             }
-            void prepare(post, true).catch(() => {});
+            const source = page.id;
+            void prepare(post, () => mayPrepare(store.permissions(), activePage()?.id === source)).catch(() => {});
             return true;
         },
         () => {

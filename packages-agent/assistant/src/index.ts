@@ -5,13 +5,13 @@
  * @description Index
  */
 
+import type { SolPermissions } from "@get-hired/career-profile";
 import type { ModelCall, ModelUsage } from "@get-hired/agent-settings";
 import type { RuleInput, TrackerCommand, TrackerResult } from "@get-hired/career-application";
 import type {
     AddRow,
     Field,
     HistoryEntry,
-    HistoryKind,
     JobSummary,
     Mapping,
     MemoryJob,
@@ -30,8 +30,7 @@ export type FlowAction =
     | "wait_for_login"
     | "wait_for_user"
     | "ready_to_submit";
-export const applicationTools = ["questions", "history", "resume", "letter"] as const;
-export type ApplicationTool = (typeof applicationTools)[number];
+export type ApplicationTool = Extract<Request, { action: "plan" }>["tools"][number];
 export type FlowPlan = {
     tool?: ApplicationTool | undefined;
     kind: "plan";
@@ -49,58 +48,7 @@ export type MemoryOptions = {
     replace?: string | undefined;
     lifetime?: import("@get-hired/career-profile/answers").Lifetime | undefined;
 };
-export type Request =
-    | { action: "plan"; tools: ApplicationTool[]; documents?: boolean | undefined; token: string; job: boolean }
-    | { action: "open"; jobId: string }
-    | { action: "detect"; version?: number }
-    | { action: "prepare" | "refresh" | "load" | "forget"; jobId: string }
-    | { action: "scan" | "job" }
-    | { action: "add"; id: string; section: HistoryKind; count: number; jobId?: string | undefined }
-    | { action: "forgetStyle"; jobId: string; version: string }
-    | { action: "exportLetter"; jobId: string; expected: string }
-    | { action: "composeLetter"; jobId: string; regenerate?: boolean | undefined }
-    | { action: "editLetter"; jobId: string; expected: string; text: string }
-    | {
-          action: "letter";
-          preview?: true | undefined;
-          documents?: boolean | undefined;
-          jobId: string;
-          id: string;
-          reviewed?: string | undefined;
-      }
-    | {
-          action: "upload";
-          documents?: boolean | undefined;
-          id: string;
-          jobId?: string | undefined;
-          profile?: true | undefined;
-          version?: string | undefined;
-      }
-    | { action: "reveal"; id: string }
-    | { action: "choices"; ids: string[] }
-    | { action: "next"; id: string }
-    | {
-          action: "batch";
-          adaptive?: true | undefined;
-          jobId?: string | undefined;
-          values: {
-              id: string;
-              value: string;
-              resolveOption?: true | undefined;
-              profile?: true | undefined;
-              memory?: string | undefined;
-          }[];
-      }
-    | { action: "solve"; token: string; ids: string[]; jobId?: string | undefined }
-    | { action: "match"; ids: string[]; jobId?: string | undefined }
-    | {
-          action: "analyze";
-          text: string;
-          source?: Pick<Posting, "host" | "title" | "employer" | "url" | "location"> | undefined;
-      }
-    | { action: "draft"; id: string; jobId?: string | undefined }
-    | { action: "option"; id: string; preferred?: string | undefined }
-    | ({ action: "fill"; id: string; value: string; confirmed?: true | undefined } & MemoryOptions);
+export type Request = import("./application/requests.ts").AssistantRequest;
 export type FileReceipt = "selected" | "confirmed" | "review";
 export type Result =
     | FlowPlan
@@ -110,7 +58,6 @@ export type Result =
           automaticJobId?: string | undefined;
           posting?: Posting | undefined;
           jobs: JobSummary[];
-          automatic: boolean;
           revision: number;
       }
     | { kind: "expired"; posting: Posting }
@@ -140,14 +87,7 @@ export type Result =
           conflicts?: number;
           learnedDetails?: boolean;
           changedDetails?: boolean;
-          settings?: {
-              learn?: boolean;
-              applyOnOpen?: boolean;
-              autoStart?: boolean;
-              autoNext?: boolean;
-              upload?: boolean;
-              reuse?: boolean;
-          };
+          settings?: SolPermissions;
       }
     | { kind: "exported"; saved: boolean }
     | { kind: "drafted" }
@@ -181,7 +121,10 @@ export type Result =
     | { kind: "error"; message: string };
 export interface AssistantAPI {
     track(command: TrackerCommand): Promise<TrackerResult>;
-    run(request: Request): Promise<Result & { requests?: number; usage?: ModelUsage; calls?: ModelCall[] }>;
+    run(
+        request: Request,
+        automaticJob?: string,
+    ): Promise<Result & { requests?: number; usage?: ModelUsage; calls?: ModelCall[] }>;
     cancel(): void;
 }
 

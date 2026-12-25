@@ -5,6 +5,7 @@
  * @description Form
  */
 
+import { documentAccess } from "@get-hired/career-profile";
 import { LetterEditor } from "./letter.tsx";
 import { useState } from "react";
 import { SudoButton } from "@sudoui-react/button/styled";
@@ -37,7 +38,7 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
     const edited = compact ? reviewItems.edited.filter((item) => item.field.required) : reviewItems.edited;
     const letter = job?.letter;
     const { slot } = status.state;
-    const showLetter = (details?.letter || status.documents) && details?.letter !== "skip";
+    const showLetter = documentAccess(settings, status.documents).letter !== "skip";
     const required = fields.filter((f) => f.required).length;
     const remaining = shown.filter(({ field }) => !letter || !showLetter || field !== slot);
     const priority = remaining.filter(({ field }) => field.required || field.unverified);
@@ -169,7 +170,7 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
                 loading={loading}
                 autofilling={autofilling}
                 run={run}
-                skipLetter={details?.letter === "skip"}
+                skipLetter={!showLetter}
                 profileReady={answers.ready && !!details && !answers.error}
                 profileError={answers.error || (details === null ? "Could not load contact details." : "")}
             />

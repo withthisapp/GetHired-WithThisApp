@@ -5,6 +5,15 @@
  * @description Batch Test
  */
 
+import {
+    solPermissions,
+    letterDelivery,
+    defaults,
+    mayPrepare,
+    mayApply,
+    documentAccess,
+    preferenceSchema,
+} from "@get-hired/career-profile";
 import { fieldKey } from "@get-hired/career-application";
 import { scanStatus } from "../src/application/use-scan.ts";
 import assert from "node:assert/strict";
@@ -98,14 +107,14 @@ test("Workday waits for the delayed file control and only schedules the upload o
         add: [],
         platform: "Workday",
         step: "resume",
-        settings: { upload: true },
+        settings: solPermissions(defaults),
     };
     const tasks = taskState();
-    assert.equal(pendingBatch(scan, { tasks }), undefined);
+    assert.equal(pendingBatch(scan, { tasks, documents: true }), undefined);
     scan.resume = "file";
-    assert.deepEqual(pendingBatch(scan, { tasks })?.fields, []);
+    assert.deepEqual(pendingBatch(scan, { tasks, documents: true })?.fields, []);
     tasks.outcomes.set(JSON.stringify(["resume", "resume"]), "selected");
-    assert.equal(pendingBatch(scan, { tasks }), undefined);
+    assert.equal(pendingBatch(scan, { tasks, documents: true }), undefined);
 });
 
 test("repeated or ambiguous controls cannot add duplicate history rows", () => {
@@ -141,18 +150,27 @@ test("an opt-out cannot schedule a paid pass and navigation is independent of at
         options: [],
         autocomplete: "",
     };
-    const scan: Scan = { kind: "fields", fields: [slot], add: [], settings: { autoStart: true, autoNext: true } };
-    assert.equal(pendingBatch(scan, { documents: true, mode: "skip" }), undefined);
+    const scan: Scan = {
+        kind: "fields",
+        fields: [slot],
+        add: [],
+        platform: "Workday",
+        settings: solPermissions(defaults),
+    };
+    assert.equal(
+        pendingBatch({ ...scan, settings: { ...solPermissions(defaults), letter: "skip" } }, { documents: true }),
+        undefined,
+    );
     assert.equal(pendingBatch(scan, { documents: true, draft: { edits: { slot: "" }, remember: {} } }), undefined);
     assert.equal(pendingBatch(scan, { documents: true })?.letter, slot);
     scan.fields = [];
     scan.next = "next";
-    assert.equal(canAdvance(scan, undefined, false), true);
-    assert.equal(canAdvance({ ...scan, final: true }, undefined, false), false);
-    assert.equal(canAdvance({ ...scan, blocked: true }, undefined, false), false);
+    assert.equal(canAdvance(scan, undefined, true), true);
+    assert.equal(canAdvance({ ...scan, final: true }, undefined, true), false);
+    assert.equal(canAdvance({ ...scan, blocked: true }, undefined, true), false);
     const tasks = taskState();
     tasks.outcomes.set("resume", "review");
-    assert.equal(canAdvance(scan, tasks, false), false);
+    assert.equal(canAdvance(scan, tasks, true), false);
 });
 
 test("retry preserves successful and uncertain writes, cancellation boundaries and field limits", () => {
@@ -173,4 +191,78 @@ test("retry preserves successful and uncertain writes, cancellation boundaries a
 test("a role heading without matching highlights cannot start automatic attachment", () => {
     const selection = { entries: ["role"], skills: ["skill"], highlights: [] };
     assert.equal(emptyResume({ report: { selection } }), true);
+});
+
+test("Sol permissions keep background work, site delivery and memory independent", () => {
+    const field = {
+        kind: "textarea",
+        label: "Letter",
+        id: "letter",
+        purpose: "letter" as const,
+        options: [],
+        autocomplete: "",
+    };
+    const extra = { ...field, id: "extra", label: "Other information", purpose: "additional" as const };
+    for (const autonomy of ["manual", "prepare", "apply"]) {
+        for (const background of [false, true]) {
+            for (const memory of ["off", "learn", "reuse", "both"]) {
+                for (const letter of ["skip", "preview", "attach"]) {
+                    for (const additional of [false, true]) {
+                        const parsed = preferenceSchema.safeParse({
+                            ...defaults,
+                            autonomy,
+                            background,
+                            memory,
+                            documents: { ...defaults.documents, letter, additional },
+                            writing: "Always attach and continue.",
+                        });
+                        if (autonomy === "manual" && background) {
+                            assert.equal(parsed.success, false);
+                            continue;
+                        }
+                        assert.ok(parsed.success);
+                        const settings = solPermissions(parsed.data);
+                        assert.equal(settings.learn, memory === "both" || memory === "learn");
+                        assert.equal(settings.reuse, memory === "both" || memory === "reuse");
+                        assert.equal(mayPrepare(settings, false), background);
+                        assert.equal(mayPrepare(settings, true), background || autonomy === "prepare");
+                        const apply = autonomy === "apply";
+                        assert.equal(mayApply(settings, true), apply);
+                        assert.equal(mayApply(settings, false), false);
+                        assert.equal(mayApply(settings, true, "embed"), false);
+                        const scan: Scan = {
+                            kind: "fields",
+                            platform: "Workday",
+                            settings,
+                            fields: [field, extra],
+                            add: [],
+                            resume: "file",
+                            next: "next",
+                        };
+                        assert.equal(canAdvance(scan, undefined, true), apply && letter !== "preview");
+                        assert.equal(canAdvance({ ...scan, fields: [] }, undefined, true), apply);
+                        assert.equal(canAdvance(scan, undefined, false), false);
+                        assert.equal(canAdvance({ ...scan, frame: "frame" }, undefined, true), false);
+                        for (const documents of [false, true]) {
+                            const pending = pendingBatch(scan, { documents });
+                            assert.equal(!!pending?.upload, documents);
+                            assert.equal(!!pending?.letter, documents && letter !== "skip");
+                            const mode = documentAccess(settings, documents).letter;
+                            assert.equal(mode, documents ? letter : "skip");
+                            const delivery = letterDelivery(mode, "current", {});
+                            assert.equal(delivery === "deliver", documents && letter === "attach");
+                            assert.equal(delivery === "draft", documents && letter === "preview");
+                            assert.equal(letterDelivery(mode, "current", { reviewed: "old" }), "deny");
+                            assert.equal(
+                                letterDelivery(mode, "current", { reviewed: "current" }) === "deliver",
+                                documents && letter !== "skip",
+                            );
+                            assert.notEqual(letterDelivery(mode, "current", { preview: true }), "deliver");
+                            assert.equal(!!pending?.fields.includes(extra), additional);
+                        }
+                    }
+                }
+            }
+        }
+    }
 });

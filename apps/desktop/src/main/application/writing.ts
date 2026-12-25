@@ -305,7 +305,7 @@ export function fieldTools(
                         field: live,
                         value: value.value,
                         expected: rule?.value,
-                        reuse: !!store.preferences().reuse,
+                        reuse: !!store.permissions().reuse,
                         reserved: !!savedForField(live, store.answers(), job?.id, known.get(live.id), job),
                     });
                     if (permitted && (await write(live, permitted))) {
@@ -373,7 +373,7 @@ export function fieldTools(
                                 offered.details === JSON.stringify(store.readDetails());
                             let resolved;
                             if (value.memory) {
-                                if (!store.preferences().reuse) {
+                                if (!store.permissions().reuse) {
                                     return false;
                                 }
                                 resolved = authorize({
@@ -408,7 +408,7 @@ export function fieldTools(
                             if (!resolved || resolved !== answer || !(await write(field, resolved))) {
                                 return false;
                             }
-                            if (saved && store.preferences().learn) {
+                            if (saved && store.permissions().learn) {
                                 const convert = typeof policy.mapping === "object" && policy.mapping.convert;
                                 memory.reused(field, step, context?.id, {
                                     answerId: saved.id,

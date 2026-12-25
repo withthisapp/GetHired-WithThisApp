@@ -27,7 +27,8 @@ import type { Pool } from "./pool.ts";
 import type { Preparation } from "./preparation.ts";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { BrowserWindow, WebContents } from "electron";
-import { supported } from "./postings.ts";
+import { applicationSite } from "./postings.ts";
+import { mayApply } from "@get-hired/career-profile";
 
 export function createAssistant(
     active: () => WebContents | undefined,
@@ -49,7 +50,7 @@ export function createAssistant(
         pending = undefined;
     }
 
-    async function run(raw: unknown): Promise<Result> {
+    async function run(raw: unknown, automaticJob?: string): Promise<Result> {
         const local = applicationRequest.safeParse(raw);
         const parsed = local.success ? local : requestSchema.safeParse(raw);
         const page = active();
@@ -57,6 +58,12 @@ export function createAssistant(
             return { kind: "error", message: stale };
         }
         const request = parsed.data;
+        if (
+            (request.action === "next" && !automaticJob) ||
+            (automaticJob !== undefined && request.action === "letter" && request.reviewed)
+        ) {
+            return { kind: "error", message: stale };
+        }
         const url = page.getURL();
         const controller = new AbortController();
         let revision: number | undefined;
@@ -65,15 +72,36 @@ export function createAssistant(
             revision = profile.revision;
             return profile;
         }
+        const current = () =>
+            !controller.signal.aborted &&
+            active() === page &&
+            !page.isDestroyed() &&
+            page.getURL() === url &&
+            !page.isLoadingMainFrame();
+        const allowed =
+            automaticJob === undefined
+                ? undefined
+                : () => {
+                      if (
+                          !current() ||
+                          !automaticJob ||
+                          ("jobId" in request && request.jobId && request.jobId !== automaticJob)
+                      ) {
+                          return false;
+                      }
+                      const observed = preparation.snapshot(page);
+                      const id = request.action === "open" ? request.jobId : inspection.fieldState(page).posting?.id;
+                      return (
+                          automaticJob === id && mayApply(career().permissions(), applicationSite(url), observed?.frame)
+                      );
+                  };
+        let policy: string;
         const check = () => {
-            if (
-                controller.signal.aborted ||
-                active() !== page ||
-                page.isDestroyed() ||
-                page.getURL() !== url ||
-                page.isLoadingMainFrame()
-            ) {
+            if (!current()) {
                 throw new AssistantError(stale);
+            }
+            if ((allowed && !allowed()) || policy !== JSON.stringify(career().permissions())) {
+                throw new AssistantError("Sol access changed. Review this step again.");
             }
             if (revision !== undefined && career().revision() !== revision) {
                 throw new AssistantError("Profile changed. Run the request again.");
@@ -81,12 +109,12 @@ export function createAssistant(
         };
         try {
             // Background scans may overlap a foreground action, but cannot replace its cancellation handle.
-            check();
             const store = career();
             const host = new URL(url).hostname;
-            const automatic = () => supported.test(host) && store.preferences().prepare;
+            policy = JSON.stringify(store.permissions());
+            check();
             if (request.action === "detect") {
-                return await inspection.context({ page, store, url, check }, request.version, automatic());
+                return await inspection.context({ page, store, url, check }, request.version);
             }
             if (request.action === "forgetStyle") {
                 const job = store.posting(request.jobId);
@@ -137,12 +165,7 @@ export function createAssistant(
             }
             if (request.action === "composeLetter" || request.action === "editLetter") {
                 if (request.action === "editLetter") {
-                    const saved = store.editLetter(
-                        request.jobId,
-                        request.expected,
-                        request.text,
-                        store.preferences().learn,
-                    );
+                    const saved = store.editLetter(request.jobId, request.expected, request.text);
                     if (!saved) {
                         throw new AssistantError("Check the latest draft and its character limit.");
                     }
@@ -158,17 +181,21 @@ export function createAssistant(
                 await preparation.letter(request.jobId, target, request.regenerate);
                 return materials(store.application(request.jobId), store, snapshot, check);
             }
-            if (request.action === "prepare" || request.action === "refresh" || request.action === "analyze") {
+            if (request.action === "refresh" || request.action === "analyze") {
                 const record = tracker.current(page);
-                const job = await preparationTarget(request, { page, store, automatic, host });
+                const job = await preparationTarget(request, { page, store, host });
                 check();
-                const prepared = await preparation.prepare(job, request.action === "prepare");
+                if (automaticJob !== undefined && job.id !== automaticJob) {
+                    throw new AssistantError(stale);
+                }
+                const prepared = await preparation.prepare(job, allowed);
+                check();
                 if (record?.jobId === prepared.id) {
                     store.tracker.saveReport(record.id, prepared.report);
                 }
                 const detected = sources.get(page);
                 return materials(
-                    store.preferences().learn && detected?.url === url
+                    store.permissions().learn && detected?.url === url
                         ? keepSource(store, prepared, detected.source)
                         : prepared,
                     store,
@@ -213,6 +240,7 @@ export function createAssistant(
                     parent,
                     store,
                     preparation,
+                    allowed,
                     record,
                     check,
                     snapshot,
@@ -228,6 +256,7 @@ export function createAssistant(
                     controller,
                     pool,
                     preparation,
+                    allowed,
                     snapshot,
                     pinRevision(value) {
                         revision = value;

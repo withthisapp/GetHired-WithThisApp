@@ -5,8 +5,9 @@
  * @description Navigation
  */
 
+import { documentAccess } from "@get-hired/career-profile";
 import type { WebContents } from "electron";
-import { documentSlot, authorize, localMapping, privacy, type Field } from "@get-hired/career-application";
+import { documentSlot, authorize, mayAdvance, localMapping, privacy, type Field } from "@get-hired/career-application";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { UsageEvent } from "@get-hired/agent-settings";
 import { redact, type FlowPlan, type Request, type Result } from "@get-hired/agent-assistant";
@@ -240,10 +241,13 @@ export function createNavigation(
         const scan = await inspectPage(page, { action: "scan" });
         check();
         const next = request.action === "next";
-        const prefs = store.preferences();
-        const canAdvance = (settings: typeof prefs) =>
-            settings.autoNext || (settings.applyOnOpen && applicationSite(url) && !!scan?.platform && !scan.frame);
-        if (!scan || (next && (!canAdvance(prefs) || scan.next !== request.id))) {
+        if (!scan) {
+            throw new AssistantError(stale);
+        }
+        const { classify } = fieldState(page);
+        const candidates: Field[] = scan.fields.filter((field: Field) => classify(field));
+        const canAdvance = () => applicationSite(url) && mayAdvance(store.permissions(), scan);
+        if (next && (!canAdvance() || scan.next !== request.id)) {
             throw new AssistantError(stale);
         }
         function rescan(): Result {
@@ -256,8 +260,6 @@ export function createNavigation(
             return rescan();
         }
         if (!next) {
-            const { classify } = fieldState(page);
-            const candidates: Field[] = scan.fields.filter((field: Field) => classify(field));
             const apiKey = candidates.length ? await key() : undefined;
             check();
             if (candidates.length && apiKey) {
@@ -271,8 +273,23 @@ export function createNavigation(
             }
         }
         const resume = documentSlot(scan.fields, "resume");
+        const access = documentAccess(store.permissions(), !next && request.job && !!request.documents);
+        const tools = next
+            ? []
+            : request.tools.filter((tool) => {
+                  if (tool === "resume") {
+                      return access.resume && !!resume;
+                  }
+                  if (tool === "letter") {
+                      return access.letter !== "skip" && !!documentSlot(scan.fields, "letter");
+                  }
+                  return true;
+              });
+        if (!next && !tools.length) {
+            throw new AssistantError(stale);
+        }
         const input = flowInput(next ? "next_step" : "fill_fields", {
-            tools: next ? [] : request.tools,
+            tools,
             platform: scan.platform,
             progress: scan.progress,
             nextLabel: next ? scan.nextLabel : undefined,
@@ -281,7 +298,7 @@ export function createNavigation(
             fields: scan.fields,
             history: !!scan.add.length || scan.fields.some((f: Field) => !!f.section),
             job: !next && request.job,
-            upload: !next && !!resume && (prefs.upload || (request.job && request.documents)),
+            upload: !!resume && access.resume,
         });
         const scope = JSON.stringify([scan.step, scan.frame, scan.heading, scan.blocked, scan.nextLabel]);
         const plan = await decide(
@@ -296,7 +313,7 @@ export function createNavigation(
                 !authorize({
                     action: "next_step",
                     approved: plan.action,
-                    enabled: canAdvance(store.preferences()),
+                    enabled: canAdvance(),
                     final: !!scan.final,
                     expected: request.id,
                     live: scan.next,

@@ -39,7 +39,7 @@ export async function autofill(
         scan,
         tasks,
         plan,
-        documents,
+        documents = false,
     }: {
         plan: FlowPlan;
         documents?: boolean;
@@ -248,7 +248,7 @@ export async function autofill(
     // An optional letter must never exhaust the budget before required fields.
     const letterDue = letter && (letter.required || !eligible.some((f) => f.required));
     if (upload && !outcomes.has(upload.key)) {
-        if (!plan.attach || unavailable || (job && emptyResume(job))) {
+        if (!plan.attach || !job || emptyResume(job)) {
             outcomes.set(upload.key, unavailable ? "failed" : "review");
             issue ||=
                 job && emptyResume(job)
@@ -260,9 +260,9 @@ export async function autofill(
                 {
                     action: "upload",
                     id: upload.id,
-                    jobId: job?.id,
+                    jobId: job.id,
                     documents,
-                    version: job && versionKey(job.report.selection),
+                    version: versionKey(job.report.selection),
                 },
                 "Attaching resume…",
             );
@@ -277,7 +277,7 @@ export async function autofill(
             await documentTask(
                 workKey(letter),
                 { action: "letter", jobId: job.id, id: letter.id, documents },
-                details.letter === "preview"
+                scan.settings?.letter === "preview"
                     ? "Drafting your cover letter for review…"
                     : "Preparing your cover letter…",
             );

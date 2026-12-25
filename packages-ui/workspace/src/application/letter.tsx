@@ -17,7 +17,7 @@ export function LetterEditor({
     run,
     busy,
     slot,
-    documents,
+    documents = false,
 }: {
     jobId: string;
     letter: Letter;

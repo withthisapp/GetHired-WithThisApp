@@ -35,7 +35,6 @@ test("a late load cannot replace a newer revision of the same job, and failures 
                     posting,
                     jobs: [{ ...posting, stale: true }],
                     revision: request.version === 1 ? 1 : 2,
-                    automatic: false,
                 };
             }
             assert.equal(request.action, "load");
