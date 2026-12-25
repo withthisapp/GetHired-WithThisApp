@@ -226,11 +226,16 @@ Get Hired works from empty controls on the current step. It can fill contact
 details while preparing a tailored resume for an empty PDF input. A
 dedicated cover letter text area or PDF input can trigger a letter based
 on the job, current resume, target instructions and confirmed experience. **Draft for review** keeps it off the site
-until you approve it. **Skip** leaves the letter to you. During autofill Sol can classify public field labels and instructions in any language before routing an answer or attachment. Skipping a letter disables drafting and delivery. Required questions take
-priority over optional letter drafting. Additional information boxes
-follow their own setting. The assistant rechecks the site after changes
-and skips pending edits. A current draft for the same job, resume version, profile revision,
-field type, instructions, length and writing context can be reused without unlocking a key.
+until you approve it. **Skip** leaves the letter to you. Sol interprets the
+public label, instructions and format of each eligible control in any language.
+The app requires a single matching empty control and checks authorization
+and live identity again before delivery. Required questions take priority.
+Additional information boxes follow their own setting.
+
+A saved letter can be used after reload without a key on the same verified
+job when the resume content, cited evidence, writing context, format, field
+instructions and native character limit still match. The app checks the
+fresh control and draft ID. Other new controls may require classification.
 
 A selected PDF still needs an upload check on the site. A confirmed receipt
 requires a positive signal from that file control. Lever confirms resume
@@ -289,9 +294,13 @@ Check the job selection before filling and choose another package if needed.
 ### Resume preferences and automatic preparation
 
 In **Career profile → Resume preferences**, choose the preferred length,
-template, paper and layout optimization for new resumes. Existing versions
-keep their own settings. Save the preferences to apply them. In **Resumes**,
-change **Page limit** and choose **Make one page the default** or
+template, paper and layout optimization for new resumes. Under **Section order**,
+**Let Sol choose for each job** is the default. **Fixed (Experience first)**
+uses Experience, Projects, Education, Technical Skills and Certifications in
+that order. Empty sections stay hidden. Skills and certifications can share
+a heading. Sol still selects and orders entries and bullets within sections.
+Save the preferences to apply them. Existing versions keep their own settings.
+In **Resumes**, change **Page limit** and choose **Make one page the default** or
 **Make two pages the default** to use it for future resumes and job analyses.
 Changing the limit alone affects the open draft. Existing job packages keep
 their original selection. Open **Edit tailored resume** to adjust one.
@@ -310,10 +319,12 @@ toolbar indicates preparation, readiness or a need for review.
 
 The app stores the site host, job text with basic phone and email masking,
 resume selection, evidence and drafted answers in `career.sqlite`. Reopening
-the same description on that host reuses the saved result. Profile revisions
-invalidate generated materials and answers. The description stays available
-for a new analysis. **Delete job materials** removes the posting and its
-package. Saved copies in Resumes remain independent.
+the same description on that host reuses the saved result. Changes to cited
+facts, roles or skills expire affected materials. An empty match is retried
+after a profile change. Unrelated updates keep the current documents.
+Profile changes clear ordinary generated answers. **Delete job materials**
+removes the posting, its letters and writing preferences learned from it.
+Saved resumes remain available in Resumes.
 
 ### Applications
 
@@ -514,7 +525,10 @@ progress or loses its file input without a receipt needs site review.
 **Selected** means the file is present in the form. **Confirmed** requires
 an explicit site success message. Check uploads that have no receipt. Retry a
 missing attachment from application details. If Sol selects no resume content,
-review your profile and choose **Attach profile resume PDF** to use it.
+review your profile and choose **Attach profile resume PDF** to use the
+bounded starting selection. When no job is selected, automatic attachment
+stops if that selection would leave out profile entries, confirmed
+highlights or categorized skills.
 
 Workday, Lever and Ashby application paths can recover the posting from
 the current tab or a unique saved posting for the exact job route. Sol
@@ -882,26 +896,36 @@ Use **Job & resume** to paste a job description or select **Use page text**.
 The latter imports the selection or extracts page text locally. Check that
 only the intended job description is present before choosing **Analyze job**.
 Review quoted requirements, supporting bullets and questions about gaps.
-The job summary counts required criteria backed by selected highlights separately
-from partial and missing evidence. **Review sources** shows the original
-statements next to any tailored wording. Add and confirm new facts in
-Career profile. The document editor cannot change career evidence.
+The job summary counts a requirement only when all its sources are linked
+and an independent review finds the final wording sufficient. Profile
+support remains visible separately. **Review sources** shows each claim
+with all its original statements. Add and confirm facts in Career profile.
 
-Sol selects relevant entries, skills, sections and highlights. It can search
-all confirmed evidence by keyword or browse a role in pages of 16 statements.
-Each rewritten highlight has one original owner and confirmation. The app
-checks references and numbers locally. A separate Sol review checks wording
-and attribution. The writer can revise after reading that feedback and the
-actual page usage from the local TeX compiler. Review generated wording
-yourself. A citation cannot guarantee that every claim is accurate.
+Sol selects entries, skills, headings and highlights within your section order preference. It can search
+several phrases and roles at once or browse confirmed statements in pages
+of 16. The local index weighs uncommon terms and diversifies the first
+page across roles and distinct statements. For a material gap Sol can ask
+for a semantic comparison of a page of confirmed statements. This sends
+those statements to OpenAI and costs an additional request. The current
+job shares retrieved IDs and searches across documents and application
+answers in memory. Changing the profile revision or job description,
+forgetting the job or restarting clears this research. Each writer must
+still receive an actual statement before citing it. A saved resume can
+supply current source references when drafting a letter after restart.
+A claim may cite several facts from the same role. Sol chooses how to
+surface the strongest match early. Repeated quantities help it spot
+overlap without forcing any particular order or excluding distinct results.
+Local checks compare quantities with individual confirmed statements,
+including common units, magnitudes, approximations and bounds. For example,
+100+ includes 100, while more than 100 excludes it. These checks cover
+common notation and English phrases. Review wording before use.
 
 Use **Preview**, **Save PDF** or **Copy draft** to inspect the selected version.
 **Edit tailored resume** opens the actual job version. **Save version**
-updates this job and invalidates its letter. **Save a copy** makes a separate
-resume. The app checks the version again before attaching. Automatic upload
-requires selected highlights. Forget the job before deleting a linked resume.
-A profile revision expires prepared materials and drops unedited generated
-versions. Manually saved resume versions are kept.
+adds a revision. Renaming or restyling keeps the letter. Changing content
+clears the coverage assessment and retires the current letter from delivery.
+**Save a copy** creates an independent resume. Automatic upload requires
+selected highlights. Forget the job before deleting a linked resume.
 
 Use **Draft cover letter** even when the site has no letter field. Sol sees
 the job strategy, requirements, gaps and current resume. It can draw on
@@ -910,10 +934,19 @@ redraft or save a PDF. A manual edit clears generated citations. A dedicated
 form control has its own instructions and character budget. A changed target
 requires another draft. PDF letters must fit a single page.
 
-Learning stores before and after wording from saved document edits in the
-local career database. With reuse enabled, Sol can retrieve redacted edits
-for style. Form answers and private source notes are excluded. These examples
-expire when the profile revision changes or the source job is forgotten.
+**Earlier letters** keeps previous text even with learning off. Copy an
+earlier letter or restore it as a new edit of a current draft that fits.
+Adapting a letter to another control creates a new revision with its own
+approval. An earlier approval cannot authorize it.
+
+When learning and reuse are enabled, a separate Sol request can examine
+masked differences from up to 20 pending edits. It decides whether to
+retain a style preference, its lifetime and its scope for one job, one
+employer or all jobs. The writer can search applicable instructions.
+Other jobs' raw edits, form answers and private source notes are excluded
+from that search. **Writing preferences** in job materials lets you review
+and forget individual instructions. Forgetting a consulted preference
+invalidates pending work. A new edit on another job can wait for the next task.
 Requests use the Responses API with `store: false`. Review text for confidential
 information before saving edits or enabling background preparation.
 
@@ -1157,13 +1190,17 @@ and optionally paste a job description. Only **Send to OpenAI** sends those
 texts along with stars, highlight types and heights, page usage, page limit, paper,
 template and section order. Contact fields, source files and other profile
 records are excluded. Remove any sensitive text from your selection first.
-Review proposed cuts, shorter wording, template and section order individually.
+Sol can measure and revise suggestions in the same editor used for job
+materials. Each candidate requires independent review. Review proposed
+cuts, shorter wording, template and section order individually. With fixed
+order, Sol keeps the open draft’s section order, including manual changes.
 The app measures the checked changes locally. **Apply selected** changes only
 this draft. **Restore original wording** restores selected highlights from the
 profile. See **Settings → AI usage → Resume layout** for request totals.
 
 Saved versions in `career.sqlite` keep IDs, ordering, design and any approved
-wording overrides. They use current contact and profile values. Reopening
+wording overrides. Select an earlier revision and save to restore it as
+a new revision. They use current contact and profile values. Reopening
 drops removed entries and unconfirmed highlights. Wording overrides expire
 when the underlying highlight loses its original confirmation. Export a file
 to keep a fixed record of what you sent.
@@ -1214,8 +1251,8 @@ Existing SQLite details take precedence on retry. Contact edits leave the
 resume evidence revision unchanged. Keep `career.sqlite` with your personal
 backups. Usage history and the encrypted API key are separate.
 
-The app creates the complete career schema (v14) and operations schema (v4)
-only in empty databases. **This version cannot open a v12 career database.**
+The app creates the complete career schema (v15) and operations schema (v4)
+only in empty databases. **This version cannot open a v14 or older career database.**
 There is no migration or compatibility reader. Keep the original database
 and its backups intact. Use a separate, empty profile to try this build.
 The app rejects unsupported versions without rewriting data.
@@ -1455,16 +1492,34 @@ or field and value. Sol sees redacted prompts and numbered choices. Its
 application tools bind answers to live empty controls and accept citations
 only for evidence returned in this session. The desktop checks the current
 step, profile revision, policy and control identity before dispatch. No tool
-accepts selectors, executable content, navigation targets or submission. The Resume
-Agent uses read-only evidence, writing feedback and a local renderer.
-Only the latest draft accepted after rendering and independent review may
-finish the document loop. The agent has no page or profile editing tools.
+accepts selectors, executable content, navigation targets or submission. The
+[document editor](packages-agent/assistant/src/editor.ts) exposes read,
+create, edit, compare, render and review operations over task-local
+drafts. The editor sees its remaining turns and independent checks, estimated
+spend and the status of each candidate. A single create or edit action
+can measure, request independent review and deliver on approval. Sol can
+also keep candidates for comparison and choose an approved draft. A change
+creates a new candidate. Recreating identical content with identical
+review context reuses the draft within that task. The reviewer sees the
+rendered reading order, with authored lines keyed to their original edit
+positions. It must assess every line and report document issues separately
+from line corrections and optional suggestions. Sol can fix multiple lines
+and remove others in one edit, then measure and review the result once.
+The local TeX compiler measures page usage.
+Only the reviewer assesses coverage against the final wording. The
+application verifies the cited sources before counting a requirement. Review failures that require operator action stop
+the task immediately. The editor has no page or profile editing tools.
+The [revision store](packages-career/storage/src/revisions.ts) checks the
+expected head before appending and tracks evidence dependencies. A single
+transaction records accepted work and any [writing memory](packages-career/storage/src/document-memory.ts).
 Job preparation and job-specific answers can run from captured inputs without a live page.
 A profile revision change invalidates pending work based on older evidence.
 
 All four agents use the shared sequential Pi Agent Core loop. Each loop
 exposes only the tools allowed for that action and a single tool to
-return a structured result. The last turn is reserved for that result.
+return a structured result. On the last turn document tasks can select an approved
+version, deliver a candidate through independent review or decline.
+Other loops reserve the last turn for their terminal tool.
 Tasks with only a terminal tool use one turn. Local rules still
 handle standard fields, profile checks, citations and resume formatting.
 
@@ -1477,16 +1532,16 @@ handle standard fields, profile checks, citations and resume formatting.
 | Check job conditions for up to 8 supported questions    | 1 Sol decision request, 1 optional city lookup and 1 optional Sol rule comparison |
 | Suggest an option                                       | 1 Sol classification and up to 2 Sol turns                                         |
 | Recover an unresolved autofill menu                      | 1 Sol decision per field, up to 3 recovery requests per write batch                |
-| Identify dedicated letter controls | 1 Sol classification for new public controls |
-| Prepare a job or write a cover letter | 10 Sol turns including finish, with at most 9 independent document reviews |
+| Identify resume and cover letter controls | 1 Sol classification for new public controls |
+| Prepare a job or write a cover letter | 10 editor turns, up to 8 semantic lookups and reviews combined, and 1 optional style extraction |
 | Draft an ordinary answer | 3 Sol turns |
-| Suggest shorter resume content                          | 1 Sol turn                                                                          |
+| Suggest shorter resume content                          | 7 editor turns and up to 5 independent reviews |
 | Profile chat message                                    | 3 Sol turns                                                                         |
 | Check selected profile bullets                          | 3 Sol turns                                                                         |
 | Explore folder                                          | 12 Sol turns                                                                        |
 | Import one resume                                       | 1 direct extraction request                                                         |
 
-Each model request has a one-minute timeout. Document writing has a four-minute deadline. Other tasks except folder discovery
+Each model request has a one-minute timeout. Document writing, layout suggestions, style extraction and reviews share a four-minute deadline per task. Other tasks except folder discovery
 have a two-minute deadline. Classification and subsequent turns
 share a task ID. AI usage counts each request separately.
 

@@ -42,10 +42,7 @@ export function inspectStep(
         learned,
     } = runtime;
     const result = files.finish();
-    if (result instanceof Promise) {
-        return result;
-    }
-    const { resume, pendingUpload, resumeRequired, resumeStatus } = result;
+    const { pendingUpload, resumeRequired, resumeStatus } = result;
     const add: AddRow[] = [];
     // Workday renders Add and Add Another without a type or a form owner.
     // Never accept an implicit submitter inside a form.
@@ -152,7 +149,6 @@ export function inspectStep(
         Number(number[1]) < Number(number[2]) &&
         Number(number[2]) <= 20 &&
         fields.length === skippable.size &&
-        !resume &&
         !siteError &&
         !pendingUpload &&
         candidates.length === 1 &&
@@ -235,7 +231,7 @@ export function inspectStep(
     if (operation.action === "reveal") {
         const field = fields.find((item) => item.id === operation.id);
         const target = runtime.revealTarget();
-        if ((!field && operation.id !== resume) || !target?.isConnected) {
+        if (!field || !target?.isConnected) {
             return "unavailable";
         }
         const label = target instanceof HTMLInputElement && Array.from(target.labels ?? []).find(visible);
@@ -250,7 +246,7 @@ export function inspectStep(
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
             anchor.animate([{ outline: "3px solid #188464" }, { outline: "3px solid transparent" }], 1800);
         }
-        if (!field?.unverified || !(target instanceof HTMLElement) || target.matches('input[type="file"]')) {
+        if (!field.unverified || !(target instanceof HTMLElement) || target.matches('input[type="file"]')) {
             return "revealed";
         }
         // A grouped question is identified by its wrapper, not a particular answer.
@@ -301,17 +297,14 @@ export function inspectStep(
             ? runtime.boardDocument
             : undefined;
     fields.sort((a, b) => runtime.compare(a.id, b.id));
-    const resumeIndex = resume ? fields.filter((field) => runtime.compare(field.id, resume) < 0).length : undefined;
     const token = identify(
         document.documentElement,
-        JSON.stringify([kind, fields.map((f) => f.id), add, resume, next, guest, final, editableDocument]),
+        JSON.stringify([kind, fields.map((f) => f.id), add, next, guest, final, editableDocument]),
     );
     return {
         fields,
         add,
-        resume,
         ...runtime.totals(),
-        resumeIndex,
         resumeRequired,
         resumeStatus,
         letterStatus: result.letterStatus,

@@ -51,7 +51,7 @@ export async function preparationTarget(
 
 export function materials(
     job: Application | undefined,
-    store: Pick<Store, "revision" | "preferences">,
+    store: Pick<Store, "revision" | "preferences" | "documentMemory">,
     snapshot: () => CareerProfile,
     check: () => void,
 ): Result {
@@ -69,6 +69,7 @@ export function materials(
                 job.letter?.context === redact(store.preferences().answerContext?.trim() ?? "")
                     ? job.letter
                     : undefined,
+            styles: store.documentMemory({ ...job, title: job.report.title }, false, true).preferences,
             history: applicationHistory(currentProfile, job),
             skills: currentProfile.tags.filter((t) => job.report.selection.skills.includes(t.id)).map((t) => t.name),
         },

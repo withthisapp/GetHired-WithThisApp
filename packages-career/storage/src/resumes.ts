@@ -5,11 +5,30 @@
  * @description Resumes
  */
 
-import { resumeContent } from "@get-hired/career-application";
-import { checkedVersion, defaults, preferenceSchema, versionSchema } from "@get-hired/career-profile/resume";
+import { resumeContent, type Report } from "@get-hired/career-application";
+import {
+    checkedVersion,
+    defaults,
+    preferenceSchema,
+    type ResumeVersion,
+    versionSchema,
+} from "@get-hired/career-profile/resume";
 import type { DatabaseSync } from "node:sqlite";
+import { revisions, evidenceKey } from "./revisions.ts";
 import { readProfile } from "./records.ts";
 import type { Transaction } from "./transaction.ts";
+
+// Layout choices and version names do not change the claims in a resume.
+function content(v: ResumeVersion) {
+    return JSON.stringify([
+        v.entries.toSorted(),
+        v.highlights.toSorted(),
+        v.skills.toSorted(),
+        !!v.showSummaries,
+        !!v.showCourses,
+        v.rewrites?.toSorted((a, b) => a.id.localeCompare(b.id)) ?? [],
+    ]);
+}
 
 export function resumeStore(db: DatabaseSync, transaction: Transaction) {
     function preferences() {
@@ -24,45 +43,53 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
         return true;
     }
 
+    const docs = revisions(db);
     function versions() {
         return db
-            .prepare("SELECT selection FROM resumes ORDER BY rowid DESC")
+            .prepare(
+                "SELECT payload FROM document_revisions r JOIN documents d ON r.document=d.id WHERE kind='resume' ORDER BY r.rowid DESC",
+            )
             .all()
-            .map((row) => versionSchema.parse(JSON.parse(String(row.selection))));
+            .map((row) => versionSchema.parse(JSON.parse(String(row.payload))));
     }
-
     function saveVersion(input: unknown) {
         return transaction("BEGIN IMMEDIATE", () => {
             const profile = readProfile(db);
             const v = checkedVersion(input, profile);
-            const job = db
-                .prepare(
-                    "SELECT applications.id,selection FROM applications JOIN resumes ON resumes.id=resume_id WHERE resume_id=?",
-                )
-                .get(v.id);
-            const next = { ...v, version: v.version + 1 };
-            const data = JSON.stringify(next);
-            const result =
-                v.version === 0
-                    ? db.prepare("INSERT OR IGNORE INTO resumes VALUES(?,?,?)").run(v.id, 1, data)
-                    : db
-                          .prepare("UPDATE resumes SET version=?, selection=? WHERE id=? AND version=?")
-                          .run(next.version, data, v.id, v.version);
-            if (!result.changes) {
+            const row = docs.head(v.id);
+            if ((row?.version ?? 0) !== v.version || (row && row.kind !== "resume")) {
                 return null;
             }
-            if (job) {
-                db.prepare("UPDATE applications SET data=json_remove(data,'$.letter') WHERE id=?").run(job.id!);
-                if (preferences().learn) {
-                    const original = versionSchema.parse(JSON.parse(String(job.selection)));
-                    const before = resumeContent(original, profile).resume;
-                    const after = resumeContent(next, profile).resume;
-                    if (before !== after) {
-                        db.prepare(
-                            "INSERT INTO writing_feedback(job,document,before,after,revision) VALUES(?,?,?,?,?)",
-                        ).run(job.id!, "resume", before, after, profile.revision);
-                    }
+            const job = db.prepare("SELECT id,data FROM applications WHERE resume_id=?").get(v.id);
+            const next = { ...v, version: v.version + 1 };
+            const body = resumeContent(next, profile).resume;
+            const changed = !!row && content(docs.resume(v.id)) !== content(next);
+            const data = job && JSON.parse(String(job.data));
+            const requirements: Report["requirements"] = data?.report.requirements ?? [];
+            docs.append(
+                v.id,
+                v.version,
+                "resume",
+                next,
+                body,
+                {
+                    evidence: evidenceKey(
+                        profile,
+                        next,
+                        requirements.flatMap((r) => r.sources),
+                    ),
+                },
+                "user",
+                job ? String(job.id) : undefined,
+                !!job && changed && preferences().learn,
+            );
+            if (job && changed) {
+                db.prepare("UPDATE documents SET current=0 WHERE job=?").run(job.id!);
+                for (const r of requirements) {
+                    r.covered = null;
                 }
+                data.report.strategy = "";
+                db.prepare("UPDATE applications SET data=? WHERE id=?").run(JSON.stringify(data), job.id!);
             }
             return next;
         });
@@ -71,7 +98,7 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
         return (
             db
                 .prepare(
-                    "DELETE FROM resumes WHERE id=? AND version=? AND id NOT IN (SELECT resume_id FROM applications)",
+                    "DELETE FROM documents WHERE kind='resume' AND id=? AND head=? AND id NOT IN (SELECT resume_id FROM applications)",
                 )
                 .run(id, version).changes === 1
         );

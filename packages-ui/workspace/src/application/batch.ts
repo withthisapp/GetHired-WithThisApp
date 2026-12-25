@@ -8,6 +8,7 @@
 import {
     fieldKey,
     documentCandidate,
+    documentSlot,
     deferredLocationFields,
     type Field,
     type AddRow,
@@ -58,8 +59,7 @@ export function emptyResume(job: { report: { selection: Pick<Materials["report"]
 }
 
 export function letterSlot(scan: Scan) {
-    const letters = scan.fields.filter((f) => f.letter);
-    return letters.length === 1 ? letters[0] : undefined;
+    return documentSlot(scan.fields, "letter");
 }
 
 interface Options {
@@ -80,13 +80,12 @@ export function pendingBatch(scan: Scan, { tasks, history, documents, draft, mod
         (field) =>
             !field.appendable &&
             !field.unverified &&
-            (field.letter
+            (field.purpose === "letter"
                 ? field === slot
                 : !field.siteOnly ||
-                  (field.letter === undefined &&
+                  (field.purpose === undefined &&
                       documentCandidate(field) &&
-                      mode !== "skip" &&
-                      !!(documents || mode))) &&
+                      ((mode !== "skip" && !!(documents || mode)) || !!scan.settings?.upload || documents === true))) &&
             draft?.edits[field.id] === undefined &&
             (!draft || !Object.hasOwn(draft.remember, field.id)) &&
             !previous?.has(fieldKey(field, scan.step)) &&

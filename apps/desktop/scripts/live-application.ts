@@ -357,7 +357,7 @@ async function check() {
             !usage.length ||
             !scan.final ||
             scan.resume ||
-            scan.fields.some((f) => f.letter) ||
+            scan.fields.some((f) => f.purpose === "letter") ||
             scan.resumeStatus === "review" ||
             scan.letterStatus === "review" ||
             !details.some((line: string) => line.includes("field writes verified"))

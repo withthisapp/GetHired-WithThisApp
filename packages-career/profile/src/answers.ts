@@ -70,9 +70,12 @@ export interface ApplicationFact {
     proposed?: string | undefined;
 }
 
+export function memoryDeadline(updated: number, duration: Lifetime) {
+    return duration !== "always" && updated ? updated + Number(duration) * 86400000 : Infinity;
+}
+
 export function expiration(item: ApplicationFact) {
-    const duration = item.lifetime;
-    const age = duration !== "always" && item.updated ? item.updated + Number(duration) * 86400000 : Infinity;
+    const age = memoryDeadline(item.updated, item.lifetime);
     const date =
         /^\d{4}-\d\d-\d\d$/.test(item.answer) && item.meaning.expiresOnAnswerDate
             ? new Date(item.answer + "T23:59:59.999").getTime()

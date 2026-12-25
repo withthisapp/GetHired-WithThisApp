@@ -20,7 +20,7 @@ export interface ControlInteraction {
 export type Operation =
     | { action: "resumeInteraction"; token: string; cancel?: boolean; decision?: MenuDecision | undefined }
     | { action: "focusMenu"; id: string; preview?: true }
-    | { action: "upload"; id: string; pdf: string; letter?: true }
+    | { action: "upload"; id: string; pdf: string; kind: "letter" | "resume" }
     | { action: "reveal"; id: string }
     | { action: "next"; id: string }
     | { action: "scan"; learn?: boolean }

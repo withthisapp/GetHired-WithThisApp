@@ -7,7 +7,7 @@
 
 import { saveLetter } from "./resume.ts";
 import { inspectPage } from "./page.ts";
-import { previewMenu, type Field } from "@get-hired/career-application";
+import { documentBudget, previewMenu, type Field } from "@get-hired/career-application";
 import { createNavigation } from "./application/navigation.ts";
 import { attachDocument } from "./application/attachments.ts";
 import { materials, preparationTarget } from "./application/materials.ts";
@@ -88,6 +88,13 @@ export function createAssistant(
             if (request.action === "detect") {
                 return await inspection.context({ page, store, url, check }, request.version, automatic());
             }
+            if (request.action === "forgetStyle") {
+                const job = store.posting(request.jobId);
+                if (!job || !store.forgetStyle(job, request.version)) {
+                    throw new AssistantError(stale);
+                }
+                return materials(store.application(request.jobId), store, snapshot, check);
+            }
             if (request.action === "load") {
                 const job = store.application(request.jobId);
                 const posting = !job && store.posting(request.jobId);
@@ -142,7 +149,12 @@ export function createAssistant(
                     return materials(saved, store, snapshot, check);
                 }
                 const prior = store.application(request.jobId)?.letter;
-                const target = prior?.target ?? { kind: "file", label: "Cover letter", help: "", limit: 5000 };
+                const target = prior?.target ?? {
+                    kind: "file",
+                    label: "Cover letter",
+                    help: "",
+                    limit: documentBudget,
+                };
                 await preparation.letter(request.jobId, target, request.regenerate);
                 return materials(store.application(request.jobId), store, snapshot, check);
             }

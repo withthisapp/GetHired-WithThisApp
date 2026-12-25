@@ -46,7 +46,7 @@ export async function runFieldRequest(
         client: Parameters<typeof runAssistant>[0];
         controller: AbortController;
         pool: Pick<Pool, "run">;
-        preparation: Pick<Preparation, "answer">;
+        preparation: Pick<Preparation, "answer" | "research">;
         snapshot: Parameters<typeof runAssistant>[3];
         pinRevision(revision: number): void;
     },
@@ -92,6 +92,7 @@ export async function runFieldRequest(
         // Reuse its verified posting even when no PDF has been prepared.
         const posting = job ? undefined : postingForMemory(store, jobId, context.posting);
         const profile = snapshot();
+        const source = job ?? posting;
         if (
             (jobId && !job && !posting) ||
             (job && job.report.selection.revision !== profile.revision) ||
@@ -146,6 +147,7 @@ export async function runFieldRequest(
                         },
                     },
                     profile,
+                    research: source && preparation.research(profile, source),
                     details,
                     job: job
                         ? { title: job.report.title, employer: job.employer, description: job.description }

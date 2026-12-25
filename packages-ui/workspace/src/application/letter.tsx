@@ -6,7 +6,7 @@
  */
 
 import { useState } from "react";
-import { documentTarget, type Field, type Letter } from "@get-hired/career-application";
+import { sameTarget, documentTarget, type Field, type Letter } from "@get-hired/career-application";
 import type { FormProps } from "./state.ts";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Sources } from "./sources.tsx";
@@ -28,7 +28,7 @@ export function LetterEditor({
 }) {
     const [text, setText] = useState(letter.text);
     const dirty = text !== letter.text;
-    const matches = slot && JSON.stringify(documentTarget(slot)) === JSON.stringify(letter.target);
+    const matches = slot && sameTarget(documentTarget(slot), letter.target);
     return (
         <>
             <textarea

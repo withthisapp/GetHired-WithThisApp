@@ -49,7 +49,8 @@ export function lines({ name, headline, contact, entries, skills, compactSkills,
         if (!listSkills && !items.length) {
             continue;
         }
-        const heading = listSkills && items.length ? combinedHeading : sectionNames[listSkills ? "skills" : entryKind];
+        const key = listSkills ? "skills" : entryKind;
+        const heading = design.headings?.[key] ?? (listSkills && items.length ? combinedHeading : sectionNames[key]);
         rows.push({ style: "section", text: heading, keep: true });
         if (listSkills) {
             for (const [label, values] of skills) {

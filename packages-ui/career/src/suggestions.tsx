@@ -11,7 +11,7 @@ import {
     sectionNames,
     combinedHeading,
     visibleSections,
-    withTemplate,
+    applyChoices,
     type FitSuggestions,
     type ResumeVersion,
 } from "@get-hired/career-profile/resume";
@@ -20,30 +20,6 @@ import { SudoButton } from "@sudoui-react/button/styled";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Plan } from "@get-hired/career-profile/resume";
 import { useProof } from "./measurement.ts";
-
-function applyChoices(v: ResumeVersion, profile: CareerProfile, result: FitSuggestions, choices: string[]) {
-    const highlights = [...v.highlights];
-    const rewrites = (v.rewrites ?? []).filter((edit) => !choices.includes(edit.id));
-    for (const { id, text } of result.edits) {
-        if (!choices.includes(id)) {
-            continue;
-        }
-        if (text === null) {
-            highlights.splice(highlights.indexOf(id), 1);
-        } else {
-            const confirmedAt = profile.facts.find((f) => f.id === id)?.confirmedAt;
-            if (confirmedAt) {
-                rewrites.push({ id, text, confirmedAt });
-            }
-        }
-    }
-    const current = v.design ?? classic;
-    const design = choices.includes("template") ? withTemplate(current, result.template) : { ...current };
-    if (choices.includes("order")) {
-        design.order = result.order;
-    }
-    return { ...v, highlights, rewrites, design };
-}
 
 export function Suggestions({
     career,

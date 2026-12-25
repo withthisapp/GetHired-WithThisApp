@@ -105,7 +105,7 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
         title: source.title,
         selection: newVersion(store.read()),
         strategy: "",
-        bullets: [],
+        claims: [],
         requirements: [],
         resume: "Original",
     };

@@ -11,9 +11,7 @@ import type { createUpload } from "./upload.ts";
 
 export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof createUpload>) {
     const { busy, failed, workdayGroup, success, receipt, attach } = upload;
-    const { area, platform, applying, operation, visible, fields, count, identify, siteError, ids } = runtime;
-    const files: { element: HTMLInputElement; label: string; required: boolean }[] = [];
-
+    const { area, platform, applying, operation, visible, fields, count, identify, siteError } = runtime;
     function manual(element: HTMLInputElement, label: string) {
         const invalid = element.matches("[aria-invalid=true],:invalid");
         if (element.files?.length && !invalid && !siteError) {
@@ -32,6 +30,7 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
         }
     }
     let letterStatus: FileReceipt | undefined;
+    let resumeRequired = false;
     let resumeStatus: FileReceipt | undefined;
     let workdayPending = false;
     function inspect(element: HTMLInputElement, label: string, meta: ReturnType<ControlRuntime["metadata"]>) {
@@ -43,6 +42,7 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
         const documents = workdayGroup(element);
         if (documents && applying && visible(documents)) {
             if (receipt(documents, "Resume.pdf")) {
+                resumeRequired = meta.required;
                 resumeStatus = upload.status(element, "Resume.pdf");
                 if (resumeStatus === "review") {
                     workdayPending = true;
@@ -62,66 +62,65 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
         const wrapper =
             documents ??
             element.closest('[data-automation-id="resumeUpload"],.resume-upload,[data-qa="resume-upload"]');
+        const container =
+            wrapper ?? element.closest(".ashby-application-form-field-entry,.field,.file-upload,.application-question");
+        const exposed =
+            visible(element) || Array.from(element.labels ?? []).some(visible) || (container && visible(container));
+        const publicLabel =
+            label ||
+            container?.querySelector("label,legend")?.textContent.trim() ||
+            documents?.innerText.split("\n")[0]?.trim();
         if (
             applying &&
-            (visible(element) || Array.from(element.labels ?? []).some(visible) || (wrapper && visible(wrapper))) &&
-            !element.closest("[hidden],[inert],[aria-hidden=true]") &&
-            (!element.multiple || documents) &&
-            (/resume|résumé|\bcv\b|简历/i.test(hint) || wrapper) &&
-            !/cover|letter|photo|portfolio/i.test(hint) &&
-            (!element.accept || /pdf|\*\/\*/i.test(element.accept))
+            exposed &&
+            publicLabel &&
+            fields.length < 100 &&
+            !element.closest("[hidden],[inert],[aria-hidden=true]")
         ) {
-            files.push({ element, label: hint, required: meta.required });
-        } else if (
-            applying &&
-            visible(
-                element.closest(".ashby-application-form-field-entry,.field,.file-upload,.application-question") ??
-                    element,
-            ) &&
-            !!label &&
-            fields.length < 100
-        ) {
-            if (element.files?.length && (siteError || element.matches("[aria-invalid=true]"))) {
-                if (element.files[0]?.name === "Cover Letter.pdf") {
-                    letterStatus = "review";
+            const selected = element.files?.[0];
+            if (selected) {
+                const invalid = siteError || element.matches("[aria-invalid=true],:invalid");
+                const state = invalid ? "review" : upload.status(element, selected.name);
+                if (selected.name === "Resume.pdf") {
+                    resumeStatus = state;
+                    resumeRequired = meta.required;
+                    return;
                 }
-                fields.push({
-                    id: identify(element, "unverifiedFile"),
-                    label,
-                    ...meta,
-                    kind: "file",
-                    unverified: true,
-                    siteOnly: true,
-                    autocomplete: "",
-                    options: [],
-                });
-            } else if (element.files?.length) {
-                if (element.files[0]?.name === "Cover Letter.pdf") {
-                    letterStatus = upload.status(element, "Cover Letter.pdf");
+                if (selected.name === "Cover Letter.pdf") {
+                    letterStatus = state;
                 }
-                count(meta.required);
-            } else {
-                const pdf =
-                    !element.multiple &&
-                    !wrapper &&
-                    !element.closest("[hidden],[inert],[aria-hidden=true]") &&
-                    !/resume|résumé|\bcv\b|photo|portfolio/i.test(hint) &&
-                    (!element.accept || /pdf|\*\/\*/i.test(element.accept));
-                const id = identify(element, JSON.stringify(["attachment", hint, element.accept, pdf]));
-                if (pdf && operation.action === "upload" && operation.letter && operation.id === id) {
-                    return attach(element, operation.pdf, "Cover Letter.pdf");
+                if (invalid) {
+                    manual(element, publicLabel);
+                } else {
+                    count(meta.required);
                 }
-                fields.push({
-                    id,
-                    label,
-                    ...meta,
-                    pdf,
-                    kind: "file",
-                    autocomplete: "",
-                    options: [],
-                    siteOnly: true,
-                });
+                return;
             }
+            const accept = element.accept;
+            const pdf =
+                publicLabel.length <= 500 &&
+                (!element.multiple || !!documents) &&
+                (!accept ||
+                    accept
+                        .split(",")
+                        .some((t) =>
+                            [".pdf", "application/pdf", "*/*", "application/*"].includes(t.trim().toLowerCase()),
+                        ));
+            const id = identify(element, JSON.stringify(["attachment", publicLabel, hint, accept, pdf, meta]));
+            if (pdf && operation.action === "upload" && operation.id === id) {
+                return attach(element, operation.pdf, operation.kind === "letter" ? "Cover Letter.pdf" : "Resume.pdf");
+            }
+            fields.push({
+                id,
+                label: publicLabel.slice(0, 500),
+                ...meta,
+                accept,
+                pdf,
+                kind: "file",
+                autocomplete: "",
+                options: [],
+                siteOnly: true,
+            });
         } else if (
             applying &&
             meta.required &&
@@ -155,6 +154,7 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                         count(required);
                     } else {
                         resumeStatus = "selected";
+                        resumeRequired = required;
                     }
                 } else if (group.querySelector(busy + "," + failed)) {
                     pendingUpload = true;
@@ -178,31 +178,10 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                 }
             }
         }
-        let resume: string | undefined;
-        if (files.length > 1) {
-            for (const file of files) {
-                if (file.required) {
-                    manual(file.element, "Resume");
-                }
-            }
-        }
-        if (files.length === 1) {
-            const { element, label } = files[0]!;
-            if (element.files?.length) {
-                ids.delete(element);
-                resumeStatus = siteError ? "review" : upload.status(element, "Resume.pdf");
-            } else {
-                resume = identify(element, JSON.stringify(["resume", label, element.accept]));
-                if (operation.action === "upload" && !operation.letter && resume === operation.id) {
-                    return attach(element, operation.pdf, "Resume.pdf");
-                }
-            }
-        }
         return {
-            resume,
             pendingUpload: pendingUpload || resumeStatus === "review" || letterStatus === "review",
             letterStatus,
-            resumeRequired: files.length === 1 && !!files[0]?.required,
+            resumeRequired,
             resumeStatus,
         };
     }

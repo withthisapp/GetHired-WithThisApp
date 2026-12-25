@@ -52,6 +52,16 @@ export async function checkSettings({ shell, open, storage }: Session, profile: 
 
 export async function checkProfile({ app, shell, open }: Session, reopen: boolean) {
     await open("Career profile");
+    const preferences = shell.locator("summary").filter({ hasText: "Resume preferences" });
+    await preferences.click();
+    const order = shell.getByRole("combobox", { name: "Section order", exact: true });
+    assert.equal(await order.inputValue(), reopen ? "fixed" : "auto");
+    if (!reopen) {
+        await order.selectOption({ label: "Fixed (Experience first)" });
+        await shell.getByRole("button", { name: "Save preferences" }).click();
+        await shell.getByText("Preferences saved.", { exact: true }).waitFor();
+    }
+    await preferences.click();
     const statement = "Designed a cache with a teammate.";
     const imported = "Built a queue.";
     if (!reopen) {

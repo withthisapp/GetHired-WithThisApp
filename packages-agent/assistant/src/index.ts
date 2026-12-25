@@ -56,6 +56,7 @@ export type Request =
     | { action: "prepare" | "refresh" | "load" | "forget"; jobId: string }
     | { action: "scan" | "job" }
     | { action: "add"; id: string; section: HistoryKind; count: number; jobId?: string | undefined }
+    | { action: "forgetStyle"; jobId: string; version: string }
     | { action: "exportLetter"; jobId: string; expected: string }
     | { action: "composeLetter"; jobId: string; regenerate?: boolean | undefined }
     | { action: "editLetter"; jobId: string; expected: string; text: string }

@@ -54,16 +54,16 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                         Saved version
                         <select
                             disabled={busy}
-                            value={draft.version ? draft.id : ""}
+                            value={draft.version ? draft.id + ":" + draft.version : ""}
                             onChange={(e) => void selectVersion(e.target.value)}
                         >
                             <option value="">New resume</option>
                             {versions.map((item) => (
                                 <option
-                                    key={item.id}
-                                    value={item.id}
+                                    key={item.id + ":" + item.version}
+                                    value={item.id + ":" + item.version}
                                 >
-                                    {item.name}
+                                    {item.name} · v{item.version}
                                 </option>
                             ))}
                         </select>

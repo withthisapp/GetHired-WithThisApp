@@ -5,7 +5,7 @@
  * @description Profile Test
  */
 
-import { applicationHistory } from "@get-hired/career-application";
+import { applicationHistory, resumeContent } from "@get-hired/career-application";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -310,7 +310,7 @@ test("job history includes omitted employers and expires with its evidence", (t)
         description: role.title,
         employer: "",
         host: "example.org",
-        report: { selection, strategy: "", title: role.title, bullets: [], requirements: [], resume: "" },
+        report: { selection, strategy: "", title: role.title, claims: [], requirements: [], resume: "" },
         answers: [],
     });
     assert.equal(store.application(job.id)?.report.selection.pages, 1);
@@ -349,7 +349,7 @@ test("only the current job version can be edited, attached or reused for a lette
         description: "Build APIs",
         employer: "Example",
         host: "example.org",
-        report: { selection, strategy: "APIs", title: "Engineer", bullets: [], requirements: [], resume: "" },
+        report: { selection, strategy: "APIs", title: "Engineer", claims: [], requirements: [], resume: "" },
         answers: [],
         letter,
     });
@@ -368,14 +368,145 @@ test("only the current job version can be edited, attached or reused for a lette
     assert.equal(store.removeVersion(saved.id, saved.version), false);
     assert.match(updated.report.resume, /Added caching with a teammate/);
     assert.equal(updated.letter, undefined);
+    assert.equal(updated.revisions?.[0]?.text, "Edited");
+    assert.equal(updated.revisions?.[0]?.parent, letter.id);
     assert.throws(() => store.saveApplication(job), /changed/);
     assert.deepEqual(
-        store.feedback().map((r) => r.document),
+        store.documentMemory({ ...job, title: "Engineer" }, true, true).edits.map((r) => r.kind),
         ["resume", "letter"],
     );
     store.removeApplication(job.id);
-    assert.deepEqual(store.feedback(), []);
-    assert.deepEqual(store.versions(), [saved]);
+    assert.deepEqual(store.documentMemory({ ...job, title: "Engineer" }, true, true).edits, []);
+    assert.deepEqual(store.versions(), [saved, job.report.selection]);
+});
+
+test("authorization follows the wording while unlearned user text survives adaptation and reopening", (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "gh-revisions-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, "career.sqlite");
+    let store = openCareerStore(path);
+    t.after(() => store.close());
+    const draft = localDraft({ file: "resume.txt", pages: ["Project: Cache\n- Built PostgreSQL services."] });
+    store.stageImport(draft);
+    assert.ok(store.confirmImport({ id: draft.id, revision: 0, details: {}, selected: [0] }).ok);
+    const profile = store.read();
+    const selection = newVersion(profile);
+    const content = resumeContent(selection, profile);
+    const sources = content.claims[0]!.sources;
+    const target = { kind: "textarea" as const, label: "Cover letter", help: "", limit: 1000 };
+    const letter = { id: crypto.randomUUID(), target, context: "", text: "Draft", passages: [], edited: false };
+    const job = store.saveApplication({
+        id: "c".repeat(64),
+        description: "Must use PostgreSQL",
+        employer: "Example",
+        host: "example.org",
+        answers: [],
+        letter,
+        report: {
+            ...content,
+            title: "Engineer",
+            strategy: "Database",
+            requirements: [
+                {
+                    text: "Must use PostgreSQL",
+                    required: true,
+                    covered: true,
+                    support: "direct",
+                    question: "",
+                    sources,
+                },
+            ],
+        },
+    });
+    const manual = store.editLetter(job.id, letter.id, "My wording", false)!.letter!;
+    const renamed = store.saveVersion({ ...job.report.selection, name: "Rename", pages: 1 });
+    assert.ok(renamed);
+    assert.equal(store.application(job.id)?.letter?.id, manual.id);
+    assert.ok(store.application(job.id)?.report.requirements[0]?.covered);
+    assert.ok(store.update({ revision: store.revision(), change: { action: "addExperience", fields: role } }).ok);
+    const session = store.documentMemory(store.posting(job.id)!, true, true);
+    assert.deepEqual(session.edits, []);
+    store.commitLetter(
+        job.id,
+        manual.id,
+        { ...letter, id: crypto.randomUUID(), target: { ...target, limit: 500 } },
+        session,
+    );
+    store.close();
+    store = openCareerStore(path);
+    const current = store.application(job.id)!;
+    assert.equal(current.revisions?.[1]?.text, "My wording");
+    assert.equal(store.editLetter(job.id, manual.id, "Unapproved", true), undefined);
+    const { id, confirmedAt } = sources[0]!;
+    assert.ok(
+        store.saveVersion({ ...current.report.selection, rewrites: [{ id, confirmedAt, text: "Built services." }] }),
+    );
+    const next = store.application(job.id)!;
+    assert.equal(next.letter, undefined);
+    assert.equal(next.report.requirements[0]?.covered, null);
+    assert.equal(next.report.requirements[0]?.support, "direct");
+    assert.doesNotMatch(next.report.resume, /PostgreSQL/);
+    assert.equal(next.revisions?.[1]?.text, "My wording");
+});
+
+test("scoped writing memory tracks only the retrieved version and follows revocation of its source", (t) => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const target = { kind: "textarea" as const, label: "Letter", help: "", limit: 1000 };
+    const draft = { id: crypto.randomUUID(), target, context: "", text: "Draft", passages: [], edited: false };
+    const save = (name: string, employer: string) =>
+        store.saveApplication({
+            id: name.repeat(64),
+            description: "Role",
+            employer,
+            host: "example.org",
+            answers: [],
+            letter: { ...draft, id: crypto.randomUUID() },
+            report: {
+                selection: newVersion(store.read()),
+                title: "Engineer",
+                strategy: "",
+                requirements: [],
+                resume: "",
+                claims: [],
+            },
+        });
+    const a = save("a", "Example"),
+        b = save("b", "Example"),
+        c = save("c", "Elsewhere");
+    const open = (id: string) => store.documentMemory(store.posting(id)!, true, true);
+    store.editLetter(a.id, a.letter!.id, "One paragraph", true);
+    const session = open(b.id);
+    const edit = session.edits[0]!;
+    assert.ok(edit.sameCompany && !edit.sameJob);
+    session.decisions.push({ edit: edit.id, scope: "company", instruction: "Use one paragraph", lifetime: "always" });
+    store.commitLetter(b.id, b.letter!.id, draft, session);
+    const writing = open(b.id);
+    assert.equal(writing.preferences.length, 1);
+    assert.deepEqual(open(c.id).preferences, []);
+    assert.deepEqual(store.answers(), []);
+    assert.deepEqual(store.documentMemory(store.posting(b.id)!, true, false).preferences, []);
+    writing.used.add(writing.preferences[0]!.id);
+    assert.equal(store.forgetStyle(store.posting(c.id)!, writing.preferences[0]!.id), false);
+    store.editLetter(c.id, c.letter!.id, "Unrelated", true);
+    assert.ok(store.checkMemory(writing));
+    const pending = open(b.id);
+    pending.decisions.push({
+        edit: pending.edits[0]!.id,
+        scope: "shared",
+        instruction: "Avoid jargon",
+        lifetime: "always",
+    });
+    store.commitLetter(b.id, draft.id, { ...draft, id: crypto.randomUUID() }, pending);
+    const shared = open(c.id);
+    const style = shared.preferences[0]!;
+    shared.used.add(style.id);
+    assert.ok(store.forgetStyle(store.posting(c.id)!, style.id));
+    assert.equal(store.checkMemory(shared), false);
+    assert.ok(store.checkMemory(writing));
+    store.removeApplication(a.id);
+    assert.equal(store.checkMemory(writing), false);
+    assert.deepEqual(open(b.id).preferences, []);
 });
 
 test("saved versions reject stale writes and cannot restore revoked highlights", (t) => {
@@ -493,7 +624,7 @@ test("aliases resolve within a type and rejected suggestions stay excluded", (t)
 test("unsupported and unversioned nonempty career databases stay untouched", (t) => {
     const directory = mkdtempSync(join(tmpdir(), "career-version-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
-    for (const version of [0, 1, 12, careerSchemaVersion + 1]) {
+    for (const version of [0, 1, 12, 14, careerSchemaVersion + 1]) {
         const file = join(directory, version + ".sqlite");
         const db = new DatabaseSync(file);
         db.exec("CREATE TABLE original(id INTEGER); INSERT INTO original VALUES (1); PRAGMA user_version=" + version);

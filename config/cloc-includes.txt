@@ -114,6 +114,7 @@ packages-agent/assistant/src/application/recovery.ts
 packages-agent/assistant/src/application/requests.ts
 packages-agent/assistant/src/application/solve.ts
 packages-agent/assistant/src/documents.ts
+packages-agent/assistant/src/editor.ts
 packages-agent/assistant/src/evidence.ts
 packages-agent/assistant/src/import.ts
 packages-agent/assistant/src/index.ts
@@ -181,11 +182,13 @@ packages-career/profile/src/resume.ts
 packages-career/storage/package.json
 packages-career/storage/src/answers.ts
 packages-career/storage/src/applications.ts
+packages-career/storage/src/document-memory.ts
 packages-career/storage/src/imports.ts
 packages-career/storage/src/index.ts
 packages-career/storage/src/profile.ts
 packages-career/storage/src/records.ts
 packages-career/storage/src/resumes.ts
+packages-career/storage/src/revisions.ts
 packages-career/storage/src/schema.ts
 packages-career/storage/src/tracker.ts
 packages-career/storage/src/tracker/postings.ts

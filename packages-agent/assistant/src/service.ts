@@ -21,14 +21,15 @@ import {
 } from "@get-hired/career-application";
 import { AssistantError, startPageTask, type ModelClient } from "@get-hired/agent-runtime";
 import { redact, type Result } from "./index.ts";
-import { draftAnswer } from "./evidence.ts";
-export { identifyLetters, writeDocument, type DocumentRenderer } from "./documents.ts";
+import { createResearch, draftAnswer } from "./evidence.ts";
+export { identifyDocuments, writeDocument, type DocumentRenderer } from "./documents.ts";
 import { matchFields, type DecisionCache, type Sources } from "./application/matching.ts";
 import { classifyContext, questionnaire } from "./application/context.ts";
 import { matchCategory, matchOption } from "./application/options.ts";
 import type { requestSchema } from "./application/requests.ts";
 
 export { AssistantError, draftAnswer, matchFields, matchOption, type DecisionCache };
+export { researchSessions } from "./evidence.ts";
 export { solveForm } from "./application/solve.ts";
 export { suggestFit } from "./resume.ts";
 export { applicationRequest, requestSchema } from "./application/requests.ts";
@@ -216,7 +217,7 @@ export async function runAssistant(
         ? await page.answer(question, maxCharacters)
         : await draftAnswer(
               client,
-              profile(),
+              createResearch(profile(), "").open(question),
               JSON.stringify({ question: redact(question), maxCharacters, context: page.answerContext }),
           );
     if (result.kind === "answer") {

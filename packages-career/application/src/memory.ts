@@ -14,6 +14,7 @@ import {
     historyColumn,
     jobPreference,
     letterField,
+    documentTarget,
     localMapping,
     privacy,
     questionnaireField,
@@ -518,7 +519,7 @@ export function fieldPolicy(field: Field, match?: Mapping) {
             memoryScopes.push("job");
         }
     }
-    const limit = Math.min(5000, field.limit ?? 5000);
+    const limit = letter ? documentTarget(field).limit : Math.min(5000, field.limit ?? 5000);
     function valid(value: string) {
         if (!value.trim() || value.length > limit) {
             return false;

@@ -9,12 +9,15 @@ import { applicationRoute } from "@get-hired/career-application/route";
 import {
     resumeContent,
     applicationSchema,
-    type WritingFeedback,
+    type Letter,
+    type DocumentMemory,
     type Application,
     type JobSummary,
     type Posting,
 } from "@get-hired/career-application";
-import { checkedVersion, versionSchema } from "@get-hired/career-profile/resume";
+import { revisions, evidenceKey } from "./revisions.ts";
+import { documentMemory } from "./document-memory.ts";
+import { checkedVersion } from "@get-hired/career-profile/resume";
 import type { DatabaseSync } from "node:sqlite";
 import { readProfile, readRevision } from "./records.ts";
 import type { Transaction } from "./transaction.ts";
@@ -24,7 +27,7 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
         const rows = db
             .prepare(
                 `SELECT jobs.id, title, employer, host, applications.id IS NULL AS stale
-            FROM jobs LEFT JOIN applications USING(id) ORDER BY updated DESC`,
+            FROM jobs LEFT JOIN applications ON applications.id=jobs.id AND applications.revision=(SELECT revision FROM profile) ORDER BY updated DESC`,
             )
             .all();
         return rows.map((r) => ({
@@ -74,18 +77,19 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
         return rows.length === 1 && rows[0] ? posting(String(rows[0].id)) : undefined;
     }
 
+    const docs = revisions(db);
+    const memory = documentMemory(db);
     function application(id: string) {
         const row = db
-            .prepare(
-                "SELECT a.data, r.selection FROM applications a JOIN resumes r ON r.id=a.resume_id WHERE a.id=? AND a.revision=?",
-            )
+            .prepare("SELECT data,resume_id FROM applications WHERE id=? AND revision=?")
             .get(id, readRevision(db));
         const job = row && posting(id);
-        if (!job) {
+        if (!row || !job) {
             return;
         }
         const data = JSON.parse(String(row.data));
-        const selection = versionSchema.parse(JSON.parse(String(row.selection)));
+        const profile = readProfile(db);
+        const selection = { ...docs.resume(String(row.resume_id)), revision: profile.revision };
         return applicationSchema.parse({
             id,
             host: job.host,
@@ -94,69 +98,83 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
             url: job.url,
             location: job.location,
             ...data,
-            report: { ...data.report, ...resumeContent(selection, readProfile(db)) },
+            letter: docs.letter(id),
+            revisions: docs.history(id),
+            report: { ...data.report, ...resumeContent(selection, profile) },
         });
     }
-
-    function feedback(): WritingFeedback[] {
-        return db
-            .prepare("SELECT document,before,after FROM writing_feedback WHERE revision=? ORDER BY id DESC")
-            .all(readRevision(db))
-            .map((row) => ({ document: String(row.document), before: String(row.before), after: String(row.after) }));
-    }
-
-    function saveApplication(input: Application) {
+    function saveApplication(input: Application, session?: DocumentMemory) {
         return transaction("BEGIN IMMEDIATE", () => {
             const job = applicationSchema.parse(input);
-            const version = checkedVersion(job.report.selection, readProfile(db));
-            db.prepare(
-                `INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET updated=excluded.updated, title=excluded.title`,
-            ).run(
-                job.id,
-                job.host,
-                job.employer,
-                job.report.title,
-                job.description,
-                Date.now(),
-                job.url ?? "",
-                job.location ?? "",
-            );
-            const existing = db
-                .prepare(
-                    "SELECT resume_id,version FROM applications JOIN resumes ON resumes.id=resume_id WHERE applications.id=?",
-                )
-                .get(job.id);
+            const profile = readProfile(db);
+            const v = checkedVersion(job.report.selection, profile);
+            const existing = application(job.id);
+            const { strategy, title, requirements } = job.report;
             if (!existing) {
-                if (version.version !== 0) {
+                if (v.version !== 0) {
                     throw new Error("The application changed.");
                 }
-                db.prepare("INSERT INTO resumes VALUES (?,1,?)").run(
-                    version.id,
-                    JSON.stringify({ ...version, version: 1 }),
+                rememberPosting({ ...job, title });
+                db.prepare("UPDATE jobs SET updated=?,title=? WHERE id=?").run(Date.now(), title, job.id);
+                docs.append(
+                    v.id,
+                    0,
+                    "resume",
+                    { ...v, version: 1 },
+                    resumeContent(v, profile).resume,
+                    {
+                        evidence: evidenceKey(
+                            profile,
+                            v,
+                            requirements.flatMap((r) => r.sources),
+                        ),
+                        memories: [...(session?.used ?? [])],
+                    },
+                    "sol",
+                    job.id,
                 );
-            } else if (existing.resume_id !== version.id || existing.version !== version.version) {
-                throw new Error("The resume changed.");
+                db.prepare(
+                    "INSERT INTO applications VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,revision=excluded.revision,resume_id=excluded.resume_id",
+                ).run(
+                    job.id,
+                    profile.revision,
+                    v.id,
+                    JSON.stringify({
+                        report: { strategy, title, requirements },
+                        answers: job.answers,
+                        channel: job.channel,
+                    }),
+                );
+                if (job.letter) {
+                    docs.saveLetter(job.id, undefined, job.letter, profile, { ...v, version: 1 }, []);
+                }
+            } else {
+                if (existing.report.selection.id !== v.id || existing.report.selection.version !== v.version) {
+                    throw new Error("The resume changed.");
+                }
+                // Auxiliary answers and channel updates never own document heads.
+                db.prepare("UPDATE applications SET data=json_patch(data,?) WHERE id=?").run(
+                    JSON.stringify({ answers: job.answers, channel: job.channel ?? existing.channel }),
+                    job.id,
+                );
             }
-            const { strategy, title, requirements } = job.report;
-            db.prepare(
-                `INSERT INTO applications VALUES (?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET data=excluded.data`,
-            ).run(
-                job.id,
-                version.revision,
-                version.id,
-                JSON.stringify({
-                    report: { strategy, title, requirements },
-                    letter: job.letter,
-                    answers: job.answers,
-                    channel: job.channel,
-                }),
-            );
+            if (session) {
+                memory.commit(session);
+            }
             return application(job.id)!;
         });
     }
-
+    function commitLetter(id: string, expected: string | undefined, letter: Letter, session: DocumentMemory) {
+        return transaction("BEGIN IMMEDIATE", () => {
+            const current = application(id);
+            if (!current) {
+                throw new Error("Job changed.");
+            }
+            memory.commit(session);
+            docs.saveLetter(id, expected, letter, readProfile(db), current.report.selection, [...session.used]);
+            return application(id)!.letter!;
+        });
+    }
     function editLetter(id: string, expected: string, text: string, learn: boolean) {
         return transaction("BEGIN IMMEDIATE", () => {
             const job = application(id);
@@ -164,20 +182,15 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
             if (!job || !letter || letter.id !== expected || !text.trim() || text.length > letter.target.limit) {
                 return;
             }
-            const edited = { ...letter, id: crypto.randomUUID(), text: text.trim(), edited: true, passages: [] };
-            db.prepare("UPDATE applications SET data=json_set(data,'$.letter',json(?)) WHERE id=?").run(
-                JSON.stringify(edited),
+            docs.saveLetter(
                 id,
+                expected,
+                { ...letter, id: crypto.randomUUID(), text: text.trim(), edited: true, passages: [] },
+                readProfile(db),
+                job.report.selection,
+                [],
+                learn,
             );
-            if (learn && text !== letter.text) {
-                db.prepare("INSERT INTO writing_feedback(job,document,before,after,revision) VALUES(?,?,?,?,?)").run(
-                    id,
-                    "letter",
-                    letter.text,
-                    edited.text,
-                    job.report.selection.revision,
-                );
-            }
             return application(id);
         });
     }
@@ -191,7 +204,10 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
         rememberPosting,
         posting,
         postingForForm,
-        feedback,
+        documentMemory: memory.open,
+        forgetStyle: memory.forget,
+        checkMemory: memory.check,
+        commitLetter,
         editLetter,
         application,
         saveApplication,

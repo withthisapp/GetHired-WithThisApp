@@ -88,6 +88,8 @@ export function createLabels(platform: string | undefined) {
         const legend = node.closest("fieldset")?.querySelector<HTMLElement>("legend")?.innerText;
         return {
             required,
+            ...(node.matches("input[type=file],textarea") &&
+                ((description?.length ?? 0) > 400 || (legend?.length ?? 0) > 100) && { ambiguous: true as const }),
             help: description?.replace(/\s+/g, " ").slice(0, 400) || undefined,
             group: legend && clean(legend) !== clean(label) ? clean(legend).slice(0, 100) : undefined,
         };
@@ -134,7 +136,7 @@ export function createLabels(platform: string | undefined) {
             copy?.textContent.trim() ||
             wrapper?.querySelector<HTMLElement>('label,[data-automation-id="formLabel"]')?.innerText ||
             node.getAttribute("placeholder") ||
-            node.getAttribute("name") ||
+            (!node.matches("input[type=file]") && node.getAttribute("name")) ||
             ""
         )
             .replace(/\s+/g, " ")

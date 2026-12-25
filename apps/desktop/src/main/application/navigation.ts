@@ -6,13 +6,13 @@
  */
 
 import type { WebContents } from "electron";
-import { authorize, localMapping, privacy, type Field } from "@get-hired/career-application";
+import { documentSlot, authorize, localMapping, privacy, type Field } from "@get-hired/career-application";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { UsageEvent } from "@get-hired/agent-settings";
 import { redact, type FlowPlan, type Request, type Result } from "@get-hired/agent-assistant";
 import { sourceChannel, type createInspection } from "./inspection.ts";
 import {
-    identifyLetters,
+    identifyDocuments,
     fillPlan,
     flowInput,
     planApplication,
@@ -87,14 +87,21 @@ export function createNavigation(
         const url = page.getURL();
         const host = new URL(url).hostname;
         const client = { signal: controller.signal, record, check };
-        const apiKey = await key();
-        check();
+
         async function decide(
             input: ReturnType<typeof flowInput>,
             scope: string,
             fields: Field[] = [],
             editableDocument?: string,
         ): Promise<FlowPlan> {
+            const slot = documentSlot(fields, "letter");
+            const cachedLetter =
+                input.tools.length === 1 &&
+                input.tools[0] === "letter" &&
+                slot &&
+                fieldState(page).reusable.has(slot.id);
+            const apiKey = cachedLetter ? undefined : await key();
+            check();
             if (!apiKey) {
                 return {
                     kind: "plan",
@@ -248,19 +255,22 @@ export function createNavigation(
         if (!next && scan.token !== request.token) {
             return rescan();
         }
-        if (!next && apiKey) {
+        if (!next) {
             const { classify } = fieldState(page);
             const candidates: Field[] = scan.fields.filter((field: Field) => classify(field));
-            if (candidates.length) {
+            const apiKey = candidates.length ? await key() : undefined;
+            check();
+            if (candidates.length && apiKey) {
                 const results = await pool.run(
                     { controller, priority: 0, label: "Identify application documents" },
-                    (ticket) => identifyLetters({ ...client, ...ticket, key: apiKey }, candidates),
+                    (ticket) => identifyDocuments({ ...client, ...ticket, key: apiKey }, candidates),
                 );
                 check();
                 candidates.forEach((field, index) => classify(field, results[index]));
                 return { kind: "identified" };
             }
         }
+        const resume = documentSlot(scan.fields, "resume");
         const input = flowInput(next ? "next_step" : "fill_fields", {
             tools: next ? [] : request.tools,
             platform: scan.platform,
@@ -271,7 +281,7 @@ export function createNavigation(
             fields: scan.fields,
             history: !!scan.add.length || scan.fields.some((f: Field) => !!f.section),
             job: !next && request.job,
-            upload: !next && !!scan.resume && (prefs.upload || (request.job && request.documents)),
+            upload: !next && !!resume && (prefs.upload || (request.job && request.documents)),
         });
         const scope = JSON.stringify([scan.step, scan.frame, scan.heading, scan.blocked, scan.nextLabel]);
         const plan = await decide(

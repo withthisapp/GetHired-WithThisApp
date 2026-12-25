@@ -19,6 +19,7 @@ import type { ApplicationFact } from "@get-hired/career-profile/answers";
 import { applicationMemory } from "../src/application/memory.ts";
 import { formSession } from "../src/application/solve.ts";
 import { literalMeaning, memoryVersion } from "@get-hired/career-profile/answers";
+const browse = { queries: [], roles: [], ids: [], offset: 0 };
 const origin = {
     source: "site" as const,
     meaning: literalMeaning("Question"),
@@ -118,7 +119,7 @@ test("Sol can only use disclosed evidence on live fields and cannot replay an un
     const answer = { field: 0, source: "experience" as const, detail: "", value: "Yes", evidence: [0] };
     await session.apply({ answers: [answer] });
     assert.deepEqual(writes, []);
-    assert.doesNotMatch(JSON.stringify(session.search("")), /private note|private@example/);
+    assert.doesNotMatch(JSON.stringify(session.search(browse)), /private note|private@example/);
     await session.apply({
         answers: [
             { ...answer, evidence: [1] },
@@ -204,7 +205,7 @@ test("a follow-up must respect the live selection even after a successful Yes wr
         },
         [intent(0, "experience", [0]), intent(1, "narrative", [0])],
     );
-    session.search("");
+    session.search(browse);
     const detail = {
         field: 1,
         source: "narrative" as const,
@@ -430,7 +431,7 @@ test("applicant-only fields accept an exact user answer through Sol, never evide
         session.fields.map((f) => f.id),
         [field.id],
     );
-    session.search("");
+    session.search(browse);
     const guess = { field: 0, source: "experience" as const, detail: "", value: "Yes", evidence: [0] };
     await session.apply({ answers: [guess] });
     assert.deepEqual(writes, []);
@@ -486,7 +487,7 @@ test("neither spelling of an attendance commitment accepts a professional achiev
         fields.map((_, i) => intent(i, "experience", [0])),
     );
     assert.equal(session.fields.length, 2);
-    session.search("");
+    session.search(browse);
     await session.apply({
         answers: fields.map((_, field) => ({
             field,
@@ -553,7 +554,7 @@ test("a writer cannot borrow another field's evidence or reuse authority on a ch
         },
         [intent(0, "experience", [0]), intent(1, "experience"), intent(2, "experience", [0]), intent(3, "applicant")],
     );
-    session.search("");
+    session.search(browse);
     await session.apply({
         answers: fields.map((_, field) => ({
             field,

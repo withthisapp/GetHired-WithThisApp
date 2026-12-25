@@ -10,8 +10,17 @@ import type { Model } from "@earendil-works/pi-ai";
 import { stream } from "@earendil-works/pi-ai/api/openai-responses";
 import { agentModel, type UsageEvent } from "@get-hired/agent-settings";
 import { z } from "zod";
-import { AssistantError, type AgentTask } from "./index.ts";
+import { AssistantError, editorLimits, type AgentTask } from "./index.ts";
 
+const documentTools = [
+    "read_job",
+    "read_document",
+    "create_document",
+    "edit_document",
+    "compare_documents",
+    "render_document",
+    "review_document",
+] as const;
 const policy = {
     flow: {
         calls: 7,
@@ -23,10 +32,10 @@ const policy = {
     chat: { calls: 3, tools: ["search_profile", "review_profile"], finish: "reply_to_profile_chat", tokens: 12000 },
     profile: { calls: 3, tools: ["read_bullets"], finish: "ask_profile_questions", tokens: 2000 },
     draft: { calls: 3, tools: ["search_evidence"], finish: "draft_answer", tokens: 4000 },
-    fit: { calls: 1, tools: [], finish: "suggest_layout", tokens: 6500 },
+    fit: { calls: editorLimits.fit.turns, tools: documentTools, finish: "finish_document", tokens: 6500 },
     analyze: {
-        calls: 10,
-        tools: ["search_experience", "read_experience", "search_memory", "render_document"],
+        calls: editorLimits.analyze.turns,
+        tools: [...documentTools, "search_evidence", "find_related", "search_memory"],
         finish: "finish_document",
         tokens: 12000,
     },
@@ -86,14 +95,19 @@ export function loopTool<T>(name: string, description: string, schema: z.ZodType
     return tool(name, description, schema, execute, false);
 }
 
-// Only the feature's terminal tool can produce a result. Its arguments stay
-// in the main process for domain validation and never become tool feedback.
+// A domain tool can complete a task only through its locally verified result.
+// Terminal arguments never become tool feedback.
 export async function runLoop<T>(
     task: AgentTask,
     instructions: string,
     input: string,
     actions: AgentTool[],
-    result: { schema: z.ZodType<T>; description: string },
+    result: {
+        schema: z.ZodType<T>;
+        description: string;
+        turn?: (turnsLeft: number) => { state: unknown; actions?: string[] | undefined };
+        completed?: () => T | undefined;
+    },
 ): Promise<T> {
     const {
         feature,
@@ -127,6 +141,24 @@ export async function runLoop<T>(
     // With no intermediate tools, finish in a single turn.
     let remaining: number = actions.length ? calls : 1;
     let status: number | undefined;
+    let selected = tools;
+    // Keep every budget update in the transcript. Replacing an earlier update
+    // on the next request would invalidate the entire conversation after it.
+    function progress() {
+        const turn = result.turn?.(remaining);
+        if (!turn) {
+            return [];
+        }
+        const options = turn.actions;
+        selected = options ? tools.filter((t) => t.name === finish || options.includes(t.name)) : tools;
+        return [
+            {
+                role: "user" as const,
+                content: JSON.stringify({ turnsIncludingThis: remaining, ...task.budget(), state: turn.state }),
+                timestamp: Date.now(),
+            },
+        ];
+    }
     const transport: StreamFn = (_, context) => {
         check();
         if (remaining-- <= 0) {
@@ -151,7 +183,9 @@ export async function runLoop<T>(
             maxTokens: tokens,
             maxRetries: 0,
             signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
-            toolChoice: remaining ? "required" : { type: "function", name: finish },
+            toolChoice: (result.turn ? selected.length > 1 : remaining > 0)
+                ? "required"
+                : { type: "function", name: finish },
             onPayload: (body) => ({ ...(body as object), parallel_tool_calls: false, store: false }),
             fetch: async (url, init) => {
                 await beforeRequest?.(init?.signal ?? signal);
@@ -197,13 +231,21 @@ export async function runLoop<T>(
     };
 
     const timestamp = Date.now();
+    const initial = progress();
     await runAgentLoop(
-        [{ role: "user", content: input, timestamp }],
-        { messages: [{ role: "system", content: instructions, timestamp }], tools },
+        [{ role: "user", content: input, timestamp }, ...initial],
+        { messages: [{ role: "system", content: instructions, timestamp }], tools: selected },
         {
             model,
             toolExecution: "sequential",
             convertToLlm: (messages) => messages,
+            prepareNextTurn({ context }) {
+                if (!result.turn) {
+                    return undefined;
+                }
+                const messages = progress();
+                return { context: { ...context, tools: selected }, messages };
+            },
             async beforeToolCall({ assistantMessage }) {
                 check();
                 if (assistantMessage.content.filter((c) => c.type === "toolCall").length !== 1) {
@@ -222,6 +264,10 @@ export async function runLoop<T>(
                 }
                 if (message.stopReason !== "toolUse") {
                     throw new AssistantError("The agent stopped. Check your API key and connection.");
+                }
+                const completed = result.completed?.();
+                if (completed !== undefined) {
+                    final = { value: completed };
                 }
                 if (final || remaining <= 0) {
                     return { action: "end" };

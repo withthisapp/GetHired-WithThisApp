@@ -24,9 +24,13 @@ export type Section = keyof typeof sectionNames;
 export function visibleSections(sections: Section[], compact = false) {
     return sections.filter((section) => !compact || section !== "certification");
 }
-const order = Object.keys(sectionNames) as Section[];
+export const sections = Object.keys(sectionNames) as Section[];
+const order = sections;
+export const headingSchema = z.partialRecord(z.enum(sections), z.string().trim().min(1).max(70));
+export const templateSchema = z.enum(["Classic", "Modern", "Compact"]);
 export const designSchema = z.strictObject({
-    template: z.enum(["Classic", "Modern", "Compact"]),
+    template: templateSchema,
+    headings: headingSchema.optional(),
     paper: z.enum(["Letter", "A4"]),
     font: z.enum(["XCharter", "Heros", "Termes", "Pagella"]),
     size: z.number().min(9).max(13).multipleOf(0.5),
@@ -69,6 +73,7 @@ export const preferenceSchema = z.strictObject({
     pages: lengthSchema,
     template: designSchema.shape.template,
     paper: designSchema.shape.paper,
+    sectionOrder: z.enum(["auto", "fixed"]).default("auto"),
     optimize: z.boolean(),
     prepare: z.boolean(),
     applyOnOpen: z.boolean(),
@@ -107,6 +112,7 @@ export const versionSchema = z.strictObject({
             z.strictObject({
                 id: z.uuid(),
                 confirmedAt: z.iso.datetime(),
+                supporting: z.array(z.strictObject({ id: z.uuid(), confirmedAt: z.iso.datetime() })).optional(),
                 text: z.string().trim().min(1).max(1500),
             }),
         )
@@ -131,8 +137,13 @@ export function applyPreferences(v: ResumeVersion, preferences: Preferences): Re
 }
 
 export function newVersion(profile: CareerProfile, preferences = defaults): ResumeVersion {
-    const entries = profile.experiences;
-    const highlights = profile.facts.filter(confirmed);
+    // A bounded starting selection keeps the manual editor usable. Sol searches the full library.
+    const compact = preferences.pages === 1;
+    const limits = { work: 6, project: 3, education: 4, certification: compact ? 1 : 2 };
+    const entries = profile.experiences.filter((e) => limits[e.kind]-- > 0);
+    const highlights = entries.flatMap((e) =>
+        profile.facts.filter((f) => confirmed(f) && f.experienceId === e.id).slice(0, 2),
+    );
     return applyPreferences(
         {
             id: crypto.randomUUID(),
@@ -143,7 +154,10 @@ export function newVersion(profile: CareerProfile, preferences = defaults): Resu
             entries: entries.map((e) => e.id),
             highlights: highlights.map((f) => f.id),
             compactSkills: true,
-            skills: profile.tags.filter((t) => t.category).map((t) => t.id),
+            skills: profile.tags
+                .filter((t) => t.category)
+                .slice(0, { 1: 8, auto: 10, 2: 14 }[preferences.pages])
+                .map((t) => t.id),
             header: [
                 "fullName",
                 "firstName",
@@ -173,7 +187,20 @@ export function refreshVersion(v: ResumeVersion, profile: CareerProfile): Resume
         (edit) =>
             v.highlights.includes(edit.id) &&
             facts.has(edit.id) &&
-            profile.facts.some((f) => f.id === edit.id && f.confirmedAt === edit.confirmedAt),
+            profile.facts.some(
+                (f) =>
+                    f.id === edit.id &&
+                    f.confirmedAt === edit.confirmedAt &&
+                    edit.supporting?.every((s) =>
+                        profile.facts.some(
+                            (other) =>
+                                other.id === s.id &&
+                                confirmed(other) &&
+                                other.confirmedAt === s.confirmedAt &&
+                                other.experienceId === f.experienceId,
+                        ),
+                    ) !== false,
+            ),
     );
     return {
         ...v,

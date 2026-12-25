@@ -8,7 +8,7 @@
 import { AssistantError, suggestFit } from "@get-hired/agent-assistant/service";
 import type { BrowserWindow } from "electron";
 import { compose, fitSchema } from "@get-hired/career-profile/resume";
-import { renderResume } from "../resume.ts";
+import { documentRenderer, renderResume } from "../resume.ts";
 import type { FeatureRoutes, RequestHandler, ShellIPC, Workflow } from "./shell.ts";
 
 export function resumeRoutes(
@@ -30,14 +30,25 @@ export function resumeRoutes(
         try {
             const store = getCareer();
             const profile = store.read();
+            const { sectionOrder } = store.preferences();
             const check = () => {
+                if (sectionOrder !== store.preferences().sectionOrder) {
+                    throw new AssistantError("Section order changed. Request suggestions again.");
+                }
                 if (profile.revision !== store.revision()) {
                     throw new AssistantError("Profile changed. Review your selection.");
                 }
             };
             return await pool.run(
                 { label: "Resume layout", priority: 1, controller, revision: profile.revision },
-                (ticket) => suggestFit({ ...ticket, key: getKey, record, check }, profile, input.data),
+                (ticket) =>
+                    suggestFit(
+                        { ...ticket, key: getKey, record, check },
+                        profile,
+                        input.data,
+                        sectionOrder,
+                        documentRenderer(win)(profile, store.readDetails()),
+                    ),
             );
         } catch (error) {
             return {

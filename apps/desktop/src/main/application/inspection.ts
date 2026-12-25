@@ -6,7 +6,7 @@
  */
 
 import type { WebContents } from "electron";
-import type { Result } from "@get-hired/agent-assistant";
+import { redact, type Result } from "@get-hired/agent-assistant";
 import { AssistantError, stale } from "@get-hired/agent-assistant/service";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { CareerProfile } from "@get-hired/career-profile";
@@ -14,6 +14,9 @@ import {
     applicationHistory,
     documentCandidate,
     documentTarget,
+    documentSlot,
+    matchesTarget,
+    type DocumentDecision,
     type Field,
     type Application,
     type Posting,
@@ -63,7 +66,8 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         {
             document: string | undefined;
             url: string;
-            documents: Map<string, number>;
+            reusable: Set<string>;
+            documents: Map<string, DocumentDecision>;
             known: Map<string, Mapping>;
             choices: Map<string, { key: string; value: string; revision: number; details: string }>;
             decisions: Map<string, FieldDecision>;
@@ -148,7 +152,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             throw new AssistantError(stale);
         }
         const binding = tracker.current(page)?.jobId;
-        const { memory, decisions, known, posting, classify } = fieldState(page);
+        const { memory, decisions, known, posting, classify, reusable } = fieldState(page);
         const jobId = binding ?? posting?.id;
         const memoryPosting = postingForMemory(store, jobId, posting);
         function restore(field: Field) {
@@ -156,8 +160,24 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             classify(field);
             return memory.restore(field, scan, jobId);
         }
+        reusable.clear();
+        const cached = jobId && store.application(jobId)?.letter;
+        if (cached && cached.context === redact(store.preferences().answerContext?.trim() ?? "")) {
+            const eligible = scan.fields.filter(
+                (field: Field) => documentCandidate(field) && matchesTarget(documentTarget(field), cached.target),
+            );
+            if (eligible.length === 1) {
+                classify(eligible[0], { purpose: "letter", characters: cached.target.limit });
+                reusable.add(eligible[0].id);
+            }
+        }
         memory.observe(scan.fields, scan);
         scan.fields.forEach(restore);
+        const resume = documentSlot(scan.fields, "resume");
+        const resumeIndex = resume ? scan.fields.indexOf(resume) : undefined;
+        if (resume) {
+            scan.fields.splice(resumeIndex, 1);
+        }
         const edits = learn
             ? scan.learned.map((edit: { field: Field; value: string }) => ({
                   ...edit,
@@ -185,6 +205,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         return {
             kind: "fields",
             ...scan,
+            ...(resume && { resume: resume.id, resumeIndex, resumeRequired: !!resume.required }),
             ...learning,
             memoryJob: memoryPosting
                 ? { id: memoryPosting.id, employer: memoryPosting.employer, location: memoryPosting.location }
@@ -202,6 +223,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             state = {
                 document,
                 url,
+                reusable: new Set(),
                 documents: new Map(),
                 known: new Map(),
                 choices: new Map(),
@@ -213,21 +235,24 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         const posting = postings.get(page);
         const route = applicationRoute(page.getURL());
         const { documents } = state;
-        function classify(field: Field, limit?: number) {
+        function classify(field: Field, decision?: DocumentDecision) {
             if (!documentCandidate(field)) {
                 return false;
             }
             const key = JSON.stringify(documentTarget(field));
-            if (limit !== undefined) {
-                documents.set(key, limit);
+            if (decision) {
+                documents.set(key, decision);
             }
-            const bound = documents.get(key);
-            if (bound === undefined) {
+            const known = documents.get(key);
+            if (!known) {
                 return true;
             }
-            field.letter = bound > 0;
-            if (bound) {
-                field.limit = bound;
+            field.purpose = known.purpose;
+            if (known.purpose === "manual") {
+                field.siteOnly = true;
+            }
+            if (known.characters && known.purpose === "letter") {
+                field.characterBound = known.characters;
             }
             return false;
         }

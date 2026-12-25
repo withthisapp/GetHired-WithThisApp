@@ -200,7 +200,7 @@ export function StepSummary({
                             </span>
                         )}
                         {(scan?.letterStatus ||
-                            fields.some((field) => field.letter && (!skipLetter || field.required))) && (
+                            fields.some((field) => field.purpose === "letter" && (!skipLetter || field.required))) && (
                             <span>
                                 {scan?.letterStatus === "confirmed" && (
                                     <Check
@@ -226,7 +226,7 @@ export function StepSummary({
                                     id: resume,
                                     jobId: job?.id,
                                     documents: status.documents,
-                                    profile: empty ? true : undefined,
+                                    profile: !job || empty ? true : undefined,
                                     version: job && versionKey(job.report.selection),
                                 });
                             }}

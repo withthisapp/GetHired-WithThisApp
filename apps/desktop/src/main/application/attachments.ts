@@ -7,13 +7,15 @@
 
 import { isDeepStrictEqual } from "node:util";
 import type { BrowserWindow, WebContents } from "electron";
+import { confirmed } from "@get-hired/career-profile/evidence";
 import { compose, newVersion } from "@get-hired/career-profile/resume";
 import type { CareerProfile } from "@get-hired/career-profile";
 import {
     versionKey,
     documentTarget,
     authorize,
-    letterField,
+    documentSlot,
+    eligibleLetter,
     fieldPolicy,
     type Field,
 } from "@get-hired/career-application";
@@ -95,7 +97,7 @@ export async function attachDocument(
                 action: "upload",
                 id: request.id,
                 pdf: Buffer.from(bytes).toString("base64"),
-                ...(request.action === "letter" && { letter: true as const }),
+                kind: request.action === "letter" ? "letter" : "resume",
             },
             track,
         );
@@ -107,8 +109,7 @@ export async function attachDocument(
         const current = async (expected?: string) => {
             const scan = await inspect();
             scan?.fields.forEach((field: Field) => classify(field));
-            const slots: Field[] = scan?.fields.filter(letterField) ?? [];
-            const slot = slots.length === 1 ? slots[0] : undefined;
+            const slot = scan && documentSlot(scan.fields, "letter");
             check();
             const job = store.application(request.jobId);
             if (
@@ -118,8 +119,11 @@ export async function attachDocument(
                 job.report.selection.revision !== store.revision() ||
                 (expected !== undefined &&
                     (job.letter?.id !== expected ||
-                        job.letter.context !== redact(store.preferences().answerContext?.trim() ?? "") ||
-                        !isDeepStrictEqual(job.letter.target, documentTarget(slot))))
+                        !eligibleLetter(
+                            job.letter,
+                            documentTarget(slot),
+                            redact(store.preferences().answerContext?.trim() ?? ""),
+                        )))
             ) {
                 return;
             }
@@ -180,7 +184,7 @@ export async function attachDocument(
             draft.text,
             details.fullName || [details.firstName, details.lastName].filter(Boolean).join(" "),
         );
-        if ((await current(draft.id))?.kind !== "file") {
+        if ((await current(draft.id))?.kind !== "file" || !isDeepStrictEqual(details, store.readDetails())) {
             throw new AssistantError(stale);
         }
         return attach(pdf, () => {
@@ -190,11 +194,16 @@ export async function attachDocument(
         });
     }
 
+    async function liveResume() {
+        const scan = await inspect();
+        scan?.fields.forEach((field: Field) => classify(field));
+        return scan && documentSlot(scan.fields, "resume")?.id;
+    }
     const prefs = store.preferences();
     if (record?.jobId && request.jobId !== record.jobId) {
         throw new AssistantError(stale);
     }
-    if (!permitted((await inspect())?.resume, !!(prefs.upload || documents))) {
+    if (!permitted(await liveResume(), !!(prefs.upload || documents))) {
         throw new AssistantError(stale);
     }
     check();
@@ -207,11 +216,22 @@ export async function attachDocument(
     if (request.version !== binding) {
         throw new AssistantError(stale);
     }
-    if (request.profile) {
-        if (!request.jobId || selection.highlights.length) {
+    if (request.profile && request.jobId) {
+        if (selection.highlights.length) {
             throw new AssistantError(stale);
         }
         selection = newVersion(profile, prefs);
+    }
+    if (
+        !request.jobId &&
+        !request.profile &&
+        (selection.entries.length !== profile.experiences.length ||
+            selection.highlights.length !== profile.facts.filter(confirmed).length ||
+            selection.skills.length !== profile.tags.filter((t) => t.category).length)
+    ) {
+        throw new AssistantError(
+            "The profile resume uses a limited selection. Review it in Resumes or explicitly attach the profile PDF.",
+        );
     }
     if (!selection.highlights.length) {
         throw new AssistantError("Review your resume and select matching highlights before attaching.");
@@ -223,14 +243,15 @@ export async function attachDocument(
     if ("error" in pdf) {
         throw new AssistantError(pdf.error);
     }
-    if (!("bytes" in pdf) || !permitted((await inspect())?.resume, !!(store.preferences().upload || documents))) {
+    if (!("bytes" in pdf) || !permitted(await liveResume(), !!(store.preferences().upload || documents))) {
         throw new AssistantError(stale);
     }
     check();
     const current = request.jobId ? store.application(request.jobId) : undefined;
     if (
         (request.jobId && (!current || versionKey(current.report.selection) !== binding)) ||
-        !isDeepStrictEqual(details, store.readDetails())
+        !isDeepStrictEqual(details, store.readDetails()) ||
+        ((!request.jobId || request.profile) && !isDeepStrictEqual(prefs, store.preferences()))
     ) {
         throw new AssistantError(stale);
     }

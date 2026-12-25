@@ -24,7 +24,7 @@ import { redact, type Result } from "../index.ts";
 import { applicationMemory, type AnswerMemory } from "./memory.ts";
 import { interpretForm, meaningOf, describeQuestion, type Interpretation } from "./decisions.ts";
 import { memoryVersion } from "@get-hired/career-profile/answers";
-import { candidates } from "../evidence.ts";
+import { createResearch, searchTool, type Research } from "../evidence.ts";
 
 const answers = z.strictObject({
     answers: z.array(
@@ -42,6 +42,7 @@ type Receipt = Extract<Result, { kind: "solved" }>;
 
 interface Form {
     memory?: AnswerMemory;
+    research?: Research | undefined;
     order: string[];
     fields: Field[];
     job: Pick<Posting, "title" | "description" | "employer"> | undefined;
@@ -69,7 +70,8 @@ function readForm(form: Form) {
     const { job, profile, details } = form;
     const eligible = (field: Field) => canSolve(field, undefined, !!form.memory?.job);
     const fields = form.fields.filter(eligible);
-    const evidence = candidates(profile, fields.map((f) => f.label).join(" ") + " " + (job?.description ?? ""));
+    const research = form.research ?? createResearch(profile, job?.description ?? "");
+    const evidence = research.open(fields.map((f) => f.label).join(" "));
     // Adding a new private detail must not expose it to automatic routing.
     const professional: ApplicationKey[] = [
         "currentCompany",
@@ -122,30 +124,7 @@ export function formSession(
     });
     const memory = applicationMemory(fields, form.memory, approved);
     const receipt: Receipt = { kind: "solved", reused: [], attempted: [], verified: [], missing: [], review: {} };
-    const shown = new Set<number>();
-    function search(term: string) {
-        const query = term.toLowerCase().trim();
-        const items = evidence
-            .map((e, id) => ({ ...e, id }))
-            .filter(
-                (e) =>
-                    !shown.has(e.id) && [e.title, e.organization, e.statement].join(" ").toLowerCase().includes(query),
-            )
-            .slice(0, 8);
-        items.forEach((e) => shown.add(e.id));
-        return {
-            items: items.map(({ id, title, organization, statement, start, end, kind }) => ({
-                id,
-                title: redact(title),
-                organization: organization && redact(organization),
-                statement: redact(statement),
-                start,
-                end,
-                kind,
-            })),
-            remaining: evidence.length - shown.size,
-        };
-    }
+    const { shown, search } = evidence;
     function parent(field: Field) {
         const previous = form.order[form.order.indexOf(field.id) - 1];
         const index = fields.findIndex((f) => f.id === previous);
@@ -252,7 +231,7 @@ export function formSession(
             approvedDetail: plan?.detail,
         };
     }
-    return { apply, search, receipt, fields, keys, describe, closed, memory, evidenceCount: evidence.length };
+    return { apply, search, receipt, fields, keys, describe, closed, memory, evidenceCount: evidence.catalog.length };
 }
 
 export async function solveForm(client: ModelClient, form: Form): Promise<Receipt> {
@@ -278,13 +257,13 @@ export async function solveForm(client: ModelClient, form: Form): Promise<Receip
             meaning: item.meaning,
             scope: item.jobId ? "job" : "company",
         })),
-        evidence: snapshot.evidence.slice(0, 100).map(({ title, statement }, id) => ({
+        evidence: snapshot.evidence.catalog.slice(0, 100).map(({ title, statement, id }) => ({
             id,
             title: redact(title),
             statement: redact(statement),
         })),
     });
-    const { apply, search, receipt, fields, keys, describe, closed, memory, evidenceCount } = formSession(
+    const { apply, receipt, fields, keys, describe, closed, memory, evidenceCount } = formSession(
         client,
         form,
         decisions,
@@ -337,14 +316,7 @@ export async function solveForm(client: ModelClient, form: Form): Promise<Receip
         );
     }
     if (evidenceCount) {
-        tools.push(
-            loopTool(
-                "search_evidence",
-                "Retrieve confirmed applicant evidence by keyword, or use an empty term for the next page.",
-                z.strictObject({ term: z.string() }),
-                ({ term }) => search(term),
-            ),
-        );
+        tools.push(searchTool(snapshot.evidence));
     }
     try {
         const final = await runLoop(
@@ -356,7 +328,7 @@ export async function solveForm(client: ModelClient, form: Form): Promise<Receip
                 "Non-memory writes require the matching purpose and approvedDetail or approvedEvidence from interpretation. " +
                 "For source detail give an exact available key; the device supplies the private value. yearsExperience is an unfiltered career total. For ranges or counts with qualifying instructions, exclusions, time boundaries, or a narrower scope, use a matching applicant answer or ask. Do not assume a degree or graduation date. " +
                 "For experience choose a displayed option verbatim only for a directly evidenced professional accomplishment or experience. For narrative draft concise first-person career answers grounded in confirmed facts and this job, in the question language. For motivation, explain how concrete prior work connects to the opportunity. Read the job first. Avoid unsupported personal motives or claims of long-standing interest. Use the context for tone only. " +
-                "Cite evidence IDs returned by search_evidence for both. Use empty string or [] for unused parameters. Never generate contact information, personal facts, preferences, commitments, authorization, legal, compensation, demographic or negative answers. Never substitute one social network or link for another. No assumption from missing evidence. For unsupported fields report review. Never retry an unconfirmed write.",
+                "Retrieve approvedEvidence IDs together with search_evidence using ids. Cite only the returned IDs for each authorized question. Use empty string or [] for unused parameters. Never generate contact information, personal facts, preferences, commitments, authorization, legal, compensation, demographic or negative answers. Never substitute one social network or link for another. No assumption from missing evidence. For unsupported fields report review. Never retry an unconfirmed write.",
             JSON.stringify({
                 job: posting,
                 fields: fields.map((f, i) => describe(f, i)),

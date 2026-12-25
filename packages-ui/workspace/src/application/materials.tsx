@@ -34,8 +34,6 @@ export default function Resume({
     const [preview, show] = useState(false);
     const { report, history } = job;
     const { selection, resume } = report;
-    const selected = new Set(selection.highlights);
-    const shown = (r: Report["requirements"][number]) => r.sources.some((s) => selected.has(s.id));
     const required = report.requirements.filter((r) => r.required);
     const design = selection.design;
     return (
@@ -57,21 +55,19 @@ export default function Resume({
                 </small>
                 {!!required.length && (
                     <small>
-                        {required.filter((r) => r.support === "direct" && shown(r)).length} / {required.length}{" "}
-                        requirements covered
+                        {required.some((r) => r.covered === null)
+                            ? "Coverage needs review after edits"
+                            : `${required.filter((r) => r.covered).length} / ${required.length} requirements covered`}
                     </small>
                 )}
                 <p>{report.strategy}</p>
-                {!!report.bullets.length && (
+                {!!report.claims.length && (
                     <details>
                         <summary>Review sources</summary>
-                        {report.bullets.map((item) => (
-                            <blockquote key={item.id}>
-                                <strong>{item.organization || item.title}</strong>
-                                <p>{item.statement}</p>
-                                {selection.rewrites?.some((edit) => edit.id === item.id) && (
-                                    <p>In resume · {selection.rewrites.find((edit) => edit.id === item.id)?.text}</p>
-                                )}
+                        {report.claims.map(({ wording, sources }) => (
+                            <blockquote key={sources[0]!.id}>
+                                <p>{wording}</p>
+                                <Sources items={sources} />
                             </blockquote>
                         ))}
                     </details>
@@ -171,6 +167,75 @@ export default function Resume({
                         Draft cover letter
                     </SudoButton>
                 )}
+                {!!job.styles.length && (
+                    <details>
+                        <summary>Writing preferences</summary>
+                        {job.styles.map((style) => (
+                            <blockquote key={style.id}>
+                                <small>
+                                    {style.kind === "letter" ? "Cover letter" : "Resume"} · {style.scope}
+                                </small>
+                                <p>{style.instruction}</p>
+                                <button
+                                    type="button"
+                                    className="ga-link"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        void run({ action: "forgetStyle", jobId: job.id, version: style.id })
+                                    }
+                                >
+                                    Forget preference
+                                </button>
+                            </blockquote>
+                        ))}
+                    </details>
+                )}
+                {job.revisions?.some((r) => r.id !== job.letter?.id) && (
+                    <details>
+                        <summary>Earlier letters</summary>
+                        {job.revisions
+                            .filter((r) => r.id !== job.letter?.id)
+                            .map((r) => (
+                                <details key={r.id}>
+                                    <summary>
+                                        {r.author === "user" ? "Your edit" : "Sol"} · v{r.version} ·{" "}
+                                        {new Date(r.created).toLocaleString()}
+                                    </summary>
+                                    <div className="ga-copy">{r.text}</div>
+                                    <button
+                                        type="button"
+                                        className="ga-link"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            void navigator.clipboard
+                                                .writeText(r.text)
+                                                .then(() => void setCopied("Letter copied."))
+                                                .catch(() => void setCopied("Select the letter text to copy."))
+                                        }
+                                    >
+                                        Copy this letter
+                                    </button>
+                                    {job.letter && r.text.length <= job.letter.target.limit && (
+                                        <button
+                                            type="button"
+                                            className="ga-link"
+                                            disabled={busy}
+                                            onClick={() =>
+                                                void run({
+                                                    action: "editLetter",
+                                                    jobId: job.id,
+                                                    expected: job.letter!.id,
+                                                    text: r.text,
+                                                })
+                                            }
+                                        >
+                                            Restore as new edit
+                                        </button>
+                                    )}
+                                </details>
+                            ))}
+                    </details>
+                )}
             </div>
             {!!history.length && (
                 <details>
@@ -214,11 +279,14 @@ export default function Resume({
                         if (r.support === "partial") {
                             return "Partial evidence";
                         }
-                        if (shown(r)) {
+                        if (r.covered === null && r.sources.length) {
+                            return "Profile evidence · coverage needs review";
+                        }
+                        if (r.covered) {
                             return "In resume";
                         }
                         if (r.sources.length) {
-                            return "Evidence outside resume";
+                            return "Profile evidence · incomplete in resume";
                         }
                         return "Needs evidence";
                     };

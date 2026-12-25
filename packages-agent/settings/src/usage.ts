@@ -6,20 +6,7 @@
  */
 
 import { DatabaseSync } from "node:sqlite";
-import type { ModelUsage, UsageEvent, UsageRow } from "./index.ts";
-
-// USD per million tokens for the configured model.
-function estimate({ model, tokens }: UsageEvent) {
-    if (!tokens || tokens.input > 272000) {
-        return null;
-    }
-    const { input, output, cached, written } = tokens;
-    const ordinary = input - cached - written;
-    if (model === "gpt-6.2-sol") {
-        return (ordinary * 2 + cached * 0.1 + written * 2.5 + output * 10) / 1e6;
-    }
-    return null;
-}
+import { estimate, type ModelUsage, type UsageEvent, type UsageRow } from "./index.ts";
 
 export function modelUsage(event: UsageEvent): ModelUsage {
     return {

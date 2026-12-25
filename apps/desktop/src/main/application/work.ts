@@ -5,12 +5,24 @@
  * @description Work
  */
 
-import { type Posting, type Application, type LetterTarget, type Letter } from "@get-hired/career-application";
+import {
+    eligibleLetter,
+    type Posting,
+    type Application,
+    type LetterTarget,
+    type Letter,
+} from "@get-hired/career-application";
 import type { CareerProfile, Details } from "@get-hired/career-profile";
 import type { Result } from "@get-hired/agent-assistant";
 import { createHash } from "node:crypto";
 import { redact } from "@get-hired/agent-assistant";
-import { AssistantError, writeDocument, draftAnswer, type DocumentRenderer } from "@get-hired/agent-assistant/service";
+import {
+    AssistantError,
+    writeDocument,
+    draftAnswer,
+    researchSessions,
+    type DocumentRenderer,
+} from "@get-hired/agent-assistant/service";
 import type { UsageEvent } from "@get-hired/agent-settings";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { Pool, Ticket } from "../pool.ts";
@@ -70,28 +82,47 @@ export function createApplicationWork(
     record: (event: UsageEvent) => void,
     renderer: Renderer,
 ) {
+    const sessions = researchSessions();
     const letters = pendingJobs<Letter>(pool);
     const reports = pendingJobs<Application>(pool);
     const answers = pendingJobs<Result>(pool);
 
     // Job work owns a snapshot, never a WebContents or page tool.
-    function documentContext(store: ReturnType<typeof openCareerStore>, post: Posting) {
+    function documentContext(store: ReturnType<typeof openCareerStore>, post: Posting, kind: "resume" | "letter") {
         const profile = store.read();
         const preferences = store.preferences();
-        const feedback = preferences.reuse ? store.feedback() : [];
+        const memory = store.documentMemory(post, preferences.learn, preferences.reuse);
+        const settings = (p: typeof preferences) => [
+            p.pages,
+            p.template,
+            p.paper,
+            p.optimize,
+            kind === "resume" && p.sectionOrder,
+            p.learn,
+            p.reuse,
+            p.answerContext,
+        ];
         const details = store.readDetails();
         function unchanged() {
             if (
                 store.revision() !== profile.revision ||
-                JSON.stringify(store.preferences()) !== JSON.stringify(preferences) ||
+                JSON.stringify(settings(store.preferences())) !== JSON.stringify(settings(preferences)) ||
                 JSON.stringify(store.readDetails()) !== JSON.stringify(details) ||
                 !store.posting(post.id) ||
-                (preferences.reuse && JSON.stringify(store.feedback()) !== JSON.stringify(feedback))
+                !store.checkMemory(memory)
             ) {
                 throw new AssistantError("Job, writing preferences or profile changed. Prepare again.");
             }
         }
-        return { profile, preferences, post, feedback, render: renderer(profile, details), unchanged };
+        return {
+            profile,
+            preferences,
+            post,
+            memory,
+            research: sessions.forJob(profile, post),
+            render: renderer(profile, details),
+            unchanged,
+        };
     }
 
     async function prepare(post: Posting, automatic = false) {
@@ -122,7 +153,7 @@ export function createApplicationWork(
                     }
                 }
                 check();
-                const current = documentContext(store, post);
+                const current = documentContext(store, post, "resume");
                 const output = await writeDocument(
                     {
                         ...ticket,
@@ -142,16 +173,19 @@ export function createApplicationWork(
                     throw new AssistantError("Could not prepare this job.");
                 }
                 const report = output.report;
-                return store.saveApplication({
-                    id,
-                    host: post.host,
-                    description: post.description,
-                    employer: post.employer,
-                    url: post.url,
-                    location: post.location,
-                    report,
-                    answers: [],
-                });
+                return store.saveApplication(
+                    {
+                        id,
+                        host: post.host,
+                        description: post.description,
+                        employer: post.employer,
+                        url: post.url,
+                        location: post.location,
+                        report,
+                        answers: [],
+                    },
+                    current.memory,
+                );
             },
         );
     }
@@ -190,7 +224,8 @@ export function createApplicationWork(
                 };
                 check();
                 const input = JSON.stringify({ question: label, maxCharacters, job: job.description, context });
-                const result = await draftAnswer({ ...ticket, key, record, check }, store.read(), input);
+                const research = sessions.forJob(store.read(), job);
+                const result = await draftAnswer({ ...ticket, key, record, check }, research.open(label), input);
                 check();
                 if (result.kind === "answer") {
                     // Another question may have finished while this one was running.
@@ -210,16 +245,10 @@ export function createApplicationWork(
         if (!job || !post) {
             throw new AssistantError("Reopen this job.");
         }
-        const current = documentContext(store, post);
+        const current = documentContext(store, post, "letter");
         const prior = job.letter;
         const writing = redact(current.preferences.answerContext?.trim() ?? "");
-        if (
-            !regenerate &&
-            prior &&
-            prior.context === writing &&
-            JSON.stringify(target) === JSON.stringify(prior.target) &&
-            prior.text.length <= target.limit
-        ) {
+        if (!regenerate && prior && eligibleLetter(prior, target, writing)) {
             return prior;
         }
         const { revision, version, id } = job.report.selection;
@@ -249,14 +278,16 @@ export function createApplicationWork(
             if (output.kind !== "letter") {
                 throw new AssistantError("Review the letter.");
             }
-            return store.saveApplication({ ...check(), letter: output.letter }).letter!;
+            check();
+            return store.commitLetter(jobId, prior?.id, output.letter, current.memory);
         });
     }
 
     function cancel(jobId: string) {
+        sessions.forget(jobId);
         letters.cancel(jobId);
         reports.cancel(jobId);
         answers.cancel(jobId);
     }
-    return { prepare, answer, letter, cancel };
+    return { prepare, answer, letter, cancel, research: sessions.forJob };
 }

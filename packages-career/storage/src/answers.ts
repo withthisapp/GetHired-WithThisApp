@@ -63,8 +63,8 @@ export function answerStore(db: DatabaseSync, transaction: Transaction) {
         const answer = answerText.parse(value);
         const old = db
             .prepare(
-                `SELECT id, updated, answer, proposed FROM application_facts
-            WHERE normalized=? AND review=? AND job_id IS ? AND company=? AND context=?`,
+                `SELECT id, updated, answer, proposed FROM agent_memory
+            WHERE kind='answer' AND normalized=? AND review=? AND job_id IS ? AND company=? AND context=?`,
             )
             .get(normalized, Number(review), jobId ?? null, company, context);
         const now = Math.max(Date.now(), Number(old?.updated ?? 0) + 1);
@@ -72,7 +72,7 @@ export function answerStore(db: DatabaseSync, transaction: Transaction) {
             if (old.answer === answer || old.proposed === answer) {
                 return "unchanged";
             }
-            db.prepare("UPDATE application_facts SET proposed=?, updated=? WHERE id=?").run(
+            db.prepare("UPDATE agent_memory SET proposed=?, updated=? WHERE kind='answer' AND id=?").run(
                 answer,
                 now,
                 String(old.id),
@@ -92,7 +92,7 @@ export function answerStore(db: DatabaseSync, transaction: Transaction) {
             throw new Error("Saved answer changed");
         }
         db.prepare(
-            `INSERT INTO application_facts
+            `INSERT INTO agent_memory
             (id,question,normalized,answer,review,job_id,updated,company,context,lifetime,meaning,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT DO UPDATE SET answer=excluded.answer, updated=excluded.updated, proposed=NULL, lifetime=excluded.lifetime, meaning=excluded.meaning,source=excluded.source,question=excluded.question`,
         ).run(
@@ -118,7 +118,7 @@ export function answerStore(db: DatabaseSync, transaction: Transaction) {
             if (input.action === "renew") {
                 transaction("BEGIN IMMEDIATE", () => {
                     const renew = db.prepare(
-                        "UPDATE application_facts SET lifetime=?,updated=max(updated+1,?) WHERE id=? AND updated=? AND proposed IS NULL",
+                        "UPDATE agent_memory SET lifetime=?,updated=max(updated+1,?) WHERE kind='answer' AND id=? AND updated=? AND proposed IS NULL",
                     );
                     for (const item of input.items) {
                         if (!renew.run(input.lifetime, Date.now(), item.id, item.updated).changes) {
@@ -131,20 +131,20 @@ export function answerStore(db: DatabaseSync, transaction: Transaction) {
             let result;
             if (input.action === "remove") {
                 result = db
-                    .prepare("DELETE FROM application_facts WHERE id=? AND updated=?")
+                    .prepare("DELETE FROM agent_memory WHERE kind='answer' AND id=? AND updated=?")
                     .run(input.id, input.updated);
             } else if (input.action === "resolve") {
                 result = db
                     .prepare(
-                        `UPDATE application_facts SET answer=CASE WHEN ? THEN proposed ELSE answer END,
-                        source='review', proposed=NULL, updated=max(updated+1,?) WHERE id=? AND updated=? AND proposed IS NOT NULL`,
+                        `UPDATE agent_memory SET answer=CASE WHEN ? THEN proposed ELSE answer END,
+                        source='review', proposed=NULL, updated=max(updated+1,?) WHERE kind='answer' AND id=? AND updated=? AND proposed IS NOT NULL`,
                     )
                     .run(Number(input.accept), Date.now(), input.id, input.updated);
             } else {
                 result = db
                     .prepare(
-                        `UPDATE application_facts SET answer=?,updated=max(updated+1,?),proposed=NULL,
-                        lifetime=coalesce(?,lifetime), source='review' WHERE id=? AND updated=?`,
+                        `UPDATE agent_memory SET answer=?,updated=max(updated+1,?),proposed=NULL,
+                        lifetime=coalesce(?,lifetime), source='review' WHERE kind='answer' AND id=? AND updated=?`,
                     )
                     .run(input.answer, Date.now(), input.lifetime ?? null, input.id, input.updated);
             }
@@ -154,8 +154,8 @@ export function answerStore(db: DatabaseSync, transaction: Transaction) {
         }
         return db
             .prepare(
-                `SELECT a.*, j.title, j.employer, j.host FROM application_facts a
-            LEFT JOIN jobs j ON j.id=a.job_id ORDER BY a.updated DESC, a.rowid DESC`,
+                `SELECT a.*, j.title, j.employer, j.host FROM agent_memory a
+            LEFT JOIN jobs j ON j.id=a.job_id WHERE a.kind='answer' ORDER BY a.updated DESC, a.rowid DESC`,
             )
             .all()
             .map((row) => ({

@@ -1,6 +1,15 @@
 # Repository Audit - 2026-12-25
 
-## Summary
+## Remediation verification
+
+The findings and source line references below describe the original review. The follow-up used the document editor, revision store and career schema v15. The checklist records the observed cases only.
+
+- **Routing and delivery (001, 007, 008).** Sol classified the negated writing sample and transcript as manual, the three localized resumes as resumes and the letter as a letter. Replaying those decisions against isolated Electron file inputs produced no resume writes to the three incompatible fields, even with a misleading input name. A reduced profile selection required an explicit action. Default selections with 3, 301 and 501 confirmed project highlights all contained two. A fresh unique matching field on the same job accepted a reviewed letter as text or PDF without key access. Duplicate fields, a changed limit or format, another job and an obsolete approval failed the reuse check.
+- **History, coverage and quantities (002–004).** A rename retained the approved draft. A manual letter saved with learning disabled survived target adaptation, restart and a subsequent resume edit. Removing PostgreSQL left the profile evidence available and made coverage unknown. A simulated two-source assessment needed both sources in the final claims. The shared validator rejected changed counts, scale and units. A job-only greeting for Team 42 passed. Classic, Modern and Compact each produced a one-page PDF with a Spanish section heading.
+- **Execution and memory (005, 006).** Simulated responses created a draft and requested review in two writer turns. A single review HTTP 401 ended the task with the key-access error. An editorial issue allowed a corrected version through review. Rechecking the same candidate reused the verdict. A changed draft could not inherit approval. Concurrent edits on another job did not interrupt the writer. Revoking an inspected preference or disabling reuse did. The writer and reviewer received eligible style instructions without raw edits from other jobs.
+- **Rain acceptance.** On the public Software Engineer - Wallets application, an isolated fictional profile filled nine verified controls, seven required. A single selected resume matched the generated one-page PDF byte for byte. Site writes and upload requests were blocked, so the site receipt remained unconfirmed. No submission was attempted. The form had no letter slot. A separate replay of the captured posting and a simulated user edit produced a 481-character letter within a 1,000-character target and retained the prior text. The new draft respected the learned preference for a concise close.
+
+## Original summary
 
 Get Hired has eight findings in resume and cover letter preparation and delivery. The highest risk is that a label asking for a different document can reach resume dispatch. No production code was changed.
 
@@ -112,11 +121,11 @@ All 40 tests passed across seven files using Node's test runner. The files were 
 
 ## Follow-up Checklist
 
-- [ ] `AUDIT-001` - Only the intended document reaches an eligible target.
-- [ ] `AUDIT-002` - Editing a version or previewing another target preserves recoverable manual text.
-- [ ] `AUDIT-003` - Coverage reflects the current wording.
-- [ ] `AUDIT-004` - Quantities and job references use the appropriate evidence.
-- [ ] `AUDIT-005` - A review access error stops further calls with a useful reason.
-- [ ] `AUDIT-006` - Unrelated edits leave active document work intact.
-- [ ] `AUDIT-007` - A verified unchanged target can reuse a letter after reload without a key.
-- [ ] `AUDIT-008` - Large profiles start with a valid selection.
+- [x] `AUDIT-001` - Only the intended document reaches an eligible target.
+- [x] `AUDIT-002` - Editing a version or previewing another target preserves recoverable manual text.
+- [x] `AUDIT-003` - Coverage reflects the current wording.
+- [x] `AUDIT-004` - Quantities and job references use the appropriate evidence.
+- [x] `AUDIT-005` - A review access error stops further calls with a useful reason.
+- [x] `AUDIT-006` - Unrelated edits leave active document work intact.
+- [x] `AUDIT-007` - A verified unchanged target can reuse a letter after reload without a key.
+- [x] `AUDIT-008` - Large profiles start with a valid selection.

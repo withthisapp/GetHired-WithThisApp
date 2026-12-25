@@ -90,6 +90,16 @@ export function ResumePreferences({
                         <option>A4</option>
                     </select>
                 </label>
+                <label>
+                    Section order
+                    <select
+                        value={draft.sectionOrder}
+                        onChange={(e) => void edit({ sectionOrder: e.target.value === "fixed" ? "fixed" : "auto" })}
+                    >
+                        <option value="auto">Let Sol choose for each job</option>
+                        <option value="fixed">Fixed (Experience first)</option>
+                    </select>
+                </label>
                 <label className="cp-check">
                     <input
                         type="checkbox"

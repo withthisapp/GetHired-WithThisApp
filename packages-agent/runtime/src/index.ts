@@ -5,7 +5,7 @@
  * @description Index
  */
 
-import { agentModel, type Feature, type ModelDecision, type UsageEvent } from "@get-hired/agent-settings";
+import { agentModel, estimate, type Feature, type ModelDecision, type UsageEvent } from "@get-hired/agent-settings";
 import { z } from "zod";
 
 export class AssistantError extends Error {}
@@ -42,6 +42,11 @@ const metering = z
     }))
     .refine((t) => t.cached + t.written <= t.input && t.reasoning <= t.output);
 
+export const editorLimits = {
+    analyze: { turns: 10, checks: 8 },
+    fit: { turns: 7, checks: 5 },
+} as const;
+
 const policies = {
     chat: { agent: "profile", tools: ["loop"] },
     profile: { agent: "profile", tools: ["inspect_profile", "loop"] },
@@ -52,8 +57,8 @@ const policies = {
     flow: { agent: "application", tools: ["plan_application", "interpret_form", "loop"] },
     match: { agent: "application", tools: ["classify_fields", "interpret_form"] },
     option: { agent: "application", tools: ["confirmed_skills", "select_option", "loop"] },
-    fit: { agent: "resume", tools: ["loop"] },
-    analyze: { agent: "resume", tools: ["loop", "review_document"] },
+    fit: { agent: "resume", tools: ["loop", "review_document"] },
+    analyze: { agent: "resume", tools: ["loop", "review_document", "rank_evidence", "remember_style"] },
     draft: { agent: "resume", tools: ["loop"] },
     import: { agent: "discovery", tools: ["propose_profile_change"] },
     explore: { agent: "discovery", tools: ["loop"] },
@@ -155,14 +160,26 @@ function scope(client: TaskContext, action: keyof typeof policies) {
     const signal =
         action === "explore"
             ? client.signal
-            : AbortSignal.any([client.signal, AbortSignal.timeout(action === "analyze" ? 240000 : 120000)]);
+            : AbortSignal.any([
+                  client.signal,
+                  AbortSignal.timeout(action === "analyze" || action === "fit" ? 240000 : 120000),
+              ]);
     const available = new Set<string>(policies[action].tools);
+    let checks = action === "fit" || action === "analyze" ? Number(editorLimits[action].checks) : 0;
     function check() {
         signal.throwIfAborted();
         client.check?.();
     }
     function claim(name: string) {
         check();
+        if (name === "review_document" || name === "rank_evidence") {
+            // Semantic lookup may spend spare checks, never the final review.
+            if (!available.has(name) || available.has("loop") || checks <= (name === "rank_evidence" ? 1 : 0)) {
+                throw new AssistantError("No independent check available.");
+            }
+            checks--;
+            return;
+        }
         if (!available.delete(name)) {
             throw new AssistantError("Tool not allowed for this task.");
         }
@@ -176,7 +193,7 @@ function scope(client: TaskContext, action: keyof typeof policies) {
         check();
         return result;
     }
-    return { signal, check, claim, local };
+    return { signal, check, claim, local, checksLeft: () => checks };
 }
 
 // The page agent has no model transport, even on the explicit write path.
@@ -188,7 +205,22 @@ export function startPageTask(client: TaskContext, action: "scan" | "job" | "fil
 // Requests for the same action share usage attribution.
 export function startTask(client: ModelClient, feature: Feature) {
     const id = client.taskId ?? crypto.randomUUID();
-    const { signal, check, claim, local } = scope(client, feature);
+    const { signal, check, claim, local, checksLeft } = scope(client, feature);
+    let requests = 0;
+    let estimatedUSD: number | null = 0;
+    function record(event: UsageEvent) {
+        requests++;
+        const cost = estimate(event);
+        estimatedUSD = estimatedUSD === null || cost === null ? null : estimatedUSD + cost;
+        client.record(event);
+    }
+    function budget() {
+        return {
+            requests,
+            estimatedUSD: estimatedUSD === null ? null : Number(estimatedUSD.toFixed(7)),
+            checksLeft: checksLeft(),
+        };
+    }
     let key: string | undefined;
     async function credentials() {
         key ??= typeof client.key === "string" ? client.key : await client.key();
@@ -199,7 +231,7 @@ export function startTask(client: ModelClient, feature: Feature) {
         return {
             key,
             signal,
-            record: client.record,
+            record,
             beforeRequest: client.beforeRequest,
             rateLimited: client.rateLimited,
         };
@@ -293,7 +325,9 @@ export function startTask(client: ModelClient, feature: Feature) {
                 | "interpret_form"
                 | "classify_fields"
                 | "select_option"
+                | "rank_evidence"
                 | "review_document"
+                | "remember_style"
                 | "plan_application";
             audit?: ModelDecision[];
             description: string;
@@ -341,7 +375,7 @@ export function startTask(client: ModelClient, feature: Feature) {
         );
         return tool.execute(args);
     }
-    return { id, local, assess, openLoop, invoke };
+    return { id, local, assess, openLoop, invoke, budget };
 }
 
 export type AgentTask = ReturnType<typeof startTask>;

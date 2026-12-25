@@ -7,7 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-export const careerSchemaVersion = 14;
+export const careerSchemaVersion = 15;
 
 export function initialize(db: DatabaseSync) {
     const version = db.prepare("PRAGMA user_version").get()!.user_version;
@@ -72,9 +72,6 @@ export function initialize(db: DatabaseSync) {
         CREATE TABLE resume_review (
             id INTEGER PRIMARY KEY CHECK(id = 1), draft TEXT NOT NULL CHECK(json_valid(draft))
         ) STRICT;
-        CREATE TABLE resumes (
-            id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version > 0), selection TEXT NOT NULL CHECK(json_valid(selection))
-        ) STRICT;
         CREATE TABLE resume_preferences (
             id INTEGER PRIMARY KEY CHECK(id = 1), data TEXT NOT NULL CHECK(json_valid(data))
         ) STRICT;
@@ -83,25 +80,28 @@ export function initialize(db: DatabaseSync) {
             title TEXT NOT NULL, description TEXT NOT NULL, updated INTEGER NOT NULL,
             url TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT ''
         ) STRICT;
+        CREATE TABLE documents (
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('resume','letter')),
+            job TEXT UNIQUE REFERENCES jobs(id) ON DELETE CASCADE,
+            head INTEGER NOT NULL, current INTEGER NOT NULL DEFAULT 1,
+            CHECK((kind='letter')=(job IS NOT NULL))
+        ) STRICT;
+        CREATE TABLE document_revisions (
+            id TEXT PRIMARY KEY, document TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            version INTEGER NOT NULL, parent TEXT, author TEXT NOT NULL CHECK(author IN ('sol','user')),
+            created INTEGER NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)), body TEXT NOT NULL,
+            dependencies TEXT NOT NULL CHECK(json_valid(dependencies)), learn INTEGER NOT NULL,
+            source_job TEXT REFERENCES jobs(id) ON DELETE SET NULL, UNIQUE(document,version)
+        ) STRICT;
         CREATE TABLE applications (
             id TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, revision INTEGER NOT NULL,
-            resume_id TEXT NOT NULL UNIQUE REFERENCES resumes(id) ON DELETE CASCADE,
+            resume_id TEXT NOT NULL UNIQUE REFERENCES documents(id) ON DELETE CASCADE,
             data TEXT NOT NULL CHECK(json_valid(data))
         ) STRICT;
-        CREATE TABLE writing_feedback (
-            id INTEGER PRIMARY KEY, job TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-            document TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, revision INTEGER NOT NULL
-        ) STRICT;
-        CREATE TRIGGER discard_generated AFTER DELETE ON applications BEGIN
-            DELETE FROM resumes WHERE id=OLD.resume_id AND version=1;
-        END;
         CREATE INDEX jobs_by_updated ON jobs(updated DESC);
-        CREATE TRIGGER expire_applications AFTER UPDATE OF revision ON profile
-            WHEN NEW.revision <> OLD.revision BEGIN
-                DELETE FROM applications WHERE revision <> NEW.revision;
-                DELETE FROM writing_feedback WHERE revision <> NEW.revision;
-            END;
-        CREATE TABLE application_facts (
+        CREATE TABLE agent_memory (
+            kind TEXT NOT NULL DEFAULT 'answer' CHECK(kind IN ('answer','resume','letter')),
+            origin TEXT REFERENCES jobs(id) ON DELETE CASCADE,
             id TEXT PRIMARY KEY, question TEXT NOT NULL, normalized TEXT NOT NULL, answer TEXT NOT NULL,
             review INTEGER NOT NULL CHECK(review IN (0,1)), job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE,
             updated INTEGER NOT NULL, company TEXT NOT NULL DEFAULT '', context TEXT NOT NULL DEFAULT '',
@@ -109,7 +109,7 @@ export function initialize(db: DatabaseSync) {
             source TEXT NOT NULL CHECK(source IN ('site','panel','review')),
             lifetime TEXT NOT NULL CHECK(lifetime IN ('30','90','365','always')), proposed TEXT
         ) STRICT;
-        CREATE UNIQUE INDEX answer_scope ON application_facts(normalized,review,ifnull(job_id,''),company,context);
+        CREATE UNIQUE INDEX answer_scope ON agent_memory(kind,normalized,review,ifnull(job_id,''),company,context);
         CREATE TABLE job_postings (
             id TEXT PRIMARY KEY, external TEXT NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL,
             employer TEXT NOT NULL, location TEXT NOT NULL, description TEXT NOT NULL

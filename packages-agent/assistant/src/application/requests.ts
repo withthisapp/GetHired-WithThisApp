@@ -9,7 +9,7 @@ import { applicationTools } from "../index.ts";
 import { z } from "zod";
 import { applicationFields, contactLimit } from "@get-hired/career-profile";
 import { lifetimes } from "@get-hired/career-profile/answers";
-import { categories, type Remember } from "@get-hired/career-application";
+import { documentBudget, categories, type Remember } from "@get-hired/career-application";
 
 const id = z.uuid();
 const jobId = z.string().regex(/^[a-f0-9]{64}$/);
@@ -36,9 +36,15 @@ export const applicationRequest = z.discriminatedUnion("action", [
         job: z.boolean(),
     }),
     z.strictObject({ action: z.literal("open"), jobId }),
+    z.strictObject({ action: z.literal("forgetStyle"), jobId, version: z.string().min(1).max(80) }),
     z.strictObject({ action: z.literal("exportLetter"), jobId, expected: id }),
     z.strictObject({ action: z.literal("composeLetter"), jobId, regenerate: z.boolean().optional() }),
-    z.strictObject({ action: z.literal("editLetter"), jobId, expected: id, text: z.string().trim().min(1).max(5000) }),
+    z.strictObject({
+        action: z.literal("editLetter"),
+        jobId,
+        expected: id,
+        text: z.string().trim().min(1).max(documentBudget),
+    }),
     z.strictObject({
         action: z.literal("letter"),
         preview: z.literal(true).optional(),

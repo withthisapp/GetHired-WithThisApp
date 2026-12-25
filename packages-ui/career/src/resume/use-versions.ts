@@ -32,7 +32,9 @@ export function useVersions({ career, preferences, profile, initial, close, save
     const [draft, setDraft] = useState(() =>
         initial ? refreshVersion(initial, profile) : newVersion(profile, preferences),
     );
-    const [notice, notify] = useState(initial ? "Saving updates this application and clears its cover letter." : "");
+    const [notice, notify] = useState(
+        initial ? "Changes to resume content require a new letter. Earlier drafts stay available." : "",
+    );
     const [dirty, mark] = useState(false);
     const [busy, lock] = useState(false);
     const [confirm, ask] = useState<"delete" | "close" | ResumeVersion>();
@@ -49,15 +51,24 @@ export function useVersions({ career, preferences, profile, initial, close, save
         ask(undefined);
     }
     function load(next: ResumeVersion) {
-        setDraft(refreshVersion(next, profile));
-        const tailored = next === initial;
+        const current = refreshVersion(next, profile);
+        const latest = versions.find((v) => v.id === next.id);
+        if (latest && latest.version > next.version) {
+            setDraft({ ...current, version: latest.version });
+            mark(true);
+            notify("Earlier revision loaded. Save to restore as a new version.");
+            ask(undefined);
+            return;
+        }
+        setDraft(current);
+        const tailored = next.id === initial?.id;
         mark(false);
         const getVersionStatus = () => {
             if (next.revision !== profile.revision) {
                 return "Profile changed. Review the current selection before saving or exporting.";
             }
             if (tailored) {
-                return "Saving updates this application and clears its cover letter.";
+                return "Changes to resume content require a new letter. Earlier drafts stay available.";
             }
             return "";
         };
@@ -95,7 +106,7 @@ export function useVersions({ career, preferences, profile, initial, close, save
             if (!saved) {
                 throw new Error();
             }
-            setVersions([saved, ...versions.filter((item) => item.id !== saved.id)]);
+            setVersions([saved, ...versions]);
             load(saved);
             notify(saved.id === initial?.id ? "Application resume updated." : "Saved on this device.");
         } catch {
@@ -130,7 +141,7 @@ export function useVersions({ career, preferences, profile, initial, close, save
     }
 
     function selectVersion(id: string) {
-        const next = versions.find((item) => item.id === id) ?? newVersion(profile, preferences);
+        const next = versions.find((item) => item.id + ":" + item.version === id) ?? newVersion(profile, preferences);
         if (dirty) {
             ask(next);
         } else {

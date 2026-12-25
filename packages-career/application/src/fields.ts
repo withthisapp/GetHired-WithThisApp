@@ -8,7 +8,7 @@
 import { applicationFields as contacts, type ApplicationKey as Contact } from "@get-hired/career-profile";
 import type { Lifetime, FactMeaning } from "@get-hired/career-profile/answers";
 import type { QuestionnaireFact } from "@get-hired/career-profile";
-import type { HistoryEntry } from "./materials.ts";
+import { documentBudget, type HistoryEntry, type LetterTarget } from "./materials.ts";
 import { optionPlan } from "./options.ts";
 
 export type MemoryOrigin = { version: string; answerId: string; convert?: true; equivalent?: true };
@@ -130,7 +130,9 @@ export interface Field {
     appendable?: boolean | undefined;
     issue?: string | undefined;
     questionnaire?: boolean;
-    letter?: boolean;
+    purpose?: "resume" | "letter" | "other" | "manual";
+    accept?: string;
+    characterBound?: number;
     pdf?: boolean;
     required?: boolean;
     help?: string | undefined;
@@ -290,7 +292,14 @@ export function jobPreference(contact?: Contact) {
 }
 
 export function documentCandidate(field: Field) {
-    if (field.unverified || field.appendable || field.section || field.ambiguous || !field.label.trim()) {
+    if (
+        field.limit === 0 ||
+        field.unverified ||
+        field.appendable ||
+        field.section ||
+        field.ambiguous ||
+        !field.label.trim()
+    ) {
         return false;
     }
     return (
@@ -299,15 +308,25 @@ export function documentCandidate(field: Field) {
     );
 }
 export function letterField(field: Field) {
-    return !!field.letter && documentCandidate(field);
+    return field.purpose === "letter" && documentCandidate(field);
 }
-export function documentTarget(field: Field) {
+export function documentTarget(field: Field): LetterTarget {
     return {
         kind: field.kind === "file" ? ("file" as const) : ("textarea" as const),
         label: field.label,
         help: [field.group, field.hint, field.help].filter(Boolean).join("\n"),
-        limit: Math.min(field.limit ?? 5000, 5000),
+        limit: Math.min(field.limit ?? documentBudget, field.characterBound ?? documentBudget, documentBudget),
+        ...(field.limit !== undefined && { nativeLimit: field.limit }),
+        ...(field.accept !== undefined && { accept: field.accept }),
     };
+}
+
+export type DocumentDecision = { purpose: NonNullable<Field["purpose"]>; characters: number };
+export function documentSlot(fields: Field[], kind: "letter" | "resume") {
+    const slots = fields.filter(
+        (f) => f.purpose === kind && documentCandidate(f) && (kind === "letter" || f.kind === "file"),
+    );
+    return slots.length === 1 ? slots[0] : undefined;
 }
 
 export function localMapping(field: Field): Contact | "manual" | undefined {
@@ -600,7 +619,7 @@ export function suggestedValue(field: Field, contact: string) {
 export function fieldKey(field: Field, step?: string) {
     // A single letter can switch between a file and a text editor. A
     // transient mode change never authorizes a second automatic delivery.
-    if (field.letter) {
+    if (field.purpose === "letter") {
         return JSON.stringify([step, "letter"]);
     }
     return JSON.stringify([

@@ -24,7 +24,7 @@ export function createPreparation(
     changed: () => void,
     renderer: Parameters<typeof createApplicationWork>[4],
 ) {
-    const { prepare, answer, letter, cancel } = createApplicationWork(pool, career, key, record, renderer);
+    const { prepare, answer, letter, cancel, research } = createApplicationWork(pool, career, key, record, renderer);
     const dismissed = new Set<string>();
     let active: number | undefined;
 
@@ -116,6 +116,17 @@ export function createPreparation(
             void prepare(post).catch(() => {});
         }
     }
-    return { snapshot: watcher.snapshot, prepare, answer, letter, focus, retry, forget, state, close: watcher.close };
+    return {
+        snapshot: watcher.snapshot,
+        prepare,
+        answer,
+        letter,
+        research,
+        focus,
+        retry,
+        forget,
+        state,
+        close: watcher.close,
+    };
 }
 export type Preparation = ReturnType<typeof createPreparation>;

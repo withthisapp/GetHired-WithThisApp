@@ -64,6 +64,19 @@ export interface UsageEvent {
     tokens?: { input: number; output: number; cached: number; written: number; reasoning: number } | undefined;
 }
 
+// USD per million tokens for the configured model.
+export function estimate({ model, tokens }: UsageEvent) {
+    if (!tokens || tokens.input > 272000) {
+        return null;
+    }
+    const { input, output, cached, written } = tokens;
+    const ordinary = input - cached - written;
+    if (model === "gpt-6.2-sol") {
+        return (ordinary * 2 + cached * 0.1 + written * 2.5 + output * 10) / 1e6;
+    }
+    return null;
+}
+
 export interface UsageRow {
     model: string;
     feature: Feature;

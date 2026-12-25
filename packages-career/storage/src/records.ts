@@ -5,6 +5,7 @@
  * @description Records
  */
 
+import { reconcile } from "./revisions.ts";
 import { profileSchema, type CareerProfile } from "@get-hired/career-profile";
 import { nameKey } from "@get-hired/career-tags";
 import type { DatabaseSync } from "node:sqlite";
@@ -215,5 +216,6 @@ export function writeChanges(db: DatabaseSync, before: CareerProfile, after: Car
             db.prepare("DELETE FROM " + sections[e.kind].table + " WHERE id=?").run(e.id);
         }
     }
+    reconcile(db, before, after);
     db.prepare("UPDATE profile SET revision=? WHERE id=1").run(after.revision);
 }
