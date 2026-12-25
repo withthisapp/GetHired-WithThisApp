@@ -5,14 +5,9 @@
  * @description Resumes
  */
 
+import type { SolPermissions } from "@get-hired/career-profile";
 import { resumeContent, type Report } from "@get-hired/career-application";
-import {
-    checkedVersion,
-    defaults,
-    preferenceSchema,
-    type ResumeVersion,
-    versionSchema,
-} from "@get-hired/career-profile/resume";
+import { checkedVersion, type ResumeVersion, versionSchema } from "@get-hired/career-profile/resume";
 import type { DatabaseSync } from "node:sqlite";
 import { revisions, evidenceKey } from "./revisions.ts";
 import { readProfile } from "./records.ts";
@@ -30,19 +25,7 @@ function content(v: ResumeVersion) {
     ]);
 }
 
-export function resumeStore(db: DatabaseSync, transaction: Transaction) {
-    function preferences() {
-        const row = db.prepare("SELECT data FROM resume_preferences WHERE id = 1").get();
-        return row ? preferenceSchema.parse(JSON.parse(String(row.data))) : defaults;
-    }
-
-    function savePreferences(input: unknown) {
-        db.prepare(
-            "INSERT INTO resume_preferences VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
-        ).run(JSON.stringify(preferenceSchema.parse(input)));
-        return true;
-    }
-
+export function resumeStore(db: DatabaseSync, transaction: Transaction, permissions: () => SolPermissions) {
     const docs = revisions(db);
     function versions() {
         return db
@@ -81,7 +64,7 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
                 },
                 "user",
                 job ? String(job.id) : undefined,
-                !!job && changed && preferences().learn,
+                !!job && changed && permissions().learn,
             );
             if (job && changed) {
                 db.prepare("UPDATE documents SET current=0 WHERE job=?").run(job.id!);
@@ -104,5 +87,5 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
         );
     }
 
-    return { preferences, savePreferences, versions, saveVersion, removeVersion };
+    return { versions, saveVersion, removeVersion };
 }

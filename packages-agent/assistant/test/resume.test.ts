@@ -7,7 +7,8 @@
 
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { newVersion, checkedVersion, compose, defaults, classic } from "@get-hired/career-profile/resume";
+import { defaults } from "@get-hired/career-profile";
+import { newVersion, checkedVersion, compose, classic } from "@get-hired/career-profile/resume";
 import { assessment, editorTurn, reviseLines } from "../src/editor.ts";
 import { buildLetter, buildResume, resumeReview, reviewEvidence } from "../src/documents.ts";
 import { supportedNumbers, createResearch, researchSessions } from "../src/evidence.ts";
@@ -337,7 +338,10 @@ test("review follows the visible section order while edits and shared results ke
     assert.equal(review.claims[1]!.line, 1);
     assert.deepEqual(review.claims[1]!.sources, [idForRole(1)]);
 
-    const fixed = { ...context, preferences: { ...defaults, sectionOrder: "fixed" as const } };
+    const fixed = {
+        ...context,
+        preferences: { ...defaults, documents: { ...defaults.documents, sectionOrder: "fixed" as const } },
+    };
     const ordered = buildResume(draft, fixed, lib);
     assert.deepEqual(ordered.selection.design?.order, classic.order);
     assert.equal(ordered.claims[0]!.sources[0]!.kind, "work");

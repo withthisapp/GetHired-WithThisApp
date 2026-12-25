@@ -138,8 +138,6 @@ export const detailsSchema = z
         disclosures: z
             .partialRecord(z.enum(Object.keys(disclosures) as (keyof typeof disclosures)[]), contactText)
             .optional(),
-        letter: z.enum(["skip", "preview", "attach"]).optional(),
-        additional: z.boolean().optional(),
         eligibility: z
             .array(eligibility)
             .max(50)

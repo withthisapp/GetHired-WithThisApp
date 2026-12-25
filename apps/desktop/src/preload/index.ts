@@ -51,8 +51,8 @@ const bridge: DesktopBridge = {
         remove: () => invoke("ai:settings", { action: "remove" }),
     },
     career: {
-        preferences: () => invoke("resume:preferences"),
-        savePreferences: (input) => invoke("resume:save-preferences", input),
+        preferences: () => invoke("sol:preferences"),
+        savePreferences: (input) => invoke("sol:save-preferences", input),
         suggestFit: (input) => invoke("resume:fit", input),
         cancelFit: () => void send("resume:cancel-fit"),
         renderResume: (version, format) => invoke("resume:render", version, format),

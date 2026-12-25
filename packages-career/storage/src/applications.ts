@@ -5,6 +5,7 @@
  * @description Applications
  */
 
+import type { SolPermissions } from "@get-hired/career-profile";
 import { applicationRoute } from "@get-hired/career-application/route";
 import {
     resumeContent,
@@ -22,7 +23,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { readProfile, readRevision } from "./records.ts";
 import type { Transaction } from "./transaction.ts";
 
-export function applicationStore(db: DatabaseSync, transaction: Transaction) {
+export function applicationStore(db: DatabaseSync, transaction: Transaction, permissions: () => SolPermissions) {
     function applications(): JobSummary[] {
         const rows = db
             .prepare(
@@ -78,7 +79,7 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
     }
 
     const docs = revisions(db);
-    const memory = documentMemory(db);
+    const memory = documentMemory(db, permissions);
     function application(id: string) {
         const row = db
             .prepare("SELECT data,resume_id FROM applications WHERE id=? AND revision=?")
@@ -175,7 +176,7 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
             return application(id)!.letter!;
         });
     }
-    function editLetter(id: string, expected: string, text: string, learn: boolean) {
+    function editLetter(id: string, expected: string, text: string) {
         return transaction("BEGIN IMMEDIATE", () => {
             const job = application(id);
             const letter = job?.letter;
@@ -189,7 +190,7 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
                 readProfile(db),
                 job.report.selection,
                 [],
-                learn,
+                permissions().learn,
             );
             return application(id);
         });
@@ -205,6 +206,7 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
         posting,
         postingForForm,
         documentMemory: memory.open,
+        writingPreferences: memory.styles,
         forgetStyle: memory.forget,
         checkMemory: memory.check,
         commitLetter,

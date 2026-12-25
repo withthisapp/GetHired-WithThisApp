@@ -10,14 +10,13 @@ import { editDocuments } from "./editor.ts";
 import { supportedNumbers } from "./evidence.ts";
 import type { DocumentRenderer } from "./documents.ts";
 import type { CareerProfile } from "@get-hired/career-profile";
+import { templateSchema, type Preferences } from "@get-hired/career-profile";
 import {
     compose,
     designSchema,
-    templateSchema,
     applyChoices,
     type FitRequest,
     type FitSuggestions,
-    type Preferences,
 } from "@get-hired/career-profile/resume";
 import { z } from "zod";
 
@@ -41,7 +40,7 @@ export async function suggestFit(
     client: ModelClient,
     profile: CareerProfile,
     input: FitRequest,
-    sectionOrder: Preferences["sectionOrder"],
+    sectionOrder: Preferences["documents"]["sectionOrder"],
     renderer: DocumentRenderer,
 ): Promise<FitSuggestions> {
     const { design, entries, pages } = compose(input.version, profile, {});

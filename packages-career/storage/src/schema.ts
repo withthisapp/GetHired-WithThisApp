@@ -7,7 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-export const careerSchemaVersion = 15;
+export const careerSchemaVersion = 16;
 
 export function initialize(db: DatabaseSync) {
     const version = db.prepare("PRAGMA user_version").get()!.user_version;
@@ -72,7 +72,7 @@ export function initialize(db: DatabaseSync) {
         CREATE TABLE resume_review (
             id INTEGER PRIMARY KEY CHECK(id = 1), draft TEXT NOT NULL CHECK(json_valid(draft))
         ) STRICT;
-        CREATE TABLE resume_preferences (
+        CREATE TABLE sol_preferences (
             id INTEGER PRIMARY KEY CHECK(id = 1), data TEXT NOT NULL CHECK(json_valid(data))
         ) STRICT;
         CREATE TABLE jobs (

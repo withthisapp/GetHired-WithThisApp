@@ -7,12 +7,12 @@
 
 import { contacts, entryLabels, type CareerProfile, type Contact } from "@get-hired/career-profile";
 import { confirmed } from "@get-hired/career-profile/evidence";
+import { type Preferences } from "@get-hired/career-profile";
 import {
     classic,
     combinedHeading,
     visibleSections,
     newVersion,
-    type Preferences,
     type ResumeVersion,
 } from "@get-hired/career-profile/resume";
 import { ArrowDown, ArrowUp } from "lucide-react";

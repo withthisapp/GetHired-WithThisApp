@@ -52,11 +52,24 @@ export async function checkSettings({ shell, open, storage }: Session, profile: 
 
 export async function checkProfile({ app, shell, open }: Session, reopen: boolean) {
     await open("Career profile");
-    const preferences = shell.locator("summary").filter({ hasText: "Resume preferences" });
+    const preferences = shell.locator("summary").filter({ hasText: "Sol preferences" });
     await preferences.click();
     const order = shell.getByRole("combobox", { name: "Section order", exact: true });
     assert.equal(await order.inputValue(), reopen ? "fixed" : "auto");
+    const autonomy = shell.getByRole("combobox", { name: "Autonomy", exact: true });
+    const memory = shell.getByRole("combobox", { name: "Memory", exact: true });
+    assert.equal(await autonomy.inputValue(), "apply");
+    assert.equal(await memory.inputValue(), reopen ? "reuse" : "both");
     if (!reopen) {
+        await autonomy.selectOption("prepare");
+        const background = shell.getByLabel("Prepare jobs in background tabs");
+        await background.check();
+        await autonomy.selectOption("manual");
+        assert.equal(await background.count(), 0);
+        await autonomy.selectOption("apply");
+        assert.equal(await background.isChecked(), false);
+        await memory.selectOption("reuse");
+        await shell.getByLabel("Resume length").selectOption("1");
         await order.selectOption({ label: "Fixed (Experience first)" });
         await shell.getByRole("button", { name: "Save preferences" }).click();
         await shell.getByText("Preferences saved.", { exact: true }).waitFor();
@@ -71,9 +84,11 @@ export async function checkProfile({ app, shell, open }: Session, reopen: boolea
         // Loading a sibling page for the first time must not remount either draft.
         await open("Resumes");
         const name = shell.getByLabel("Version name");
-        await shell.getByRole("combobox", { name: "Page limit" }).selectOption("1");
-        await shell.getByRole("button", { name: "Make one page the default" }).click();
-        await shell.getByText(/Page limit saved/).waitFor();
+        assert.equal(await shell.getByRole("combobox", { name: "Page limit" }).inputValue(), "1");
+        await shell.getByRole("button", { name: "Design", exact: true }).click();
+        await shell.getByRole("combobox", { name: "Paper", exact: true }).selectOption("A4");
+        await shell.getByRole("button", { name: "Use this template and paper by default" }).click();
+        await shell.getByText("Default template and paper saved.").waitFor();
         await shell.getByRole("combobox", { name: "Page limit" }).selectOption("2");
         await name.fill("Unsaved resume");
         await open("Background tasks");
@@ -148,7 +163,9 @@ export async function checkProfile({ app, shell, open }: Session, reopen: boolea
         await shell.getByRole("button", { name: "Review later" }).click();
         await shell.getByRole("button", { name: "Review import" }).waitFor();
     } else {
-        assert.equal((await shell.evaluate(() => window.career.preferences())).pages, 1);
+        const prefs = await shell.evaluate(() => window.career.preferences());
+        assert.equal(prefs.documents.pages, 1);
+        assert.equal(prefs.design.paper, "A4");
         await shell.getByRole("button", { name: /^Work experience/ }).click();
         await shell.getByText("Confirmed · Source & review").click();
         await shell.getByText("My recollection · Private note").waitFor();

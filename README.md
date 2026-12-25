@@ -291,21 +291,26 @@ autofill settings. If it cannot verify the match, open the job description
 or select the job manually.
 Check the job selection before filling and choose another package if needed.
 
-### Resume preferences and automatic preparation
+### Sol preferences
 
-In **Career profile → Resume preferences**, choose the preferred length,
-template, paper and layout optimization for new resumes. Under **Section order**,
+In **Career profile → Sol preferences**, choose **Autonomy** and save.
+
+| Mode | What Sol can start in the active tab |
+| --- | --- |
+| Manual | Wait for you to request preparation, filling or document handling. |
+| Prepare | Prepare materials for a recognized posting. Wait for you to start filling. |
+| Apply | Open a verified application, prepare requested materials on demand, fill eligible fields, attach requested documents and advance eligible steps. Stop before submission. |
+
+Choose **Resume length** and **Section order** for new documents.
 **Let Sol choose for each job** is the default. **Fixed (Experience first)**
 uses Experience, Projects, Education, Technical Skills and Certifications in
-that order. Empty sections stay hidden. Skills and certifications can share
-a heading. Sol still selects and orders entries and bullets within sections.
-Save the preferences to apply them. Existing versions keep their own settings.
-In **Resumes**, change **Page limit** and choose **Make one page the default** or
-**Make two pages the default** to use it for future resumes and job analyses.
-Changing the limit alone affects the open draft. Existing job packages keep
-their original selection. Open **Edit tailored resume** to adjust one.
+that order. Empty sections stay hidden. Sol still selects and orders entries
+and bullets within sections. In **Resumes**, **Page limit** affects the open
+draft. Choose **Use this template and paper by default** to save its design
+for new resumes. Existing versions and job packages keep their own settings.
 
-Background preparation under **More options → Prepare applications automatically** is off by default. Enabling it allows
+**Prepare jobs in background tabs** is off by default. Switching to Manual
+clears this permission. Enabling it in Prepare or Apply allows
 Get Hired to send detected job descriptions and confirmed evidence to OpenAI
 on loaded tabs, even when another tab is active or application details are closed. Each new analysis can cost
 up to 19 requests including revisions and independent checks. Detection checks the visible title and description on
@@ -1251,14 +1256,15 @@ Existing SQLite details take precedence on retry. Contact edits leave the
 resume evidence revision unchanged. Keep `career.sqlite` with your personal
 backups. Usage history and the encrypted API key are separate.
 
-The app creates the complete career schema (v15) and operations schema (v4)
-only in empty databases. **This version cannot open a v14 or older career database.**
+The app creates the complete career schema (v16) and operations schema (v4)
+only in empty databases. **This version cannot open a v15 or older career database.**
 There is no migration or compatibility reader. Keep the original database
 and its backups intact. Use a separate, empty profile to try this build.
 The app rejects unsupported versions without rewriting data.
 Work, projects, education and certifications have explicit sections.
 Each highlight belongs to one job or project. Shared tags require a type.
-Saved resume settings must include all three application and answer preferences.
+The single record in `sol_preferences` holds autonomy, background access,
+document choices, memory, writing instructions and design defaults.
 Use XCharter, Heros, Termes or Pagella for resume drafts. Encrypted settings
 store the API key alone. Unsupported files remain locked.
 

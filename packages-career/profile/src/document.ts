@@ -5,6 +5,7 @@
  * @description Document
  */
 
+import { lengthSchema, paperSchema, templateSchema, defaults, type Preferences } from "./sol.ts";
 import { z } from "zod";
 import { confirmed } from "./evidence.ts";
 import { contacts, hasHighlights, type CareerProfile, type Contact, type Details, type Experience } from "./model.ts";
@@ -27,11 +28,10 @@ export function visibleSections(sections: Section[], compact = false) {
 export const sections = Object.keys(sectionNames) as Section[];
 const order = sections;
 export const headingSchema = z.partialRecord(z.enum(sections), z.string().trim().min(1).max(70));
-export const templateSchema = z.enum(["Classic", "Modern", "Compact"]);
 export const designSchema = z.strictObject({
     template: templateSchema,
     headings: headingSchema.optional(),
-    paper: z.enum(["Letter", "A4"]),
+    paper: paperSchema,
     font: z.enum(["XCharter", "Heros", "Termes", "Pagella"]),
     size: z.number().min(9).max(13).multipleOf(0.5),
     margin: z.number().min(0.3).max(1),
@@ -67,34 +67,6 @@ export function withTemplate(design: Design, template: Design["template"]): Desi
     }
     return next;
 }
-
-const lengthSchema = z.union([z.literal("auto"), z.literal(1), z.literal(2)]);
-export const preferenceSchema = z.strictObject({
-    pages: lengthSchema,
-    template: designSchema.shape.template,
-    paper: designSchema.shape.paper,
-    sectionOrder: z.enum(["auto", "fixed"]).default("auto"),
-    optimize: z.boolean(),
-    prepare: z.boolean(),
-    applyOnOpen: z.boolean(),
-    autoStart: z.boolean().optional(),
-    autoNext: z.boolean().optional(),
-    upload: z.boolean().optional(),
-    learn: z.boolean(),
-    reuse: z.boolean(),
-    answerContext: z.string().max(2000).optional(),
-});
-export type Preferences = z.infer<typeof preferenceSchema>;
-export const defaults = preferenceSchema.parse({
-    pages: "auto",
-    template: "Classic",
-    paper: "Letter",
-    optimize: true,
-    prepare: false,
-    learn: true,
-    reuse: true,
-    applyOnOpen: true,
-});
 
 const ids = z
     .array(z.uuid())
@@ -132,13 +104,16 @@ export const versionSchema = z.strictObject({
 });
 export type ResumeVersion = z.infer<typeof versionSchema>;
 export function applyPreferences(v: ResumeVersion, preferences: Preferences): ResumeVersion {
-    const { pages, template, paper, optimize } = preferences;
-    return { ...v, pages, design: { ...withTemplate(classic, template), paper, auto: optimize } };
+    const {
+        documents: { pages },
+        design: { template, paper },
+    } = preferences;
+    return { ...v, pages, design: { ...withTemplate(classic, template), paper } };
 }
 
 export function newVersion(profile: CareerProfile, preferences = defaults): ResumeVersion {
     // A bounded starting selection keeps the manual editor usable. Sol searches the full library.
-    const compact = preferences.pages === 1;
+    const compact = preferences.documents.pages === 1;
     const limits = { work: 6, project: 3, education: 4, certification: compact ? 1 : 2 };
     const entries = profile.experiences.filter((e) => limits[e.kind]-- > 0);
     const highlights = entries.flatMap((e) =>
@@ -156,7 +131,7 @@ export function newVersion(profile: CareerProfile, preferences = defaults): Resu
             compactSkills: true,
             skills: profile.tags
                 .filter((t) => t.category)
-                .slice(0, { 1: 8, auto: 10, 2: 14 }[preferences.pages])
+                .slice(0, { 1: 8, auto: 10, 2: 14 }[preferences.documents.pages])
                 .map((t) => t.id),
             header: [
                 "fullName",

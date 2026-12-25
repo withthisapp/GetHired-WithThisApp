@@ -34,8 +34,8 @@ export interface Requests {
     "career:save-details": CareerAPI["saveDetails"];
     "career:read": CareerAPI["read"];
     "career:update": CareerAPI["update"];
-    "resume:preferences": CareerAPI["preferences"];
-    "resume:save-preferences": CareerAPI["savePreferences"];
+    "sol:preferences": CareerAPI["preferences"];
+    "sol:save-preferences": CareerAPI["savePreferences"];
     "resume:fit": CareerAPI["suggestFit"];
     "resume:render": CareerAPI["renderResume"];
     "resume:versions": CareerAPI["versions"];

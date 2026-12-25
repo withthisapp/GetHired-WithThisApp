@@ -128,6 +128,14 @@ export function careerRoutes(ipc: ShellIPC, { getCareer, getKey, pool, record, i
 
     return {
         requests: {
+            "sol:preferences": () => getCareer().preferences(),
+            "sol:save-preferences": (input) => {
+                if (!getCareer().savePreferences(input)) {
+                    return false;
+                }
+                invalidateTasks();
+                return true;
+            },
             "career:chat": chat,
             "career:check-profile": checkSelection,
             "career:answers": (change) => {

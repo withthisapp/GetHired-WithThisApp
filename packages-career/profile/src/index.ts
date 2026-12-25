@@ -5,6 +5,7 @@
  * @description Index
  */
 
+import type { Preferences } from "./sol.ts";
 import type { ResumeAPI } from "./resume.ts";
 import type { ResumeImportAPI } from "./import.ts";
 import type {
@@ -17,7 +18,10 @@ import type {
     ProfileCheckResult,
 } from "./model.ts";
 export * from "./model.ts";
+export * from "./sol.ts";
 export interface CareerAPI extends ResumeImportAPI, ResumeAPI {
+    preferences(): Promise<Preferences>;
+    savePreferences(input: Preferences): Promise<boolean>;
     chat(input: ProfileChat): Promise<ProfileReply>;
     cancelChat(): void;
     checkProfile(input: ProfileCheck): Promise<ProfileCheckResult>;

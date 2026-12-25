@@ -123,12 +123,6 @@ export function applicationDetails(form: HTMLFormElement): Details {
     if (enabled.length) {
         out.disclosures = Object.fromEntries(enabled.map((k) => [k, get(k)]));
     }
-    if (get("letter")) {
-        out.letter = get("letter") as Details["letter"];
-    }
-    if (get("additional") === "yes") {
-        out.additional = true;
-    }
     return out;
 }
 
@@ -563,35 +557,6 @@ export function ContactFields({ details, disabled }: { details: Details; disable
                             />
                         </label>
                     ))}
-                </fieldset>
-                <fieldset className="ap-fields">
-                    <legend>Sol writing</legend>
-                    <label>
-                        Cover letter
-                        <select
-                            name="letter"
-                            defaultValue={details.letter ?? ""}
-                        >
-                            <option value="">Use application settings</option>
-                            <option value="skip">Skip</option>
-                            <option value="preview">Draft for review</option>
-                            <option value="attach">Fill text or attach PDF</option>
-                        </select>
-                    </label>
-                    <label>
-                        Additional information
-                        <select
-                            name="additional"
-                            defaultValue={details.additional ? "yes" : "no"}
-                        >
-                            <option value="no">Skip</option>
-                            <option value="yes">Draft and fill with evidence</option>
-                        </select>
-                    </label>
-                    <small>
-                        By default, automatic applications and the PDF shortcut include a requested cover letter. Sol
-                        uses the selected job and confirmed experience. Sites may save text and files immediately.
-                    </small>
                 </fieldset>
             </fieldset>
         </>

@@ -6,10 +6,11 @@
  */
 
 import type { CareerProfile } from "@get-hired/career-profile";
+import { type Preferences } from "@get-hired/career-profile";
 import {
+    classic,
     newVersion,
     refreshVersion,
-    type Preferences,
     type ResumeVersion,
     type ResumeAPI,
 } from "@get-hired/career-profile/resume";
@@ -148,10 +149,11 @@ export function useVersions({ career, preferences, profile, initial, close, save
             load(next);
         }
     }
-    async function savePageLimit() {
+    async function saveDesign() {
         lock(true);
-        const saved = await savePreferences({ ...preferences, pages: draft.pages }).catch(() => false);
-        notify(saved ? "Page limit saved for new resumes and job analyses." : "Could not save the default page limit.");
+        const { template, paper } = draft.design ?? classic;
+        const saved = await savePreferences({ ...preferences, design: { template, paper } }).catch(() => false);
+        notify(saved ? "Default template and paper saved." : "Could not save design defaults.");
         lock(false);
     }
     return {
@@ -165,9 +167,8 @@ export function useVersions({ career, preferences, profile, initial, close, save
         save,
         proceed,
         selectVersion,
-        savePageLimit,
+        saveDesign,
         change,
-        defaultPages: preferences.pages,
         close,
     };
 }

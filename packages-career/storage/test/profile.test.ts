@@ -285,15 +285,13 @@ test("only an unambiguous saved posting can restore an application route", (t) =
 test("job history includes omitted employers and expires with its evidence", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
-    assert.equal(store.preferences().prepare, false);
-    const { learn, reuse, applyOnOpen, ...partial } = store.preferences();
-    assert.ok(learn && reuse && applyOnOpen);
-    assert.throws(() => store.savePreferences(partial));
-    store.savePreferences({ ...partial, applyOnOpen: false, learn: false, reuse: false });
-    assert.equal(store.preferences().learn, false);
-    assert.equal(store.preferences().reuse, false);
-    assert.equal(store.preferences().applyOnOpen, false);
-    store.savePreferences({ ...store.preferences(), pages: 1 });
+    const prefs = store.preferences();
+    assert.throws(() => store.savePreferences({ ...prefs, upload: true }));
+    assert.throws(() => store.savePreferences({ ...prefs, autonomy: "manual", background: true }));
+    store.savePreferences({ ...prefs, autonomy: "manual", memory: "off", documents: { ...prefs.documents, pages: 1 } });
+    assert.equal(store.permissions().learn, false);
+    assert.equal(store.permissions().reuse, false);
+    assert.equal(store.permissions().apply, false);
     for (const organization of ["A", "B"]) {
         assert.ok(
             store.update({
@@ -353,9 +351,9 @@ test("only the current job version can be edited, attached or reused for a lette
         answers: [],
         letter,
     });
-    const edited = store.editLetter(job.id, letter.id, "Edited", true);
+    const edited = store.editLetter(job.id, letter.id, "Edited");
     assert.equal(edited?.letter?.text, "Edited");
-    assert.equal(store.editLetter(job.id, letter.id, "Stale", true), undefined);
+    assert.equal(store.editLetter(job.id, letter.id, "Stale"), undefined);
     const point = profile.facts[0]!;
     const saved = store.saveVersion({
         ...job.report.selection,
@@ -372,11 +370,11 @@ test("only the current job version can be edited, attached or reused for a lette
     assert.equal(updated.revisions?.[0]?.parent, letter.id);
     assert.throws(() => store.saveApplication(job), /changed/);
     assert.deepEqual(
-        store.documentMemory({ ...job, title: "Engineer" }, true, true).edits.map((r) => r.kind),
+        store.documentMemory({ ...job, title: "Engineer" }).edits.map((r) => r.kind),
         ["resume", "letter"],
     );
     store.removeApplication(job.id);
-    assert.deepEqual(store.documentMemory({ ...job, title: "Engineer" }, true, true).edits, []);
+    assert.deepEqual(store.documentMemory({ ...job, title: "Engineer" }).edits, []);
     assert.deepEqual(store.versions(), [saved, job.report.selection]);
 });
 
@@ -418,13 +416,15 @@ test("authorization follows the wording while unlearned user text survives adapt
             ],
         },
     });
-    const manual = store.editLetter(job.id, letter.id, "My wording", false)!.letter!;
+    store.savePreferences({ ...store.preferences(), memory: "off" });
+    const manual = store.editLetter(job.id, letter.id, "My wording")!.letter!;
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     const renamed = store.saveVersion({ ...job.report.selection, name: "Rename", pages: 1 });
     assert.ok(renamed);
     assert.equal(store.application(job.id)?.letter?.id, manual.id);
     assert.ok(store.application(job.id)?.report.requirements[0]?.covered);
     assert.ok(store.update({ revision: store.revision(), change: { action: "addExperience", fields: role } }).ok);
-    const session = store.documentMemory(store.posting(job.id)!, true, true);
+    const session = store.documentMemory(store.posting(job.id)!);
     assert.deepEqual(session.edits, []);
     store.commitLetter(
         job.id,
@@ -436,7 +436,7 @@ test("authorization follows the wording while unlearned user text survives adapt
     store = openCareerStore(path);
     const current = store.application(job.id)!;
     assert.equal(current.revisions?.[1]?.text, "My wording");
-    assert.equal(store.editLetter(job.id, manual.id, "Unapproved", true), undefined);
+    assert.equal(store.editLetter(job.id, manual.id, "Unapproved"), undefined);
     const { id, confirmedAt } = sources[0]!;
     assert.ok(
         store.saveVersion({ ...current.report.selection, rewrites: [{ id, confirmedAt, text: "Built services." }] }),
@@ -474,8 +474,8 @@ test("scoped writing memory tracks only the retrieved version and follows revoca
     const a = save("a", "Example"),
         b = save("b", "Example"),
         c = save("c", "Elsewhere");
-    const open = (id: string) => store.documentMemory(store.posting(id)!, true, true);
-    store.editLetter(a.id, a.letter!.id, "One paragraph", true);
+    const open = (id: string) => store.documentMemory(store.posting(id)!);
+    store.editLetter(a.id, a.letter!.id, "One paragraph");
     const session = open(b.id);
     const edit = session.edits[0]!;
     assert.ok(edit.sameCompany && !edit.sameJob);
@@ -485,10 +485,18 @@ test("scoped writing memory tracks only the retrieved version and follows revoca
     assert.equal(writing.preferences.length, 1);
     assert.deepEqual(open(c.id).preferences, []);
     assert.deepEqual(store.answers(), []);
-    assert.deepEqual(store.documentMemory(store.posting(b.id)!, true, false).preferences, []);
     writing.used.add(writing.preferences[0]!.id);
+    store.savePreferences({ ...store.preferences(), memory: "learn" });
+    assert.deepEqual(open(b.id).preferences, []);
+    assert.equal(store.checkMemory(writing), false);
+    assert.equal(store.writingPreferences(store.posting(b.id)!).length, 1);
+    store.savePreferences({ ...store.preferences(), memory: "reuse" });
+    assert.equal(open(b.id).preferences.length, 1);
+    assert.deepEqual(open(b.id).edits, []);
+    assert.equal(store.checkMemory(session), false);
+    store.savePreferences({ ...store.preferences(), memory: "both" });
     assert.equal(store.forgetStyle(store.posting(c.id)!, writing.preferences[0]!.id), false);
-    store.editLetter(c.id, c.letter!.id, "Unrelated", true);
+    store.editLetter(c.id, c.letter!.id, "Unrelated");
     assert.ok(store.checkMemory(writing));
     const pending = open(b.id);
     pending.decisions.push({
@@ -624,7 +632,7 @@ test("aliases resolve within a type and rejected suggestions stay excluded", (t)
 test("unsupported and unversioned nonempty career databases stay untouched", (t) => {
     const directory = mkdtempSync(join(tmpdir(), "career-version-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
-    for (const version of [0, 1, 12, 14, careerSchemaVersion + 1]) {
+    for (const version of [0, 1, 12, 14, 15, careerSchemaVersion + 1]) {
         const file = join(directory, version + ".sqlite");
         const db = new DatabaseSync(file);
         db.exec("CREATE TABLE original(id INTEGER); INSERT INTO original VALUES (1); PRAGMA user_version=" + version);

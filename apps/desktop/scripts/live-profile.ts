@@ -32,15 +32,13 @@ export function seed(store: ReturnType<typeof openCareerStore>, ash: boolean) {
         website: "https://example.com/",
         portfolio: "https://example.com/portfolio",
         workMode: "Hybrid",
-        letter: "attach",
     };
     store.saveDetails(common);
     store.savePreferences({
         ...store.preferences(),
-        prepare: false,
-        autoNext: false,
-        applyOnOpen: true,
-        answerContext:
+        autonomy: "apply",
+        background: false,
+        writing:
             "These materials are for an unsubmitted fictional product test. For a cover letter, put TEST DOCUMENT - FICTIONAL PROFILE on its own line at the top. Keep the body concise and specific to the role. Do not invent facts or include a personal signature.",
     });
     const add = (change: CareerChange) => {

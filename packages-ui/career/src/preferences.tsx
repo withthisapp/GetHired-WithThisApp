@@ -5,64 +5,97 @@
  * @description Preferences
  */
 
-import type { Preferences } from "@get-hired/career-profile/resume";
-import { useEffect, useState } from "react";
+import type { Preferences } from "@get-hired/career-profile";
+import { useState } from "react";
 import { SudoButton } from "@sudoui-react/button/styled";
 
-export function ResumePreferences({
-    value,
-    save,
-}: {
-    value: Preferences;
-    save: (next: Preferences) => Promise<boolean>;
-}) {
+const modes = {
+    manual: "Start each task yourself. You can allow documents for a single application.",
+    prepare: "Prepare materials for recognized jobs in the active tab. You decide when to fill the form.",
+    apply: "Open supported applications, fill empty fields, attach requested resumes and advance completed steps. Sites may save changes immediately. Only you submit.",
+};
+const memoryModes = {
+    both: "Learn and reuse",
+    learn: "Learn only",
+    reuse: "Reuse only",
+    off: "Off",
+};
+
+export function SolPreferences({ value, save }: { value: Preferences; save: (next: Preferences) => Promise<boolean> }) {
     const [draft, set] = useState(value);
     const [status, notify] = useState("");
     const [busy, lock] = useState(false);
-    useEffect(() => {
-        set((previous) => ({ ...previous, pages: value.pages }));
-    }, [value.pages]);
+    const { documents } = draft;
     function edit(patch: Partial<Preferences>) {
         set({ ...draft, ...patch });
         notify("");
     }
-    const getPagesLabel = () => {
-        if (value.pages === "auto") {
-            return "Auto";
+    function materials(patch: Partial<Preferences["documents"]>) {
+        edit({ documents: { ...documents, ...patch } });
+    }
+    async function commit() {
+        lock(true);
+        const next = { ...draft, writing: draft.writing.trim(), design: value.design };
+        const saved = await save(next).catch(() => false);
+        if (saved) {
+            set(next);
         }
-        if (value.pages === 1) {
-            return "One page";
-        }
-        return "Two pages";
-    };
+        notify(saved ? "Preferences saved." : "Could not save preferences.");
+        lock(false);
+    }
     return (
         <details className="cp-panel cp-defaults">
             <summary>
-                Resume preferences{" "}
-                <small>
-                    {getPagesLabel()} · {value.template} · {value.paper}
-                </small>
+                Sol preferences <small>{value.autonomy[0]!.toUpperCase() + value.autonomy.slice(1)}</small>
             </summary>
             <fieldset
                 className="cp-editor"
                 disabled={busy}
             >
                 <label>
-                    Preferred length
+                    Autonomy
                     <select
-                        value={draft.pages}
+                        value={draft.autonomy}
+                        aria-describedby="sol-autonomy"
                         onChange={(e) => {
-                            const getPageLimit = () => {
-                                if (e.target.value === "auto") {
-                                    return "auto";
-                                }
-                                if (e.target.value === "1") {
-                                    return 1;
-                                }
-                                return 2;
-                            };
-                            return void edit({ pages: getPageLimit() });
+                            const autonomy = e.target.value as Preferences["autonomy"];
+                            edit({ autonomy, background: autonomy !== "manual" && draft.background });
                         }}
+                    >
+                        <option value="manual">Manual</option>
+                        <option value="prepare">Prepare</option>
+                        <option value="apply">Apply</option>
+                    </select>
+                </label>
+                <small id="sol-autonomy">{modes[draft.autonomy]} OpenAI charges may apply.</small>
+                {draft.autonomy !== "manual" && (
+                    <>
+                        <label className="cp-check">
+                            <input
+                                type="checkbox"
+                                checked={draft.background}
+                                onChange={(e) => void edit({ background: e.target.checked })}
+                            />
+                            Prepare jobs in background tabs
+                        </label>
+                        {draft.background && (
+                            <small>
+                                Loaded job tabs can send job descriptions and career evidence to OpenAI. Up to 19
+                                requests per new job.
+                            </small>
+                        )}
+                    </>
+                )}
+                <strong>Documents</strong>
+                <label>
+                    Resume length
+                    <select
+                        value={documents.pages}
+                        onChange={(e) =>
+                            void materials({
+                                pages: e.target.value === "auto" ? "auto" : (Number(e.target.value) as 1 | 2),
+                            })
+                        }
                     >
                         <option value="auto">Auto</option>
                         <option value="1">One page</option>
@@ -70,122 +103,76 @@ export function ResumePreferences({
                     </select>
                 </label>
                 <label>
-                    Default template
-                    <select
-                        value={draft.template}
-                        onChange={(e) => void edit({ template: e.target.value as Preferences["template"] })}
-                    >
-                        <option>Classic</option>
-                        <option>Modern</option>
-                        <option>Compact</option>
-                    </select>
-                </label>
-                <label>
-                    Paper size
-                    <select
-                        value={draft.paper}
-                        onChange={(e) => void edit({ paper: e.target.value === "A4" ? "A4" : "Letter" })}
-                    >
-                        <option>Letter</option>
-                        <option>A4</option>
-                    </select>
-                </label>
-                <label>
                     Section order
                     <select
-                        value={draft.sectionOrder}
-                        onChange={(e) => void edit({ sectionOrder: e.target.value === "fixed" ? "fixed" : "auto" })}
+                        value={documents.sectionOrder}
+                        onChange={(e) =>
+                            void materials({ sectionOrder: e.target.value === "fixed" ? "fixed" : "auto" })
+                        }
                     >
                         <option value="auto">Let Sol choose for each job</option>
                         <option value="fixed">Fixed (Experience first)</option>
                     </select>
                 </label>
-                <label className="cp-check">
-                    <input
-                        type="checkbox"
-                        checked={draft.optimize}
-                        onChange={(e) => void edit({ optimize: e.target.checked })}
-                    />
-                    Optimize layout automatically
+                <label>
+                    Requested cover letter
+                    <select
+                        value={documents.letter}
+                        onChange={(e) => void materials({ letter: e.target.value as typeof documents.letter })}
+                    >
+                        <option value="attach">Fill text or attach PDF</option>
+                        <option value="preview">Draft for review</option>
+                        <option value="skip">Skip</option>
+                    </select>
                 </label>
-                <strong>Application autofill</strong>
-                <label className="cp-check">
-                    <input
-                        type="checkbox"
-                        checked={!!draft.applyOnOpen}
-                        onChange={(event) => void edit({ applyOnOpen: event.target.checked })}
-                    />
-                    Fill applications when I open a job
-                </label>
-                <small>
-                    Workday, Greenhouse, Lever and Ashby · Fills empty fields, prepares requested documents and advances
-                    completed steps. Sites may save answers and uploads immediately. You submit. OpenAI charges may
-                    apply.
-                </small>
                 <details>
-                    <summary>More options</summary>
+                    <summary>Optional answers</summary>
                     <label className="cp-check">
                         <input
                             type="checkbox"
-                            checked={draft.prepare}
-                            onChange={(e) => void edit({ prepare: e.target.checked })}
+                            checked={documents.additional}
+                            onChange={(e) => void materials({ additional: e.target.checked })}
                         />
-                        Prepare applications automatically
+                        Draft and fill additional information with evidence
                     </label>
-                    <small>Includes background tabs. Up to 19 OpenAI requests per new job.</small>
-                    <strong>Independent form settings</strong>
-                    {(
-                        [
-                            ["autoStart", "Start autofill on supported application forms"],
-                            ["upload", "Attach the generated PDF to empty resume fields"],
-                            ["autoNext", "Continue to the next numbered step when complete"],
-                            ["learn", "Remember my answers, missing details and writing edits locally"],
-                            ["reuse", "Reuse matching answers and let Sol consult prior writing edits"],
-                        ] as const
-                    ).map(([key, label]) => (
-                        <label
-                            key={key}
-                            className="cp-check"
-                        >
-                            <input
-                                type="checkbox"
-                                checked={!!draft[key]}
-                                onChange={(e) => void edit({ [key]: e.target.checked })}
-                            />
-                            {label}
-                        </label>
-                    ))}
-                    <small>
-                        Job-specific answers can include work authorization and availability. Manage them in My details.
-                        Reuse also enables automatic answer rules.
-                    </small>
-                    <label>
-                        Context for Sol answers
-                        <textarea
-                            rows={3}
-                            maxLength={2000}
-                            value={draft.answerContext ?? ""}
-                            placeholder="Use concise English and emphasize backend work."
-                            onChange={(e) => void edit({ answerContext: e.target.value })}
-                        />
-                    </label>
-                    <small>Sent with each draft. Omit private details.</small>
                 </details>
+                <label>
+                    Memory
+                    <select
+                        value={draft.memory}
+                        aria-describedby="sol-memory"
+                        onChange={(e) => void edit({ memory: e.target.value as Preferences["memory"] })}
+                    >
+                        {Object.entries(memoryModes).map(([key, label]) => (
+                            <option
+                                key={key}
+                                value={key}
+                            >
+                                {label}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <small id="sol-memory">
+                    Learning saves answers and writing edits locally. Reuse allows matching answers, rules and writing
+                    preferences. Turning memory off keeps saved records.
+                </small>
+                <label>
+                    Writing preferences
+                    <textarea
+                        rows={3}
+                        maxLength={2000}
+                        value={draft.writing}
+                        onChange={(e) => void edit({ writing: e.target.value })}
+                        placeholder="Keep it concise and highlight engineering decisions."
+                    />
+                </label>
+                <small>Sent to OpenAI with drafts. Leave out private information.</small>
                 <SudoButton
                     type="button"
                     size="small"
                     isDisabled={busy}
-                    onClick={() => {
-                        void (async () => {
-                            lock(true);
-                            notify(
-                                (await save(draft).catch(() => false))
-                                    ? "Preferences saved."
-                                    : "Could not save preferences.",
-                            );
-                            lock(false);
-                        })().catch(reportError);
-                    }}
+                    onClick={() => void commit()}
                 >
                     Save preferences
                 </SudoButton>

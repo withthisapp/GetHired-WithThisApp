@@ -6,7 +6,8 @@
  */
 
 import type { CareerAPI, CareerProfile } from "@get-hired/career-profile";
-import { defaults as defaultPreferences, type Preferences, type ResumeVersion } from "@get-hired/career-profile/resume";
+import { defaults as defaultPreferences, type Preferences } from "@get-hired/career-profile";
+import { type ResumeVersion } from "@get-hired/career-profile/resume";
 import { Check } from "lucide-react";
 import { lazy, Suspense, useDeferredValue, useEffect, useState } from "react";
 import { Preview } from "./highlights.tsx";

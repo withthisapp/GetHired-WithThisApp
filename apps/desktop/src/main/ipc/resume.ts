@@ -11,11 +11,7 @@ import { compose, fitSchema } from "@get-hired/career-profile/resume";
 import { documentRenderer, renderResume } from "../resume.ts";
 import type { FeatureRoutes, RequestHandler, ShellIPC, Workflow } from "./shell.ts";
 
-export function resumeRoutes(
-    ipc: ShellIPC,
-    win: BrowserWindow,
-    { getCareer, getKey, pool, record, invalidateTasks }: Workflow,
-) {
+export function resumeRoutes(ipc: ShellIPC, win: BrowserWindow, { getCareer, getKey, pool, record }: Workflow) {
     let fitting: AbortController | undefined;
 
     const cancelFit = () => fitting?.abort();
@@ -30,9 +26,9 @@ export function resumeRoutes(
         try {
             const store = getCareer();
             const profile = store.read();
-            const { sectionOrder } = store.preferences();
+            const { sectionOrder } = store.preferences().documents;
             const check = () => {
-                if (sectionOrder !== store.preferences().sectionOrder) {
+                if (sectionOrder !== store.preferences().documents.sectionOrder) {
                     throw new AssistantError("Section order changed. Request suggestions again.");
                 }
                 if (profile.revision !== store.revision()) {
@@ -81,14 +77,6 @@ export function resumeRoutes(
         requests: {
             "resume:fit": fit,
             "resume:render": render,
-            "resume:preferences": () => getCareer().preferences(),
-            "resume:save-preferences": (input) => {
-                if (!getCareer().savePreferences(input)) {
-                    return false;
-                }
-                invalidateTasks();
-                return true;
-            },
             "resume:versions": () => getCareer().versions(),
             "resume:save": (input) => {
                 try {

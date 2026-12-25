@@ -5,7 +5,16 @@
  * @description Profile
  */
 
-import { applyChange, detailsSchema, DuplicateTag, updateSchema, type CareerResult } from "@get-hired/career-profile";
+import {
+    defaults,
+    preferenceSchema,
+    solPermissions,
+    applyChange,
+    detailsSchema,
+    DuplicateTag,
+    updateSchema,
+    type CareerResult,
+} from "@get-hired/career-profile";
 import type { DatabaseSync } from "node:sqlite";
 import { readProfile, readRevision, writeChanges } from "./records.ts";
 import type { Transaction } from "./transaction.ts";
@@ -34,6 +43,19 @@ export function profileStore(db: DatabaseSync, transaction: Transaction) {
         });
     }
 
+    function preferences() {
+        const row = db.prepare("SELECT data FROM sol_preferences WHERE id = 1").get();
+        return row ? preferenceSchema.parse(JSON.parse(String(row.data))) : defaults;
+    }
+
+    const permissions = () => solPermissions(preferences());
+    function savePreferences(input: unknown) {
+        db.prepare("INSERT INTO sol_preferences VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data").run(
+            JSON.stringify(preferenceSchema.parse(input)),
+        );
+        return true;
+    }
+
     function saveDetails(input: unknown) {
         const details = detailsSchema.parse(input);
         db.prepare("INSERT INTO contact_details VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data").run(
@@ -47,6 +69,9 @@ export function profileStore(db: DatabaseSync, transaction: Transaction) {
     }
 
     return {
+        permissions,
+        preferences,
+        savePreferences,
         readDetails,
         saveDetails,
         revision: () => readRevision(db),

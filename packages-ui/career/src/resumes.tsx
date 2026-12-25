@@ -6,7 +6,8 @@
  */
 
 import type { CareerProfile, Details } from "@get-hired/career-profile";
-import { classic, type ResumeVersion, type Preferences, type ResumeAPI } from "@get-hired/career-profile/resume";
+import { type Preferences } from "@get-hired/career-profile";
+import { classic, type ResumeVersion, type ResumeAPI } from "@get-hired/career-profile/resume";
 import { useState } from "react";
 import { Preview } from "./preview.tsx";
 import { Appearance } from "./resume/appearance.tsx";
@@ -60,6 +61,7 @@ export default function Resumes({
                     </div>
                     {tab === "Design" && (
                         <Appearance
+                            saveDesign={editor.saveDesign}
                             compact={!!draft.compactSkills}
                             value={design}
                             apply={(nextDesign) => void change({ design: nextDesign })}

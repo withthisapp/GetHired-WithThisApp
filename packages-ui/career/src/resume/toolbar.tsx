@@ -10,31 +10,7 @@ import { SudoButton } from "@sudoui-react/button/styled";
 import type { VersionEditor } from "./use-versions.ts";
 
 export function VersionToolbar({ editor }: { editor: VersionEditor }) {
-    const {
-        draft,
-        versions,
-        notice,
-        dirty,
-        busy,
-        confirm,
-        ask,
-        save,
-        proceed,
-        selectVersion,
-        savePageLimit,
-        change,
-        defaultPages,
-        close,
-    } = editor;
-    const getPagesLabel = () => {
-        if (draft.pages === "auto") {
-            return "Auto";
-        }
-        if (draft.pages === 1) {
-            return "one page";
-        }
-        return "two pages";
-    };
+    const { draft, versions, notice, dirty, busy, confirm, ask, save, proceed, selectVersion, change, close } = editor;
     const getSavedStatus = () => {
         if (dirty) {
             return "Unsaved changes";
@@ -137,18 +113,6 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                     <ArrowLeft size={14} />
                     Back to profile
                 </button>
-                {draft.pages === defaultPages ? (
-                    <small>Default page limit</small>
-                ) : (
-                    <button
-                        className="cp-link"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void savePageLimit()}
-                    >
-                        Make {getPagesLabel()} the default
-                    </button>
-                )}
                 <small role="status">{notice || getSavedStatus()}</small>
                 {confirm && (
                     <div

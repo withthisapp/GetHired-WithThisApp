@@ -179,6 +179,7 @@ packages-career/profile/src/local/structured.ts
 packages-career/profile/src/local/text.ts
 packages-career/profile/src/model.ts
 packages-career/profile/src/resume.ts
+packages-career/profile/src/sol.ts
 packages-career/storage/package.json
 packages-career/storage/src/answers.ts
 packages-career/storage/src/applications.ts

@@ -5,18 +5,17 @@
  * @description Document Memory
  */
 
+import type { SolPermissions } from "@get-hired/career-profile";
 import type { DatabaseSync } from "node:sqlite";
 import { companyKey, type DocumentMemory, type Posting, type DocumentKind } from "@get-hired/career-application";
 import { memoryDeadline, memoryVersion, questionKey, type Lifetime } from "@get-hired/career-profile/answers";
 
 // Edits remain in the revision ledger. Only a scoped style instruction becomes agent memory.
-export function documentMemory(db: DatabaseSync) {
-    function open(job: Posting, learn: boolean, reuse: boolean): DocumentMemory {
+export function documentMemory(db: DatabaseSync, permissions: () => SolPermissions) {
+    // Applicants can still review and delete stored styles while Sol's access is off.
+    function styles(job: Posting) {
         const company = companyKey(job);
-        const result: DocumentMemory = { preferences: [], edits: [], used: new Set(), decisions: [] };
-        if (!reuse) {
-            return result;
-        }
+        const preferences: DocumentMemory["preferences"] = [];
         const rows = db
             .prepare(
                 "SELECT * FROM agent_memory WHERE kind<>'answer' AND (job_id IS NULL OR job_id=?) AND (company='' OR company=?) ORDER BY updated DESC",
@@ -28,7 +27,7 @@ export function documentMemory(db: DatabaseSync) {
             }
             const updated = Number(r.updated);
             const scope = r.company ? "company" : "shared";
-            result.preferences.push({
+            preferences.push({
                 id: memoryVersion({ id: String(r.id), updated }),
                 updated,
                 scope: r.job_id ? "job" : scope,
@@ -36,7 +35,18 @@ export function documentMemory(db: DatabaseSync) {
                 instruction: String(r.answer),
             });
         }
-        if (learn) {
+        return preferences;
+    }
+    function open(job: Posting): DocumentMemory {
+        const { learn, reuse } = permissions();
+        const result: DocumentMemory = {
+            preferences: reuse ? styles(job) : [],
+            edits: [],
+            used: new Set(),
+            decisions: [],
+        };
+        if (learn && reuse) {
+            const company = companyKey(job);
             for (const row of db
                 .prepare(
                     `SELECT r.id,r.source_job,r.body,p.body AS original,d.kind,j.employer FROM document_revisions r
@@ -69,6 +79,10 @@ export function documentMemory(db: DatabaseSync) {
         return Date.now() < memoryDeadline(updated, lifetime);
     }
     function check(session: DocumentMemory) {
+        const { learn, reuse } = permissions();
+        if ((!reuse && session.used.size) || ((!learn || !reuse) && session.decisions.length)) {
+            return false;
+        }
         for (const key of session.used) {
             const row = db
                 .prepare("SELECT updated,lifetime FROM agent_memory WHERE kind<>'answer' AND id||':'||updated=?")
@@ -119,7 +133,7 @@ export function documentMemory(db: DatabaseSync) {
         }
     }
     function forget(job: Posting, version: string) {
-        if (!open(job, false, true).preferences.some((p) => p.id === version)) {
+        if (!styles(job).some((p) => p.id === version)) {
             return false;
         }
         return (
@@ -127,5 +141,5 @@ export function documentMemory(db: DatabaseSync) {
             1
         );
     }
-    return { open, check, commit, forget };
+    return { open, styles, check, commit, forget };
 }

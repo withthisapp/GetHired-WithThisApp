@@ -17,10 +17,12 @@ export function Appearance({
     value,
     apply,
     compact,
+    saveDesign,
 }: {
     value: Design;
     apply: (design: Design) => void;
     compact: boolean;
+    saveDesign(): Promise<void>;
 }) {
     const sections = visibleSections(value.order, compact);
     const sectionLabel = (key: Design["order"][number]) =>
@@ -66,6 +68,13 @@ export function Appearance({
                 {select("paper", "Paper", ["Letter", "A4"])}
                 {select("dates", "Dates", ["Short", "Numeric", "Long"])}
             </div>
+            <button
+                type="button"
+                className="cp-link"
+                onClick={() => void saveDesign()}
+            >
+                Use this template and paper by default
+            </button>
             {select("font", "Font", ["XCharter", "Heros", "Termes", "Pagella"])}
             <div className="rv-pair">
                 <label>

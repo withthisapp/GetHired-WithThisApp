@@ -33,8 +33,8 @@ export function openCareerStore(file: string) {
         tracker: trackerStore(db, transaction),
         ...importStore(db, transaction, profile),
         ...answerStore(db, transaction),
-        ...applicationStore(db, transaction),
-        ...resumeStore(db, transaction),
+        ...applicationStore(db, transaction, profile.permissions),
+        ...resumeStore(db, transaction, profile.permissions),
         close: () => void db.close(),
     };
 }

@@ -6,13 +6,13 @@
  */
 
 import type { CareerProfile, CareerAPI, CareerChange } from "@get-hired/career-profile";
-import type { Preferences } from "@get-hired/career-profile/resume";
+import type { Preferences } from "@get-hired/career-profile";
 import { ArrowRight } from "lucide-react";
 import { PersonalInfo, Sections } from "../overview.tsx";
 import { ProfileAgent } from "../questions.tsx";
 import { ApplicationPreferences } from "../answers.tsx";
 import type { ContactInfo, SavedAnswers } from "../state.ts";
-import { ResumePreferences } from "../preferences.tsx";
+import { SolPreferences } from "../preferences.tsx";
 import type { ProfileNavigation } from "./use-profile.ts";
 
 export function ProfileHome({
@@ -70,7 +70,7 @@ export function ProfileHome({
                 )}
                 <div>
                     {!asking && preferences && (
-                        <ResumePreferences
+                        <SolPreferences
                             value={preferences}
                             save={savePreferences}
                         />

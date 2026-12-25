@@ -7,15 +7,7 @@
 
 import { z } from "zod";
 import type { CareerProfile } from "./model.ts";
-import {
-    classic,
-    withTemplate,
-    versionSchema,
-    type ResumeVersion,
-    type Section,
-    type Design,
-    type Preferences,
-} from "./document.ts";
+import { classic, withTemplate, versionSchema, type ResumeVersion, type Section, type Design } from "./document.ts";
 export * from "./document.ts";
 export type Plan = ReturnType<typeof import("./layout.ts").paginate>;
 export type ResumeFormat = "preview" | "pdf" | "docx" | "tex" | "zip";
@@ -37,8 +29,6 @@ export type FitSuggestions = {
     template: Design["template"];
 };
 export interface ResumeAPI {
-    preferences(): Promise<Preferences>;
-    savePreferences(input: Preferences): Promise<boolean>;
     suggestFit(request: FitRequest): Promise<FitSuggestions | { error: string }>;
     cancelFit(): void;
     renderResume(version: ResumeVersion, format: ResumeFormat): Promise<ResumeOutput>;
