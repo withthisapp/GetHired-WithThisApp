@@ -9,6 +9,7 @@ import { createSettingsStore } from "@get-hired/agent-settings/store";
 import { createBrowserWorkspace } from "@get-hired/browser-navigation";
 import { isolatedPreferences } from "@get-hired/browser-permissions";
 import { openCareerStore } from "@get-hired/career-storage";
+import { documentRenderer } from "./resume.ts";
 import { app, BrowserWindow, safeStorage, type Session } from "electron";
 import { join } from "node:path";
 
@@ -145,6 +146,7 @@ export function createDesktopWindow(profile: Session, devURL?: string, beforeMod
                 });
         },
         publishTasks,
+        documentRenderer(win),
     );
     const assistant = createAssistant(active, settings.getKey, getCareer, record, pool, preparation, win);
 

@@ -5,6 +5,7 @@
  * @description Resumes
  */
 
+import { resumeContent } from "@get-hired/career-application";
 import { checkedVersion, defaults, preferenceSchema, versionSchema } from "@get-hired/career-profile/resume";
 import type { DatabaseSync } from "node:sqlite";
 import { readProfile } from "./records.ts";
@@ -32,7 +33,13 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
 
     function saveVersion(input: unknown) {
         return transaction("BEGIN IMMEDIATE", () => {
-            const v = checkedVersion(input, readProfile(db));
+            const profile = readProfile(db);
+            const v = checkedVersion(input, profile);
+            const job = db
+                .prepare(
+                    "SELECT applications.id,selection FROM applications JOIN resumes ON resumes.id=resume_id WHERE resume_id=?",
+                )
+                .get(v.id);
             const next = { ...v, version: v.version + 1 };
             const data = JSON.stringify(next);
             const result =
@@ -41,11 +48,33 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction) {
                     : db
                           .prepare("UPDATE resumes SET version=?, selection=? WHERE id=? AND version=?")
                           .run(next.version, data, v.id, v.version);
-            return result.changes === 1 ? next : null;
+            if (!result.changes) {
+                return null;
+            }
+            if (job) {
+                db.prepare("UPDATE applications SET data=json_remove(data,'$.letter') WHERE id=?").run(job.id!);
+                if (preferences().learn) {
+                    const original = versionSchema.parse(JSON.parse(String(job.selection)));
+                    const before = resumeContent(original, profile).resume;
+                    const after = resumeContent(next, profile).resume;
+                    if (before !== after) {
+                        db.prepare(
+                            "INSERT INTO writing_feedback(job,document,before,after,revision) VALUES(?,?,?,?,?)",
+                        ).run(job.id!, "resume", before, after, profile.revision);
+                    }
+                }
+            }
+            return next;
         });
     }
     function removeVersion(id: string, version: number) {
-        return db.prepare("DELETE FROM resumes WHERE id=? AND version=?").run(id, version).changes === 1;
+        return (
+            db
+                .prepare(
+                    "DELETE FROM resumes WHERE id=? AND version=? AND id NOT IN (SELECT resume_id FROM applications)",
+                )
+                .run(id, version).changes === 1
+        );
     }
 
     return { preferences, savePreferences, versions, saveVersion, removeVersion };

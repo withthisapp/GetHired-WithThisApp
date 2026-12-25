@@ -32,8 +32,8 @@ export function useVersions({ career, preferences, profile, initial, close, save
     const [draft, setDraft] = useState(() =>
         initial ? refreshVersion(initial, profile) : newVersion(profile, preferences),
     );
-    const [notice, notify] = useState(initial ? "Tailored draft · review before saving." : "");
-    const [dirty, mark] = useState(!!initial);
+    const [notice, notify] = useState(initial ? "Saving updates this application and clears its cover letter." : "");
+    const [dirty, mark] = useState(false);
     const [busy, lock] = useState(false);
     const [confirm, ask] = useState<"delete" | "close" | ResumeVersion>();
     useEffect(() => {
@@ -50,14 +50,14 @@ export function useVersions({ career, preferences, profile, initial, close, save
     }
     function load(next: ResumeVersion) {
         setDraft(refreshVersion(next, profile));
-        const tailored = next.version === 0 && next === initial;
-        mark(tailored);
+        const tailored = next === initial;
+        mark(false);
         const getVersionStatus = () => {
             if (next.revision !== profile.revision) {
                 return "Profile changed. Review the current selection before saving or exporting.";
             }
             if (tailored) {
-                return "Tailored draft · review before saving.";
+                return "Saving updates this application and clears its cover letter.";
             }
             return "";
         };
@@ -97,7 +97,7 @@ export function useVersions({ career, preferences, profile, initial, close, save
             }
             setVersions([saved, ...versions.filter((item) => item.id !== saved.id)]);
             load(saved);
-            notify("Saved on this device.");
+            notify(saved.id === initial?.id ? "Application resume updated." : "Saved on this device.");
         } catch {
             notify("Could not save. Reopen Resumes to check for changes.");
         } finally {
@@ -122,7 +122,7 @@ export function useVersions({ career, preferences, profile, initial, close, save
             setVersions(versions.filter((item) => item.id !== draft.id));
             load(newVersion(profile, preferences));
         } catch {
-            notify("Could not delete this version.");
+            notify("Check whether a job still uses this version. Forget that job before deleting its resume.");
         } finally {
             lock(false);
             ask(undefined);

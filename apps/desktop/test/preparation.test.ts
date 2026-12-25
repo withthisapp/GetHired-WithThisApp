@@ -26,6 +26,9 @@ test("forgetting a job cancels its drafts and a recreated job gets an independen
         () => [],
         () => {},
         () => {},
+        () => {
+            throw new Error("Unexpected render");
+        },
     );
     t.after(preparation.close);
     const selection = newVersion(store.read(), store.preferences());
@@ -34,14 +37,14 @@ test("forgetting a job cancels its drafts and a recreated job gets an independen
         description: "Engineer",
         employer: "Example",
         host: "example.org",
-        report: { selection, ranking: [], title: "Engineer", bullets: [], requirements: [], resume: "" },
+        report: { selection, strategy: "", title: "Engineer", bullets: [], requirements: [], resume: "" },
         answers: [],
     });
     const draft = () => preparation.answer(job.id, "Why apply?", 500);
     const first = draft();
     const cancelled = assert.rejects(first, /cancelled/);
     preparation.forget(job.id);
-    store.saveApplication(job);
+    store.saveApplication({ ...job, report: { ...job.report, selection: newVersion(store.read()) } });
     const second = draft();
     const stop = assert.rejects(second, /cancelled/);
     const statuses = pool.snapshot().items.map((item) => item.status);

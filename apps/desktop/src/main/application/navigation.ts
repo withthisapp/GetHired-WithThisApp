@@ -12,6 +12,7 @@ import type { UsageEvent } from "@get-hired/agent-settings";
 import { redact, type FlowPlan, type Request, type Result } from "@get-hired/agent-assistant";
 import { sourceChannel, type createInspection } from "./inspection.ts";
 import {
+    identifyLetters,
     fillPlan,
     flowInput,
     planApplication,
@@ -246,6 +247,19 @@ export function createNavigation(
         }
         if (!next && scan.token !== request.token) {
             return rescan();
+        }
+        if (!next && apiKey) {
+            const { classify } = fieldState(page);
+            const candidates: Field[] = scan.fields.filter((field: Field) => classify(field));
+            if (candidates.length) {
+                const results = await pool.run(
+                    { controller, priority: 0, label: "Identify application documents" },
+                    (ticket) => identifyLetters({ ...client, ...ticket, key: apiKey }, candidates),
+                );
+                check();
+                candidates.forEach((field, index) => classify(field, results[index]));
+                return { kind: "identified" };
+            }
         }
         const input = flowInput(next ? "next_step" : "fill_fields", {
             tools: next ? [] : request.tools,

@@ -35,14 +35,6 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
     let resumeStatus: FileReceipt | undefined;
     let workdayPending = false;
     function inspect(element: HTMLInputElement, label: string, meta: ReturnType<ControlRuntime["metadata"]>) {
-        if (
-            element.id === "cover_letter" ||
-            /^(?:(?:please )?upload (?:your |a )?)?cover letter(?: \((?:optional|required)\))?[.:*]*$/i.test(
-                label.trim(),
-            )
-        ) {
-            label = "Cover Letter";
-        }
         const wrapperParent = element.closest(".file-upload__wrapper")?.parentElement;
         if (wrapperParent?.innerText.split("\n")[0]?.includes("*")) {
             meta.required = true;
@@ -86,11 +78,11 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                 element.closest(".ashby-application-form-field-entry,.field,.file-upload,.application-question") ??
                     element,
             ) &&
-            /cover letter|portfolio/i.test(label) &&
+            !!label &&
             fields.length < 100
         ) {
             if (element.files?.length && (siteError || element.matches("[aria-invalid=true]"))) {
-                if (/^cover letter$/i.test(label)) {
+                if (element.files[0]?.name === "Cover Letter.pdf") {
                     letterStatus = "review";
                 }
                 fields.push({
@@ -104,27 +96,26 @@ export function createFiles(runtime: ControlRuntime, upload: ReturnType<typeof c
                     options: [],
                 });
             } else if (element.files?.length) {
-                if (/^cover letter$/i.test(label)) {
+                if (element.files[0]?.name === "Cover Letter.pdf") {
                     letterStatus = upload.status(element, "Cover Letter.pdf");
                 }
                 count(meta.required);
             } else {
-                const letter =
-                    /^cover letter$/i.test(label) &&
+                const pdf =
                     !element.multiple &&
                     !wrapper &&
                     !element.closest("[hidden],[inert],[aria-hidden=true]") &&
                     !/resume|résumé|\bcv\b|photo|portfolio/i.test(hint) &&
                     (!element.accept || /pdf|\*\/\*/i.test(element.accept));
-                const id = identify(element, JSON.stringify(["attachment", hint, element.accept, letter]));
-                if (letter && operation.action === "upload" && operation.letter && operation.id === id) {
+                const id = identify(element, JSON.stringify(["attachment", hint, element.accept, pdf]));
+                if (pdf && operation.action === "upload" && operation.letter && operation.id === id) {
                     return attach(element, operation.pdf, "Cover Letter.pdf");
                 }
                 fields.push({
                     id,
                     label,
                     ...meta,
-                    letter,
+                    pdf,
                     kind: "file",
                     autocomplete: "",
                     options: [],

@@ -11,8 +11,10 @@ import { writeFile } from "node:fs/promises";
 import { strToU8, zipSync } from "fflate";
 import { join } from "node:path";
 import type { ResumeDocument, ResumeFormat, ResumeOutput } from "@get-hired/career-profile/resume";
-import { escape, lines, type Line, type Sheet } from "@get-hired/career-profile/layout";
-import { letter, project, typeset, TypesetError } from "./tex/engine.ts";
+import { compose } from "@get-hired/career-profile/resume";
+import type { Renderer } from "./application/work.ts";
+import { escape, usage, lines, type Line, type Sheet } from "@get-hired/career-profile/layout";
+import { letter, typesetLetter, project, typeset, TypesetError } from "./tex/engine.ts";
 
 function engine() {
     const dist = process.env.GET_HIRED_DEV_URL ? join(__dirname, "..") : __dirname;
@@ -36,6 +38,50 @@ function enqueue<T>(task: () => Promise<T>) {
 
 export function renderLetter(text: string, name: string) {
     return enqueue(() => letter(engine(), text, name));
+}
+
+export async function saveLetter(parent: BrowserWindow, text: string, name: string, check: () => void) {
+    const bytes = await renderLetter(text, name);
+    check();
+    const save = await dialog.showSaveDialog(parent, {
+        defaultPath: "Cover Letter.pdf",
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (save.canceled || !save.filePath) {
+        return false;
+    }
+    check();
+    if (!save.filePath.toLowerCase().endsWith(".pdf")) {
+        throw new TypesetError("Use a .pdf filename.");
+    }
+    await writeFile(save.filePath, bytes);
+    return true;
+}
+
+export function documentRenderer(parent: BrowserWindow): Renderer {
+    return (profile, details) => ({
+        async resume(selection) {
+            const result = await renderResume(parent, compose(selection, profile, details), selection.name, "preview");
+            const pages = "plan" in result ? usage(result.plan, selection.pages).pages : [];
+            const heights = "plan" in result ? result.plan.highlights.map((item) => Math.round(item.height)) : [];
+            return { pages, heights, error: "error" in result ? result.error : undefined };
+        },
+        async letter(text) {
+            const name = details.fullName || [details.firstName, details.lastName].filter(Boolean).join(" ");
+            try {
+                const result = await enqueue(() => typesetLetter(engine(), text, name));
+                return {
+                    pages: usage(result.plan, 1).pages,
+                    error: result.bytes ? undefined : "Shorten the letter to fit one page.",
+                };
+            } catch (error) {
+                if (error instanceof TypesetError) {
+                    return { pages: [], error: error.message };
+                }
+                throw error;
+            }
+        },
+    });
 }
 
 const previews = new WeakMap<BrowserWindow, Map<string, ReturnType<typeof typeset>>>();

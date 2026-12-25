@@ -9,15 +9,21 @@ import { isDeepStrictEqual } from "node:util";
 import type { BrowserWindow, WebContents } from "electron";
 import { compose, newVersion } from "@get-hired/career-profile/resume";
 import type { CareerProfile } from "@get-hired/career-profile";
-import { letterField, fieldPolicy, type Field } from "@get-hired/career-application";
-import type { Request, Result } from "@get-hired/agent-assistant";
+import {
+    versionKey,
+    documentTarget,
+    authorize,
+    letterField,
+    fieldPolicy,
+    type Field,
+} from "@get-hired/career-application";
+import { redact, type Request, type Result } from "@get-hired/agent-assistant";
 import { AssistantError, stale } from "@get-hired/agent-assistant/service";
 import type { openCareerStore } from "@get-hired/career-storage";
 import { inspectPage } from "../page.ts";
 import type { Operation } from "../controls/operation.ts";
 import type { Preparation } from "../preparation.ts";
 import { renderLetter, renderResume } from "../resume.ts";
-import { coverLetter, currentCoverLetter } from "./work.ts";
 
 type Attachment = Extract<Request, { action: "letter" | "upload" }>;
 
@@ -31,6 +37,7 @@ export async function attachDocument(
         record,
         check,
         snapshot,
+        classify,
     }: {
         page: WebContents;
         parent: BrowserWindow;
@@ -39,9 +46,19 @@ export async function attachDocument(
         record: { jobId?: string | undefined; id: string } | undefined;
         check(): void;
         snapshot(): CareerProfile;
+        classify(field: Field): boolean;
     },
 ): Promise<Result> {
     const inspect = () => inspectPage(page, { action: "scan" });
+    const permitted = (live: string | undefined, enabled: boolean) =>
+        authorize({
+            action: "document",
+            live,
+            expected: request.id,
+            boundJob: record?.jobId,
+            job: request.jobId,
+            enabled,
+        });
     // Both the one-job shortcut and automatic mode bind uploads to the active tracked job.
     const documents = request.documents && !!request.jobId && record?.jobId === request.jobId;
     // Once a native write starts, a lost response or a changed page is
@@ -89,17 +106,20 @@ export async function attachDocument(
         let editor: { document: string; step: string; field: Field } | undefined;
         const current = async (expected?: string) => {
             const scan = await inspect();
+            scan?.fields.forEach((field: Field) => classify(field));
             const slots: Field[] = scan?.fields.filter(letterField) ?? [];
             const slot = slots.length === 1 ? slots[0] : undefined;
             check();
             const job = store.application(request.jobId);
             if (
                 !slot ||
-                letterMode() !== mode ||
-                (record?.jobId && record.jobId !== request.jobId) ||
+                !permitted(editor ? editor.field.id : slot.id, letterMode() === mode) ||
                 !job ||
                 job.report.selection.revision !== store.revision() ||
-                (expected !== undefined && currentCoverLetter(job, store.preferences().answerContext) !== expected)
+                (expected !== undefined &&
+                    (job.letter?.id !== expected ||
+                        job.letter.context !== redact(store.preferences().answerContext?.trim() ?? "") ||
+                        !isDeepStrictEqual(job.letter.target, documentTarget(slot))))
             ) {
                 return;
             }
@@ -126,28 +146,29 @@ export async function attachDocument(
         if (!target) {
             throw new AssistantError(stale);
         }
-        const draft = await preparation.answer(request.jobId, coverLetter.question, coverLetter.maxCharacters);
+        const draft = await preparation.letter(request.jobId, documentTarget(target));
         check();
-        if (draft.kind !== "answer" || draft.text.length > coverLetter.maxCharacters) {
-            throw new AssistantError("Review the cover letter before attaching.");
+        const live = await current(draft.id);
+        if (!live) {
+            throw new AssistantError(stale);
         }
-        if (mode === "preview" && request.reviewed === undefined) {
-            return draft;
+        if (request.preview || (mode === "preview" && request.reviewed === undefined)) {
+            return { kind: "drafted" };
         }
-        if (request.reviewed !== undefined && draft.text !== request.reviewed) {
+        if (request.reviewed !== undefined && draft.id !== request.reviewed) {
             throw new AssistantError(stale);
         }
         if (target.kind === "textarea") {
-            const field = await current(draft.text);
-            if (field?.kind !== "textarea" || !fieldPolicy(field).canFill(draft.text)) {
+            const field = live;
+            if (field.kind !== "textarea" || !fieldPolicy(field).canFill(draft.text)) {
                 throw new AssistantError("Review the letter and the field length before filling.");
             }
             const capture =
-                record?.jobId === request.jobId ? { record: record.id, question: coverLetter.question } : undefined;
+                record?.jobId === request.jobId ? { record: record.id, question: "Cover Letter" } : undefined;
             return deliver({ action: "fill", id: field.id, value: draft.text, capture }, () => {
                 if (capture) {
                     store.tracker.answer(capture.record, {
-                        question: coverLetter.question,
+                        question: "Cover Letter",
                         draft: draft.text,
                         answer: draft.text,
                     });
@@ -159,12 +180,12 @@ export async function attachDocument(
             draft.text,
             details.fullName || [details.firstName, details.lastName].filter(Boolean).join(" "),
         );
-        if ((await current(draft.text))?.kind !== "file") {
+        if ((await current(draft.id))?.kind !== "file") {
             throw new AssistantError(stale);
         }
         return attach(pdf, () => {
             if (record?.jobId === request.jobId) {
-                store.tracker.answer(record.id, { question: coverLetter.question, draft: draft.text });
+                store.tracker.answer(record.id, { question: "Cover Letter", draft: draft.text });
             }
         });
     }
@@ -173,7 +194,7 @@ export async function attachDocument(
     if (record?.jobId && request.jobId !== record.jobId) {
         throw new AssistantError(stale);
     }
-    if ((!prefs.upload && !documents) || (await inspect())?.resume !== request.id) {
+    if (!permitted((await inspect())?.resume, !!(prefs.upload || documents))) {
         throw new AssistantError(stale);
     }
     check();
@@ -182,24 +203,42 @@ export async function attachDocument(
     if (!selection || selection.revision !== profile.revision) {
         throw new AssistantError(stale);
     }
+    const binding = request.jobId ? versionKey(selection) : undefined;
+    if (request.version !== binding) {
+        throw new AssistantError(stale);
+    }
     if (request.profile) {
-        if (!request.jobId || selection.entries.length || selection.skills.length) {
+        if (!request.jobId || selection.highlights.length) {
             throw new AssistantError(stale);
         }
         selection = newVersion(profile, prefs);
     }
-    const data = compose(selection, profile, store.readDetails());
+    if (!selection.highlights.length) {
+        throw new AssistantError("Review your resume and select matching highlights before attaching.");
+    }
+    const details = store.readDetails();
+    const data = compose(selection, profile, details);
     const pdf = await renderResume(parent, data, selection.name, "preview");
     check();
     if ("error" in pdf) {
         throw new AssistantError(pdf.error);
     }
-    if (!("bytes" in pdf) || (!store.preferences().upload && !documents) || (await inspect())?.resume !== request.id) {
+    if (!("bytes" in pdf) || !permitted((await inspect())?.resume, !!(store.preferences().upload || documents))) {
         throw new AssistantError(stale);
     }
     check();
+    const current = request.jobId ? store.application(request.jobId) : undefined;
+    if (
+        (request.jobId && (!current || versionKey(current.report.selection) !== binding)) ||
+        !isDeepStrictEqual(details, store.readDetails())
+    ) {
+        throw new AssistantError(stale);
+    }
     return attach(pdf.bytes, () => {
         if (record) {
+            if (current && !request.profile) {
+                store.tracker.saveReport(record.id, current.report);
+            }
             store.tracker.attach(
                 record.id,
                 pdf.bytes,

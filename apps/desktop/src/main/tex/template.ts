@@ -69,6 +69,8 @@ function rowText(row: Line, page: Sheet) {
         start = 11 * headerGap;
     } else if (style === "title") {
         start = 6 * headerGap;
+    } else if (style === "paragraph") {
+        start = size * 0.65 * gap;
     } else if (style === "bullet" || style === "contact") {
         start = 2.5 * gap;
     } else {

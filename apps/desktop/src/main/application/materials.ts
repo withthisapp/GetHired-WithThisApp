@@ -13,7 +13,6 @@ import { redact, type Request, type Result } from "@get-hired/agent-assistant";
 import { AssistantError, stale } from "@get-hired/agent-assistant/service";
 import { restorableURL } from "@get-hired/browser-navigation/url";
 import { detect, identify } from "../postings.ts";
-import { currentCoverLetter } from "./work.ts";
 
 type Store = ReturnType<typeof openCareerStore>;
 type PreparationRequest = Extract<Request, { action: "analyze" }> | { action: "refresh" | "prepare"; jobId: string };
@@ -66,7 +65,10 @@ export function materials(
         report: job.report,
         materials: {
             ...job,
-            coverLetter: currentCoverLetter(job, store.preferences().answerContext),
+            letter:
+                job.letter?.context === redact(store.preferences().answerContext?.trim() ?? "")
+                    ? job.letter
+                    : undefined,
             history: applicationHistory(currentProfile, job),
             skills: currentProfile.tags.filter((t) => job.report.selection.skills.includes(t.id)).map((t) => t.name),
         },

@@ -8,7 +8,7 @@
 import { combinedHeading, visibleSections, sectionNames, type Design, type ResumeDocument } from "./document.ts";
 
 export type Line = {
-    style: "name" | "headline" | "contact" | "section" | "title" | "sub" | "bullet" | "body";
+    style: "name" | "headline" | "contact" | "section" | "title" | "sub" | "bullet" | "body" | "paragraph";
     text: string;
     right?: string | undefined;
     keep?: boolean;

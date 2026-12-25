@@ -50,7 +50,7 @@ export function JobDescription({
                     placeholder="Paste a job description"
                     onChange={(e) => void update({ text: e.target.value })}
                 />
-                <p>OpenAI uses this description and confirmed experience. Up to 4 requests.</p>
+                <p>OpenAI uses this description and confirmed experience. Up to 19 requests per document.</p>
                 <SudoButton
                     type="button"
                     isDisabled={busy || preparing || loading || !text.trim()}

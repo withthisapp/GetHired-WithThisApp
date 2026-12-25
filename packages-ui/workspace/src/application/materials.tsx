@@ -5,6 +5,8 @@
  * @description Materials
  */
 
+import type { FormProps } from "./state.ts";
+import { LetterEditor } from "./letter.tsx";
 import type { Materials, Report } from "@get-hired/career-application";
 import type { CareerAPI, Details } from "@get-hired/career-profile";
 import { Proof, ResumeStats } from "@get-hired/ui-career/proof";
@@ -18,8 +20,12 @@ export default function Resume({
     career,
     details,
     tailor,
+    run,
+    busy,
 }: {
     job: Materials;
+    run: FormProps["run"];
+    busy: boolean;
     career: CareerAPI;
     details?: Details | null | undefined;
     tailor: (report: Report) => void;
@@ -51,21 +57,21 @@ export default function Resume({
                 </small>
                 {!!required.length && (
                     <small>
-                        {required.filter(shown).length} / {required.length} requirements covered
+                        {required.filter((r) => r.support === "direct" && shown(r)).length} / {required.length}{" "}
+                        requirements covered
                     </small>
                 )}
-                {!!report.highlights?.length && (
+                <p>{report.strategy}</p>
+                {!!report.bullets.length && (
                     <details>
-                        <summary>Review evidence and impact</summary>
-                        {report.highlights.map((item) => (
+                        <summary>Review sources</summary>
+                        {report.bullets.map((item) => (
                             <blockquote key={item.id}>
-                                <strong>{item.fit === "core" ? "Core experience" : "Supporting experience"}</strong>
-                                <p>{report.bullets.find((b) => b.id === item.id)?.statement}</p>
-                                <small>
-                                    {item.outcome
-                                        ? "Result in source · " + item.outcome
-                                        : "What changed? Add a verified result or scale to this highlight in Career profile."}
-                                </small>
+                                <strong>{item.organization || item.title}</strong>
+                                <p>{item.statement}</p>
+                                {selection.rewrites?.some((edit) => edit.id === item.id) && (
+                                    <p>In resume · {selection.rewrites.find((edit) => edit.id === item.id)?.text}</p>
+                                )}
                             </blockquote>
                         ))}
                     </details>
@@ -145,6 +151,27 @@ export default function Resume({
                 )}
                 {copied && <small role="status">{copied}</small>}
             </div>
+            <div className="ga-card">
+                <strong>Cover letter</strong>
+                {job.letter ? (
+                    <LetterEditor
+                        key={job.letter.id}
+                        jobId={job.id}
+                        letter={job.letter}
+                        run={run}
+                        busy={busy}
+                    />
+                ) : (
+                    <SudoButton
+                        type="button"
+                        size="small"
+                        isDisabled={busy}
+                        onClick={() => void run({ action: "composeLetter", jobId: job.id })}
+                    >
+                        Draft cover letter
+                    </SudoButton>
+                )}
+            </div>
             {!!history.length && (
                 <details>
                     <summary>Profile history ({history.length})</summary>
@@ -184,6 +211,9 @@ export default function Resume({
                 <summary>Requirements ({report.requirements.length})</summary>
                 {report.requirements.map((r, i) => {
                     const getEvidenceLabel = () => {
+                        if (r.support === "partial") {
+                            return "Partial evidence";
+                        }
                         if (shown(r)) {
                             return "In resume";
                         }
@@ -201,9 +231,8 @@ export default function Resume({
                                 {r.required ? "Required" : "Preferred"} · {getEvidenceLabel()}
                             </small>
                             <strong>{r.text}</strong>
-                            {r.sources.length ? (
-                                <Sources items={r.sources} />
-                            ) : (
+                            {!!r.sources.length && <Sources items={r.sources} />}
+                            {r.support !== "direct" && (
                                 <p>{r.question || "Add a confirmed bullet if you have this experience."}</p>
                             )}
                         </div>

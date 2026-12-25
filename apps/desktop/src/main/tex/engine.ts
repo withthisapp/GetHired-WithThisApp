@@ -102,19 +102,23 @@ export async function typeset(engine: Engine, rows: Line[], data: Pick<ResumeDoc
     }
 }
 
-export async function letter(engine: Engine, text: string, name: string) {
+export async function typesetLetter(engine: Engine, text: string, name: string) {
     const rows: Line[] = text
         .trim()
         .split(/\n+/)
         .filter((s) => s.trim())
-        .map((line) => ({ style: "body", text: line }));
+        .map((line) => ({ style: "paragraph", text: line }));
     if (name) {
         rows.unshift({ style: "title", text: name, keep: true });
     }
-    const result = await typeset(engine, rows, {
+    return typeset(engine, rows, {
         design: { ...classic, size: 12, density: "Roomy", margin: 0.9 },
         pages: 1,
     });
+}
+
+export async function letter(engine: Engine, text: string, name: string) {
+    const result = await typesetLetter(engine, text, name);
     if (!result.bytes) {
         throw new TypesetError("Shorten the cover letter to fit one page.");
     }

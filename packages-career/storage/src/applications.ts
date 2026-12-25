@@ -6,8 +6,15 @@
  */
 
 import { applicationRoute } from "@get-hired/career-application/route";
-import { applicationSchema, type Application, type JobSummary, type Posting } from "@get-hired/career-application";
-import { checkedVersion } from "@get-hired/career-profile/resume";
+import {
+    resumeContent,
+    applicationSchema,
+    type WritingFeedback,
+    type Application,
+    type JobSummary,
+    type Posting,
+} from "@get-hired/career-application";
+import { checkedVersion, versionSchema } from "@get-hired/career-profile/resume";
 import type { DatabaseSync } from "node:sqlite";
 import { readProfile, readRevision } from "./records.ts";
 import type { Transaction } from "./transaction.ts";
@@ -68,20 +75,34 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
     }
 
     function application(id: string) {
-        const row = db.prepare("SELECT data FROM applications WHERE id=? AND revision=?").get(id, readRevision(db));
+        const row = db
+            .prepare(
+                "SELECT a.data, r.selection FROM applications a JOIN resumes r ON r.id=a.resume_id WHERE a.id=? AND a.revision=?",
+            )
+            .get(id, readRevision(db));
         const job = row && posting(id);
-        return (
-            job &&
-            applicationSchema.parse({
-                id,
-                host: job.host,
-                employer: job.employer,
-                description: job.description,
-                url: job.url,
-                location: job.location,
-                ...JSON.parse(String(row.data)),
-            })
-        );
+        if (!job) {
+            return;
+        }
+        const data = JSON.parse(String(row.data));
+        const selection = versionSchema.parse(JSON.parse(String(row.selection)));
+        return applicationSchema.parse({
+            id,
+            host: job.host,
+            employer: job.employer,
+            description: job.description,
+            url: job.url,
+            location: job.location,
+            ...data,
+            report: { ...data.report, ...resumeContent(selection, readProfile(db)) },
+        });
+    }
+
+    function feedback(): WritingFeedback[] {
+        return db
+            .prepare("SELECT document,before,after FROM writing_feedback WHERE revision=? ORDER BY id DESC")
+            .all(readRevision(db))
+            .map((row) => ({ document: String(row.document), before: String(row.before), after: String(row.after) }));
     }
 
     function saveApplication(input: Application) {
@@ -101,15 +122,63 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
                 job.url ?? "",
                 job.location ?? "",
             );
+            const existing = db
+                .prepare(
+                    "SELECT resume_id,version FROM applications JOIN resumes ON resumes.id=resume_id WHERE applications.id=?",
+                )
+                .get(job.id);
+            if (!existing) {
+                if (version.version !== 0) {
+                    throw new Error("The application changed.");
+                }
+                db.prepare("INSERT INTO resumes VALUES (?,1,?)").run(
+                    version.id,
+                    JSON.stringify({ ...version, version: 1 }),
+                );
+            } else if (existing.resume_id !== version.id || existing.version !== version.version) {
+                throw new Error("The resume changed.");
+            }
+            const { strategy, title, requirements } = job.report;
             db.prepare(
-                `INSERT INTO applications VALUES (?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET revision=excluded.revision, data=excluded.data`,
+                `INSERT INTO applications VALUES (?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET data=excluded.data`,
             ).run(
                 job.id,
                 version.revision,
-                JSON.stringify({ report: job.report, answers: job.answers, channel: job.channel }),
+                version.id,
+                JSON.stringify({
+                    report: { strategy, title, requirements },
+                    letter: job.letter,
+                    answers: job.answers,
+                    channel: job.channel,
+                }),
             );
-            return job;
+            return application(job.id)!;
+        });
+    }
+
+    function editLetter(id: string, expected: string, text: string, learn: boolean) {
+        return transaction("BEGIN IMMEDIATE", () => {
+            const job = application(id);
+            const letter = job?.letter;
+            if (!job || !letter || letter.id !== expected || !text.trim() || text.length > letter.target.limit) {
+                return;
+            }
+            const edited = { ...letter, id: crypto.randomUUID(), text: text.trim(), edited: true, passages: [] };
+            db.prepare("UPDATE applications SET data=json_set(data,'$.letter',json(?)) WHERE id=?").run(
+                JSON.stringify(edited),
+                id,
+            );
+            if (learn && text !== letter.text) {
+                db.prepare("INSERT INTO writing_feedback(job,document,before,after,revision) VALUES(?,?,?,?,?)").run(
+                    id,
+                    "letter",
+                    letter.text,
+                    edited.text,
+                    job.report.selection.revision,
+                );
+            }
+            return application(id);
         });
     }
 
@@ -117,5 +186,15 @@ export function applicationStore(db: DatabaseSync, transaction: Transaction) {
         return db.prepare("DELETE FROM jobs WHERE id=?").run(id).changes === 1;
     }
 
-    return { applications, rememberPosting, posting, postingForForm, application, saveApplication, removeApplication };
+    return {
+        applications,
+        rememberPosting,
+        posting,
+        postingForForm,
+        feedback,
+        editLetter,
+        application,
+        saveApplication,
+        removeApplication,
+    };
 }

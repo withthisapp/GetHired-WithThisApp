@@ -5,16 +5,17 @@
  * @description Work
  */
 
-import type { Posting, Application } from "@get-hired/career-application";
+import { type Posting, type Application, type LetterTarget, type Letter } from "@get-hired/career-application";
+import type { CareerProfile, Details } from "@get-hired/career-profile";
 import type { Result } from "@get-hired/agent-assistant";
 import { createHash } from "node:crypto";
 import { redact } from "@get-hired/agent-assistant";
-import { AssistantError, writeWithEvidence } from "@get-hired/agent-assistant/service";
+import { AssistantError, writeDocument, draftAnswer, type DocumentRenderer } from "@get-hired/agent-assistant/service";
 import type { UsageEvent } from "@get-hired/agent-settings";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { Pool, Ticket } from "../pool.ts";
 
-export const coverLetter = { question: "Cover Letter", maxCharacters: 2400 } as const;
+export type Renderer = (profile: CareerProfile, details: Details) => DocumentRenderer;
 
 function lookupAnswer(job: Application, question: string, maxCharacters: number, answerContext?: string) {
     const context = redact(answerContext?.trim() ?? "");
@@ -23,10 +24,6 @@ function lookupAnswer(job: Application, question: string, maxCharacters: number,
         .update(JSON.stringify([label, maxCharacters, context]))
         .digest("hex");
     return { context, label, keyHash, prior: job.answers.find((a) => a.key === keyHash) };
-}
-
-export function currentCoverLetter(job: Application, answerContext?: string) {
-    return lookupAnswer(job, coverLetter.question, coverLetter.maxCharacters, answerContext).prior?.text;
 }
 
 // A draft belongs to the job for cancellation, but only reports drive tab status.
@@ -71,11 +68,32 @@ export function createApplicationWork(
     career: () => ReturnType<typeof openCareerStore>,
     key: () => Promise<string | undefined>,
     record: (event: UsageEvent) => void,
+    renderer: Renderer,
 ) {
+    const letters = pendingJobs<Letter>(pool);
     const reports = pendingJobs<Application>(pool);
     const answers = pendingJobs<Result>(pool);
 
     // Job work owns a snapshot, never a WebContents or page tool.
+    function documentContext(store: ReturnType<typeof openCareerStore>, post: Posting) {
+        const profile = store.read();
+        const preferences = store.preferences();
+        const feedback = preferences.reuse ? store.feedback() : [];
+        const details = store.readDetails();
+        function unchanged() {
+            if (
+                store.revision() !== profile.revision ||
+                JSON.stringify(store.preferences()) !== JSON.stringify(preferences) ||
+                JSON.stringify(store.readDetails()) !== JSON.stringify(details) ||
+                !store.posting(post.id) ||
+                (preferences.reuse && JSON.stringify(store.feedback()) !== JSON.stringify(feedback))
+            ) {
+                throw new AssistantError("Job, writing preferences or profile changed. Prepare again.");
+            }
+        }
+        return { profile, preferences, post, feedback, render: renderer(profile, details), unchanged };
+    }
+
     async function prepare(post: Posting, automatic = false) {
         if (!pool.accepting()) {
             throw new AssistantError("Task cancelled.");
@@ -104,16 +122,23 @@ export function createApplicationWork(
                     }
                 }
                 check();
-                const output = await writeWithEvidence(
-                    { ...ticket, key, record, check },
-                    store.read(),
-                    "analyze",
-                    post.description,
-                    store.preferences(),
-                    !!post.url,
+                const current = documentContext(store, post);
+                const output = await writeDocument(
+                    {
+                        ...ticket,
+                        key,
+                        record,
+                        check: () => {
+                            check();
+                            current.unchanged();
+                        },
+                    },
+                    current,
+                    { kind: "resume" },
                 );
+                current.unchanged();
                 check();
-                if (output.kind !== "report") {
+                if (output.kind !== "resume") {
                     throw new AssistantError("Could not prepare this job.");
                 }
                 const report = output.report;
@@ -165,7 +190,7 @@ export function createApplicationWork(
                 };
                 check();
                 const input = JSON.stringify({ question: label, maxCharacters, job: job.description, context });
-                const result = await writeWithEvidence({ ...ticket, key, record, check }, store.read(), "draft", input);
+                const result = await draftAnswer({ ...ticket, key, record, check }, store.read(), input);
                 check();
                 if (result.kind === "answer") {
                     // Another question may have finished while this one was running.
@@ -178,9 +203,60 @@ export function createApplicationWork(
         );
     }
 
+    async function letter(jobId: string, target: LetterTarget, regenerate = false) {
+        const store = career();
+        const job = store.application(jobId);
+        const post = store.posting(jobId);
+        if (!job || !post) {
+            throw new AssistantError("Reopen this job.");
+        }
+        const current = documentContext(store, post);
+        const prior = job.letter;
+        const writing = redact(current.preferences.answerContext?.trim() ?? "");
+        if (
+            !regenerate &&
+            prior &&
+            prior.context === writing &&
+            JSON.stringify(target) === JSON.stringify(prior.target) &&
+            prior.text.length <= target.limit
+        ) {
+            return prior;
+        }
+        const { revision, version, id } = job.report.selection;
+        const identity = JSON.stringify([jobId, id, version, target, writing, prior?.id]);
+        return letters.run(jobId, identity, { priority: 1, label: "Write cover letter", revision }, async (ticket) => {
+            function check() {
+                ticket.signal.throwIfAborted();
+                current.unchanged();
+                const latest = store.application(jobId);
+                if (
+                    !latest ||
+                    latest.report.selection.id !== id ||
+                    latest.report.selection.version !== version ||
+                    latest.letter?.id !== prior?.id
+                ) {
+                    throw new AssistantError("The material changed. Reopen it.");
+                }
+                return latest;
+            }
+            check();
+            const output = await writeDocument({ ...ticket, key, record, check }, current, {
+                kind: "letter",
+                target,
+                report: job.report,
+                previous: prior?.text,
+            });
+            if (output.kind !== "letter") {
+                throw new AssistantError("Review the letter.");
+            }
+            return store.saveApplication({ ...check(), letter: output.letter }).letter!;
+        });
+    }
+
     function cancel(jobId: string) {
+        letters.cancel(jobId);
         reports.cancel(jobId);
         answers.cancel(jobId);
     }
-    return { prepare, answer, cancel };
+    return { prepare, answer, letter, cancel };
 }

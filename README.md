@@ -212,13 +212,12 @@ and ambiguous links can require manual review.
 Get Hired works from empty controls on the current step. It can fill contact
 details while preparing a tailored resume for an empty PDF input. A
 dedicated cover letter text area or PDF input can trigger a letter based
-on the job and confirmed experience. **Draft for review** keeps it local
-until you approve it. **Skip** leaves the letter to you. A skipped letter
-alone starts no plan or application record. Required questions take
+on the job, current resume, target instructions and confirmed experience. **Draft for review** keeps it off the site
+until you approve it. **Skip** leaves the letter to you. During autofill Sol can classify public field labels and instructions in any language before routing an answer or attachment. Skipping a letter disables drafting and delivery. Required questions take
 priority over optional letter drafting. Additional information boxes
 follow their own setting. The assistant rechecks the site after changes
-and skips pending edits. A current draft for the same job, profile revision
-and writing context can be reused without unlocking a key.
+and skips pending edits. A current draft for the same job, resume version, profile revision,
+field type, instructions, length and writing context can be reused without unlocking a key.
 
 A selected PDF still needs an upload check on the site. A confirmed receipt
 requires a positive signal from that file control. Lever confirms resume
@@ -287,7 +286,7 @@ their original selection. Open **Edit tailored resume** to adjust one.
 Background preparation under **More options → Prepare applications automatically** is off by default. Enabling it allows
 Get Hired to send detected job descriptions and confirmed evidence to OpenAI
 on loaded tabs, even when another tab is active or application details are closed. Each new analysis can cost
-up to four requests. Detection checks the visible title and description on
+up to 19 requests including revisions and independent checks. Detection checks the visible title and description on
 supported layouts on LinkedIn, Indeed, Greenhouse, Workday, Lever, Ashby and
 SmartRecruiters. It waits for a stable posting. The reader can combine
 visible overview, responsibilities and qualifications sections beside a
@@ -871,33 +870,39 @@ The latter imports the selection or extracts page text locally. Check that
 only the intended job description is present before choosing **Analyze job**.
 Review quoted requirements, supporting bullets and questions about gaps.
 The job summary counts required criteria backed by selected highlights separately
-from evidence left out of the resume. **Review evidence and impact** shows
-the original statements, their relevance and any exact outcome excerpts.
-Core experience comes first. Supporting highlights need a quoted requirement
-with a matching citation. Duplicate statements appear once. To add missing
-scale or results, update and confirm the source in Career profile.
-Use **Preview** or **Save PDF** directly from the job. Under **Resume text**,
-**Copy draft** copies work and project sections using the original bullet
-text. Choose **Edit tailored resume** to open an unsaved version with those
-highlights and their owners. Work appears in reverse chronological order.
-The app keeps the most recent three jobs for one page, four for Auto or
-six for two pages, plus any other roles with selected highlights. The
-app can show a role without a matching highlight. It favors distinct
-roles when selecting evidence. Certificates must match the posting by
-title or share a recognized skill with it. An exact title comes first.
-Skills come from the job text, aliases and accepted tags.
-Review the selection before saving or exporting. No profile edits are made.
+from partial and missing evidence. **Review sources** shows the original
+statements next to any tailored wording. Add and confirm new facts in
+Career profile. The document editor cannot change career evidence.
 
-The main process calls the [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
-with `gpt-6-luna` for classifications and evidence ranking. For writing and
-analysis, up to 100 confirmed bullet texts and titles are considered by Luna.
-Sol initially receives up to ten ranked bullets for job analysis or four
-for answers, with their roles, organizations, dates and star preferences.
-It can search the remaining ranked evidence twice, retrieving up to eight
-more bullets each time. Only evidence it has seen can be cited. Requests
-use the Responses API with `store: false`. Source notes and
-unconfirmed bullets are excluded. Check the text you supply for personal
-or confidential information. Only use these features on trusted sites.
+Sol selects relevant entries, skills, sections and highlights. It can search
+all confirmed evidence by keyword or browse a role in pages of 16 statements.
+Each rewritten highlight has one original owner and confirmation. The app
+checks references and numbers locally. A separate Sol review checks wording
+and attribution. The writer can revise after reading that feedback and the
+actual page usage from the local TeX compiler. Review generated wording
+yourself. A citation cannot guarantee that every claim is accurate.
+
+Use **Preview**, **Save PDF** or **Copy draft** to inspect the selected version.
+**Edit tailored resume** opens the actual job version. **Save version**
+updates this job and invalidates its letter. **Save a copy** makes a separate
+resume. The app checks the version again before attaching. Automatic upload
+requires selected highlights. Forget the job before deleting a linked resume.
+A profile revision expires prepared materials and drops unedited generated
+versions. Manually saved resume versions are kept.
+
+Use **Draft cover letter** even when the site has no letter field. Sol sees
+the job strategy, requirements, gaps and current resume. It can draw on
+additional confirmed examples. It cites facts per paragraph. Review, edit,
+redraft or save a PDF. A manual edit clears generated citations. A dedicated
+form control has its own instructions and character budget. A changed target
+requires another draft. PDF letters must fit a single page.
+
+Learning stores before and after wording from saved document edits in the
+local career database. With reuse enabled, Sol can retrieve redacted edits
+for style. Form answers and private source notes are excluded. These examples
+expire when the profile revision changes or the source job is forgotten.
+Requests use the Responses API with `store: false`. Review text for confidential
+information before saving edits or enabling background preparation.
 
 ## Career profile
 

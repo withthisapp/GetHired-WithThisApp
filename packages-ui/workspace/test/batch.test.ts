@@ -9,7 +9,7 @@ import { fieldKey } from "@get-hired/career-application";
 import { scanStatus } from "../src/application/use-scan.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canAdvance, pendingBatch, pendingRows } from "../src/application/batch.ts";
+import { emptyResume, canAdvance, pendingBatch, pendingRows } from "../src/application/batch.ts";
 import { applicationScope, continues, createFormRun, taskState } from "../src/application/session.ts";
 import type { Scan } from "../src/application/state.ts";
 
@@ -167,4 +167,9 @@ test("retry preserves successful and uncertain writes, cancellation boundaries a
     assert.equal(prior.outcomes.get("letter"), "failed");
     assert.equal(next.counted.size, 1);
     assert.ok(next.advanced.has("contact"));
+});
+
+test("a role heading without matching highlights cannot start automatic attachment", () => {
+    const selection = { entries: ["role"], skills: ["skill"], highlights: [] };
+    assert.equal(emptyResume({ report: { selection } }), true);
 });

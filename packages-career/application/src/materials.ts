@@ -8,7 +8,8 @@
 import { z } from "zod";
 import type { CareerProfile } from "@get-hired/career-profile";
 import { confirmed } from "@get-hired/career-profile/evidence";
-import { versionSchema } from "@get-hired/career-profile/resume";
+import { lines } from "@get-hired/career-profile/layout";
+import { compose, versionSchema, type ResumeVersion } from "@get-hired/career-profile/resume";
 
 const source = z.object({
     id: z.string(),
@@ -18,11 +19,25 @@ const source = z.object({
     end: z.string(),
     statement: z.string(),
 });
-const report = z.object({
-    highlights: z
-        .array(z.object({ id: z.string(), fit: z.enum(["core", "supporting"]), outcome: z.string() }))
-        .optional(),
-    ranking: z.array(z.string()),
+export const letterTarget = z.strictObject({
+    kind: z.enum(["textarea", "file"]),
+    label: z.string(),
+    help: z.string(),
+    limit: z.int().positive().max(5000),
+});
+export type LetterTarget = z.infer<typeof letterTarget>;
+export const letterSchema = z.strictObject({
+    id: z.uuid(),
+    target: letterTarget,
+    context: z.string(),
+    text: z.string().trim().min(1).max(5000),
+    passages: z.array(z.strictObject({ text: z.string(), sources: z.array(source) })),
+    edited: z.boolean(),
+});
+export type Letter = z.infer<typeof letterSchema>;
+export type WritingFeedback = { document: string; before: string; after: string };
+const report = z.strictObject({
+    strategy: z.string(),
     title: z.string(),
     selection: versionSchema,
     resume: z.string(),
@@ -31,11 +46,16 @@ const report = z.object({
         z.object({
             text: z.string(),
             required: z.boolean(),
+            support: z.enum(["direct", "partial", "missing"]),
             question: z.string(),
             sources: z.array(source),
         }),
     ),
 });
+export function versionKey(selection: ResumeVersion) {
+    return selection.id + ":" + selection.version;
+}
+
 export type Source = z.infer<typeof source>;
 export type Report = z.infer<typeof report>;
 export const applicationSchema = z.strictObject({
@@ -47,6 +67,7 @@ export const applicationSchema = z.strictObject({
     url: z.string().optional(),
     location: z.string().optional(),
     report,
+    letter: letterSchema.optional(),
     answers: z.array(
         z.object({ key: z.string().optional(), question: z.string(), text: z.string(), sources: z.array(source) }),
     ),
@@ -54,42 +75,40 @@ export const applicationSchema = z.strictObject({
 export type Application = z.infer<typeof applicationSchema>;
 export type JobSummary = { id: string; title: string; employer: string; host: string; stale?: boolean };
 
-// The resume limits presentation, never eligibility for an employment row.
-// Use the agent's citations first, then match the job against each owner's
-// remaining confirmed statements. Only the order changes, never the facts.
+// Derive every displayed version from the same selection that is rendered.
+export function resumeContent(selection: ResumeVersion, profile: CareerProfile) {
+    const rows = lines(compose(selection, profile, {}));
+    const bullets = rows.flatMap((row) => {
+        if (!row.id) {
+            return [];
+        }
+        const fact = profile.facts.find((f) => f.id === row.id)!;
+        const { title, organization, start, end } = profile.experiences.find((e) => e.id === fact.experienceId)!;
+        return [{ id: fact.id, title, organization: organization ?? null, start, end, statement: fact.statement }];
+    });
+    return {
+        selection,
+        bullets,
+        resume: rows
+            .map((row) => [row.style === "bullet" ? "•" : "", row.label, row.text, row.right].filter(Boolean).join(" "))
+            .join("\n"),
+    };
+}
+
 export function applicationHistory(profile: CareerProfile, job?: Application) {
-    const selected = new Set(job?.report.selection.highlights);
-    const cited = new Set(job?.report.requirements.flatMap((r) => r.sources.map((s) => s.id)));
-    const order = job?.report.ranking ?? [];
-    const ranking = new Map(order.map((id, i) => [id, order.length - i]));
-    const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\d+#.]{3,}/gu) ?? []);
-    const terms = words(job?.description ?? "");
-    const ranked = profile.facts
-        .filter(confirmed)
-        .map((f) => {
-            const getEvidenceScore = () => {
-                if (selected.has(f.id)) {
-                    return 1000;
-                }
-                if (cited.has(f.id)) {
-                    return 500;
-                }
-                return 0;
-            };
-            return {
-                f,
-                score:
-                    getEvidenceScore() +
-                    (ranking.get(f.id) ?? 0) * 10 +
-                    [...words(f.statement)].filter((term) => terms.has(term)).length,
-            };
-        })
-        .sort((a, b) => b.score - a.score);
+    const order = [
+        ...new Set([
+            ...(job?.report.selection.highlights ?? []),
+            ...(job?.report.requirements.flatMap((r) => r.sources.map((s) => s.id)) ?? []),
+        ]),
+    ];
+    const rank = (id: string) => (order.indexOf(id) < 0 ? Infinity : order.indexOf(id));
+    const ranked = profile.facts.filter(confirmed).sort((a, b) => rank(a.id) - rank(b.id));
     return profile.experiences.flatMap((e) => {
         if (e.kind === "certification") {
             return [];
         }
-        const statements = ranked.filter(({ f }) => f.experienceId === e.id).map(({ f }) => f.statement);
+        const statements = ranked.filter((f) => f.experienceId === e.id).map((f) => f.statement);
         return [
             {
                 kind: e.kind,
@@ -114,4 +133,4 @@ export interface Posting extends JobSummary {
     url?: string | undefined;
     location?: string | undefined;
 }
-export type Materials = Application & { history: HistoryEntry[]; skills: string[]; coverLetter?: string | undefined };
+export type Materials = Application & { history: HistoryEntry[]; skills: string[] };

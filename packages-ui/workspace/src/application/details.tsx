@@ -157,6 +157,8 @@ export default function ApplicationDetails({
                                 career={career}
                                 details={details}
                                 tailor={tailor}
+                                run={run}
+                                busy={busy || loading}
                             />
                         )}
                     </Suspense>

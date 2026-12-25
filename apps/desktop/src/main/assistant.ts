@@ -5,6 +5,7 @@
  * @description Assistant
  */
 
+import { saveLetter } from "./resume.ts";
 import { inspectPage } from "./page.ts";
 import { previewMenu, type Field } from "@get-hired/career-application";
 import { createNavigation } from "./application/navigation.ts";
@@ -103,6 +104,48 @@ export function createAssistant(
             if (request.action === "scan") {
                 return await inspection.fields({ page, store, url, check }, snapshot);
             }
+            if (request.action === "exportLetter") {
+                const letter = store.application(request.jobId)?.letter;
+                if (!letter || letter.id !== request.expected) {
+                    throw new AssistantError(stale);
+                }
+                const details = store.readDetails();
+                const name = details.fullName || [details.firstName, details.lastName].filter(Boolean).join(" ");
+                try {
+                    return {
+                        kind: "exported",
+                        saved: await saveLetter(parent, letter.text, name, () => {
+                            check();
+                            if (store.application(request.jobId)?.letter?.id !== request.expected) {
+                                throw new AssistantError(stale);
+                            }
+                        }),
+                    };
+                } catch (error) {
+                    if (error instanceof AssistantError) {
+                        throw error;
+                    }
+                    throw new AssistantError("Check the letter fits on one page and the file can be saved.");
+                }
+            }
+            if (request.action === "composeLetter" || request.action === "editLetter") {
+                if (request.action === "editLetter") {
+                    const saved = store.editLetter(
+                        request.jobId,
+                        request.expected,
+                        request.text,
+                        store.preferences().learn,
+                    );
+                    if (!saved) {
+                        throw new AssistantError("Check the latest draft and its character limit.");
+                    }
+                    return materials(saved, store, snapshot, check);
+                }
+                const prior = store.application(request.jobId)?.letter;
+                const target = prior?.target ?? { kind: "file", label: "Cover letter", help: "", limit: 5000 };
+                await preparation.letter(request.jobId, target, request.regenerate);
+                return materials(store.application(request.jobId), store, snapshot, check);
+            }
             if (request.action === "prepare" || request.action === "refresh" || request.action === "analyze") {
                 const record = tracker.current(page);
                 const job = await preparationTarget(request, { page, store, automatic, host });
@@ -153,7 +196,16 @@ export function createAssistant(
             }
             const record = tracker.current(page);
             if (request.action === "letter" || request.action === "upload") {
-                return await attachDocument(request, { page, parent, store, preparation, record, check, snapshot });
+                return await attachDocument(request, {
+                    page,
+                    parent,
+                    store,
+                    preparation,
+                    record,
+                    check,
+                    snapshot,
+                    classify: inspection.fieldState(page).classify,
+                });
             }
 
             return await runFieldRequest(

@@ -104,7 +104,7 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
     const report = {
         title: source.title,
         selection: newVersion(store.read()),
-        ranking: [],
+        strategy: "",
         bullets: [],
         requirements: [],
         resume: "Original",

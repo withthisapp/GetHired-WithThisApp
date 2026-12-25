@@ -7,6 +7,7 @@
 
 import {
     fieldKey,
+    documentCandidate,
     deferredLocationFields,
     type Field,
     type AddRow,
@@ -52,9 +53,8 @@ export function pendingUpload(scan: Scan, outcomes?: ReadonlyMap<string, unknown
     return { key, id: scan.resume };
 }
 
-export function emptyResume(job: Materials) {
-    const { entries, skills } = job.report.selection;
-    return !entries.length && !skills.length;
+export function emptyResume(job: { report: { selection: Pick<Materials["report"]["selection"], "highlights"> } }) {
+    return !job.report.selection.highlights.length;
 }
 
 export function letterSlot(scan: Scan) {
@@ -80,7 +80,13 @@ export function pendingBatch(scan: Scan, { tasks, history, documents, draft, mod
         (field) =>
             !field.appendable &&
             !field.unverified &&
-            (field.letter ? field === slot : !field.siteOnly) &&
+            (field.letter
+                ? field === slot
+                : !field.siteOnly ||
+                  (field.letter === undefined &&
+                      documentCandidate(field) &&
+                      mode !== "skip" &&
+                      !!(documents || mode))) &&
             draft?.edits[field.id] === undefined &&
             (!draft || !Object.hasOwn(draft.remember, field.id)) &&
             !previous?.has(fieldKey(field, scan.step)) &&

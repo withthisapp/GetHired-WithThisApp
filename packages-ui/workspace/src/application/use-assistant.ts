@@ -18,6 +18,8 @@ const actions: Partial<Record<Request["action"], string>> = {
     match: "Checking your profile and saved answers…",
     draft: "Drafting an answer from confirmed experience…",
     upload: "Attaching your resume…",
+    exportLetter: "Saving your cover letter…",
+    composeLetter: "Writing your cover letter…",
     letter: "Preparing your cover letter…",
     job: "Finding the job description…",
     fill: "Filling your answer…",
@@ -161,6 +163,12 @@ export function useAssistant({
                 case "expired":
                     application.accept(result);
                     break;
+                case "exported":
+                    if (result.saved) {
+                        setNote("Cover letter saved.");
+                    }
+                    break;
+                case "drafted":
                 case "answer":
                     if (job) {
                         application.accept(await assistant.run({ action: "load", jobId: job.id }));
@@ -204,6 +212,7 @@ export function useAssistant({
                 case "fields":
                 case "option":
                 case "plan":
+                case "identified":
                 case "rescan":
                     // These results are consumed directly by the requesting control.
                     break;

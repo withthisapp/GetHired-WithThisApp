@@ -106,6 +106,7 @@ packages-agent/assistant/src/application/options.ts
 packages-agent/assistant/src/application/recovery.ts
 packages-agent/assistant/src/application/requests.ts
 packages-agent/assistant/src/application/solve.ts
+packages-agent/assistant/src/documents.ts
 packages-agent/assistant/src/evidence.ts
 packages-agent/assistant/src/import.ts
 packages-agent/assistant/src/index.ts
@@ -281,6 +282,7 @@ packages-ui/workspace/src/application/form.tsx
 packages-ui/workspace/src/application/job-context.ts
 packages-ui/workspace/src/application/job-description.tsx
 packages-ui/workspace/src/application/job-observer.ts
+packages-ui/workspace/src/application/letter.tsx
 packages-ui/workspace/src/application/materials.tsx
 packages-ui/workspace/src/application/panel.tsx
 packages-ui/workspace/src/application/quick-answers.ts

@@ -310,7 +310,7 @@ test("job history includes omitted employers and expires with its evidence", (t)
         description: role.title,
         employer: "",
         host: "example.org",
-        report: { selection, ranking: [], title: role.title, bullets: [], requirements: [], resume: "" },
+        report: { selection, strategy: "", title: role.title, bullets: [], requirements: [], resume: "" },
         answers: [],
     });
     assert.equal(store.application(job.id)?.report.selection.pages, 1);
@@ -326,6 +326,56 @@ test("job history includes omitted employers and expires with its evidence", (t)
     assert.equal(store.posting(job.id)?.description, role.title);
     assert.ok(store.applications()[0]!.stale);
     assert.throws(() => store.saveApplication(job), /Profile changed/);
+});
+
+test("only the current job version can be edited, attached or reused for a letter", (t) => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const draft = localDraft({ file: "resume.txt", pages: ["Project: Cache\n- " + fields.statement] });
+    store.stageImport(draft);
+    assert.ok(store.confirmImport({ id: draft.id, revision: 0, details: {}, selected: [0] }).ok);
+    const profile = store.read();
+    const selection = newVersion(profile);
+    const letter = {
+        id: crypto.randomUUID(),
+        context: "",
+        target: { kind: "textarea" as const, label: "Cover letter", help: "", limit: 1000 },
+        text: "First",
+        passages: [],
+        edited: false,
+    };
+    const job = store.saveApplication({
+        id: "a".repeat(64),
+        description: "Build APIs",
+        employer: "Example",
+        host: "example.org",
+        report: { selection, strategy: "APIs", title: "Engineer", bullets: [], requirements: [], resume: "" },
+        answers: [],
+        letter,
+    });
+    const edited = store.editLetter(job.id, letter.id, "Edited", true);
+    assert.equal(edited?.letter?.text, "Edited");
+    assert.equal(store.editLetter(job.id, letter.id, "Stale", true), undefined);
+    const point = profile.facts[0]!;
+    const saved = store.saveVersion({
+        ...job.report.selection,
+        rewrites: [{ id: point.id, confirmedAt: point.confirmedAt!, text: "Added caching with a teammate." }],
+    });
+    assert.ok(saved);
+    assert.equal(store.saveVersion(job.report.selection), null);
+    const updated = store.application(job.id)!;
+    assert.deepEqual(updated.report.selection, saved);
+    assert.equal(store.removeVersion(saved.id, saved.version), false);
+    assert.match(updated.report.resume, /Added caching with a teammate/);
+    assert.equal(updated.letter, undefined);
+    assert.throws(() => store.saveApplication(job), /changed/);
+    assert.deepEqual(
+        store.feedback().map((r) => r.document),
+        ["resume", "letter"],
+    );
+    store.removeApplication(job.id);
+    assert.deepEqual(store.feedback(), []);
+    assert.deepEqual(store.versions(), [saved]);
 });
 
 test("saved versions reject stale writes and cannot restore revoked highlights", (t) => {

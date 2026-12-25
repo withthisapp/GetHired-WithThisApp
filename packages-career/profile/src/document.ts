@@ -130,33 +130,9 @@ export function applyPreferences(v: ResumeVersion, preferences: Preferences): Re
     return { ...v, pages, design: { ...withTemplate(classic, template), paper, auto: optimize } };
 }
 
-export function resumeLimits(pages: ResumeVersion["pages"]) {
-    if (pages === 1) {
-        return { roles: 3, skills: 8, certificates: 1 };
-    }
-    if (pages === 2) {
-        return { roles: 6, skills: 14, certificates: 2 };
-    }
-    return { roles: 4, skills: 10, certificates: 2 };
-}
-
 export function newVersion(profile: CareerProfile, preferences = defaults): ResumeVersion {
-    const limits = resumeLimits(preferences.pages);
-    const entries = resumeSections.flatMap((kind) => {
-        const getSectionLimit = () => {
-            if (kind === "work") {
-                return 6;
-            }
-            if (kind === "project") {
-                return 3;
-            }
-            return kind === "certification" ? limits.certificates : 4;
-        };
-        return profile.experiences.filter((e) => e.kind === kind).slice(0, getSectionLimit());
-    });
-    const highlights = entries.flatMap((e) =>
-        profile.facts.filter((f) => f.experienceId === e.id && confirmed(f)).slice(0, 2),
-    );
+    const entries = profile.experiences;
+    const highlights = profile.facts.filter(confirmed);
     return applyPreferences(
         {
             id: crypto.randomUUID(),
@@ -167,10 +143,7 @@ export function newVersion(profile: CareerProfile, preferences = defaults): Resu
             entries: entries.map((e) => e.id),
             highlights: highlights.map((f) => f.id),
             compactSkills: true,
-            skills: profile.tags
-                .filter((t) => t.category)
-                .slice(0, limits.skills)
-                .map((t) => t.id),
+            skills: profile.tags.filter((t) => t.category).map((t) => t.id),
             header: [
                 "fullName",
                 "firstName",

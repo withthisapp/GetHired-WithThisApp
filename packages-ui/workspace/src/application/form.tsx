@@ -5,6 +5,7 @@
  * @description Form
  */
 
+import { LetterEditor } from "./letter.tsx";
 import { useState } from "react";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { missingRows } from "./batch.ts";
@@ -34,7 +35,7 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
     const reviewItems = filterReview(prepared, compact ? "all" : filter, draft, compact);
     const { shown } = reviewItems;
     const edited = compact ? reviewItems.edited.filter((item) => item.field.required) : reviewItems.edited;
-    const letter = job?.coverLetter;
+    const letter = job?.letter;
     const { slot } = status.state;
     const showLetter = (details?.letter || status.documents) && details?.letter !== "skip";
     const required = fields.filter((f) => f.required).length;
@@ -182,25 +183,15 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
                         open={!!slot}
                     >
                         <summary>{slot ? "Review cover letter" : "View cover letter"}</summary>
-                        <p style={{ whiteSpace: "pre-wrap" }}>{letter}</p>
-                        {slot && (
-                            <SudoButton
-                                type="button"
-                                size="small"
-                                isDisabled={busy || !fresh}
-                                onClick={() =>
-                                    void run({
-                                        action: "letter",
-                                        id: slot.id,
-                                        jobId: job.id,
-                                        reviewed: letter,
-                                        documents: status.documents,
-                                    })
-                                }
-                            >
-                                {slot.kind === "textarea" ? "Fill reviewed letter" : "Attach reviewed PDF"}
-                            </SudoButton>
-                        )}
+                        <LetterEditor
+                            key={letter.id}
+                            jobId={job.id}
+                            letter={letter}
+                            run={run}
+                            busy={busy || !fresh}
+                            slot={slot}
+                            documents={status.documents}
+                        />
                     </details>
                 )}
                 {!compact && preferences}

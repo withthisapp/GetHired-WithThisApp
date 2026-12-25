@@ -22,8 +22,9 @@ export function createPreparation(
     loaded: Parameters<typeof observePages>[1],
     publish: Parameters<typeof observePages>[2],
     changed: () => void,
+    renderer: Parameters<typeof createApplicationWork>[4],
 ) {
-    const { prepare, answer, cancel } = createApplicationWork(pool, career, key, record);
+    const { prepare, answer, letter, cancel } = createApplicationWork(pool, career, key, record, renderer);
     const dismissed = new Set<string>();
     let active: number | undefined;
 
@@ -115,6 +116,6 @@ export function createPreparation(
             void prepare(post).catch(() => {});
         }
     }
-    return { snapshot: watcher.snapshot, prepare, answer, focus, retry, forget, state, close: watcher.close };
+    return { snapshot: watcher.snapshot, prepare, answer, letter, focus, retry, forget, state, close: watcher.close };
 }
 export type Preparation = ReturnType<typeof createPreparation>;

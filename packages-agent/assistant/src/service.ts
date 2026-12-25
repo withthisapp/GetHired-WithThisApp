@@ -21,13 +21,14 @@ import {
 } from "@get-hired/career-application";
 import { AssistantError, startPageTask, type ModelClient } from "@get-hired/agent-runtime";
 import { redact, type Result } from "./index.ts";
-import { writeWithEvidence } from "./resume.ts";
+import { draftAnswer } from "./evidence.ts";
+export { identifyLetters, writeDocument, type DocumentRenderer } from "./documents.ts";
 import { matchFields, type DecisionCache, type Sources } from "./application/matching.ts";
 import { classifyContext, questionnaire } from "./application/context.ts";
 import { matchCategory, matchOption } from "./application/options.ts";
 import type { requestSchema } from "./application/requests.ts";
 
-export { AssistantError, writeWithEvidence, matchFields, matchOption, type DecisionCache };
+export { AssistantError, draftAnswer, matchFields, matchOption, type DecisionCache };
 export { solveForm } from "./application/solve.ts";
 export { suggestFit } from "./resume.ts";
 export { applicationRequest, requestSchema } from "./application/requests.ts";
@@ -118,13 +119,10 @@ export const stale = "The page or field changed. Review the current form and try
 // the label of a freshly inspected question, plus a read-only profile snapshot.
 export async function runAssistant(
     client: ModelClient,
-    request: z.infer<typeof requestSchema>,
+    request: Exclude<z.infer<typeof requestSchema>, { action: "analyze" }>,
     page: PageTools,
     profile: () => CareerProfile,
 ): Promise<Result> {
-    if (request.action === "analyze") {
-        return writeWithEvidence(client, profile(), "analyze", request.text);
-    }
     if (request.action === "job") {
         const text = await startPageTask(client, "job").local("read_job", page.readJob);
         if (typeof text !== "string") {
@@ -216,10 +214,9 @@ export async function runAssistant(
     const question = field.help && field.kind === "textarea" ? [field.label, field.help].join("\n") : field.label;
     const result = page.answer
         ? await page.answer(question, maxCharacters)
-        : await writeWithEvidence(
+        : await draftAnswer(
               client,
               profile(),
-              "draft",
               JSON.stringify({ question: redact(question), maxCharacters, context: page.answerContext }),
           );
     if (result.kind === "answer") {
