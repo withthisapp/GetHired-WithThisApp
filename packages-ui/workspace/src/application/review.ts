@@ -5,7 +5,7 @@
  * @description Review
  */
 
-import { memoryVersion, type SavedAnswer } from "@get-hired/career-profile/answers";
+import { memoryVersion, type ApplicationFact } from "@get-hired/career-profile/answers";
 import {
     contextKind,
     countryRecord,
@@ -25,7 +25,7 @@ import type { Scan, ApplicationDraft } from "./state.ts";
 // Both the preview count and the automatic pass use the same write plan.
 export function batchValue({ field, policy, value, rule, saved }: ReturnType<typeof suggestField>, reuse?: boolean) {
     if (rule) {
-        return rule.value && reuse ? { id: field.id, value: rule.value, profile: true as const } : undefined;
+        return !saved && rule.value && reuse ? { id: field.id, value: rule.value, profile: true as const } : undefined;
     }
     if (policy.canBatch(value, saved, undefined, reuse)) {
         return { id: field.id, value, memory: saved && memoryVersion(saved) };
@@ -40,7 +40,7 @@ function memoryPlan(
     { field, policy, value, saved }: Suggestion,
     { remember, edits, memory }: Pick<ApplicationDraft, "remember" | "edits" | "memory">,
     learn: boolean | undefined,
-    answers: SavedAnswer[],
+    answers: ApplicationFact[],
     job?: MemoryJob,
     details?: Details | null,
 ) {
@@ -91,7 +91,7 @@ function needsReview(
     prompted: boolean,
     reuse?: boolean,
 ) {
-    if (policy.manual || (!edited && reuse && (rule?.skip || rule?.value))) {
+    if (policy.manual || (!saved && !edited && reuse && (rule?.skip || rule?.value))) {
         return false;
     }
     return (
@@ -145,7 +145,7 @@ function reviewChoices(item: Suggestion, details?: Details | null, job?: Materia
 export function reviewFields(
     scan: Scan | undefined,
     draft: ApplicationDraft,
-    answers: SavedAnswer[],
+    answers: ApplicationFact[],
     job?: Materials,
     details?: Details | null,
 ) {

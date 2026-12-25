@@ -122,15 +122,15 @@ export function ResumePreferences({
                         />
                         Prepare applications automatically
                     </label>
-                    <small>Includes background tabs. Up to 4 OpenAI requests per new job.</small>
+                    <small>Includes background tabs. Up to 19 OpenAI requests per new job.</small>
                     <strong>Independent form settings</strong>
                     {(
                         [
                             ["autoStart", "Start autofill on supported application forms"],
                             ["upload", "Attach the generated PDF to empty resume fields"],
                             ["autoNext", "Continue to the next numbered step when complete"],
-                            ["learn", "Save ordinary answers and missing details locally"],
-                            ["reuse", "Reuse exact and AI-verified matches"],
+                            ["learn", "Remember my answers, missing details and writing edits locally"],
+                            ["reuse", "Reuse matching answers and let Sol consult prior writing edits"],
                         ] as const
                     ).map(([key, label]) => (
                         <label
@@ -145,7 +145,10 @@ export function ResumePreferences({
                             {label}
                         </label>
                     ))}
-                    <small>Manage saved answers in My details. Reuse also enables automatic answer rules.</small>
+                    <small>
+                        Job-specific answers can include work authorization and availability. Manage them in My details.
+                        Reuse also enables automatic answer rules.
+                    </small>
                     <label>
                         Context for Sol answers
                         <textarea

@@ -5,6 +5,7 @@
  * @description Requests
  */
 
+import { applicationTools } from "../index.ts";
 import { z } from "zod";
 import { applicationFields, contactLimit } from "@get-hired/career-profile";
 import { lifetimes } from "@get-hired/career-profile/answers";
@@ -23,7 +24,17 @@ export const applicationRequest = z.discriminatedUnion("action", [
             .refine((ids) => new Set(ids).size === ids.length),
         jobId: jobId.optional(),
     }),
-    z.strictObject({ action: z.literal("plan"), documents: z.boolean().optional(), token: id, job: z.boolean() }),
+    z.strictObject({
+        action: z.literal("plan"),
+        tools: z
+            .array(z.enum(applicationTools))
+            .min(1)
+            .max(4)
+            .refine((items) => new Set(items).size === items.length),
+        documents: z.boolean().optional(),
+        token: id,
+        job: z.boolean(),
+    }),
     z.strictObject({ action: z.literal("open"), jobId }),
     z.strictObject({
         action: z.literal("letter"),

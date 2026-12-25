@@ -24,7 +24,7 @@ export const same = (a: string, b: string) => key(countryName(a)) === key(countr
 export const expired = (row: { until?: string | undefined }) =>
     !!row.until && Date.now() > new Date(row.until + "T23:59:59.999").getTime();
 // Always include explicit country names in a posting. For city-only
-// locations provide a bounded set of common markets for Luna to resolve.
+// locations provide a bounded set of common markets for Sol to resolve.
 const markets =
     "US CA GB IN IL AU DE FR ES IE NL JP SG IT NZ CH SE PL BR MX CN HK TW KR AE ZA AT DK FI NO PT PH ID BE AR TR VN PK NG TH MY CZ UA"
         .split(" ")

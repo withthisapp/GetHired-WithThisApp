@@ -6,7 +6,7 @@
  */
 
 import type { ApplicationKey as Contact, Details } from "@get-hired/career-profile";
-import { memoryIssue, type SavedAnswer } from "@get-hired/career-profile/answers";
+import { memoryIssue, type ApplicationFact } from "@get-hired/career-profile/answers";
 import { countryName, countryRecord, sponsorship } from "./preferences/countries.ts";
 import { preference } from "./preferences.ts";
 import {
@@ -179,7 +179,7 @@ export function suggestField(
     match: Mapping | undefined,
     edit: string | undefined,
     rows: Record<string, number>,
-    answers: SavedAnswer[],
+    answers: ApplicationFact[],
     job?: Materials,
     details?: Details | null,
     history?: HistoryEntry[],
@@ -250,7 +250,9 @@ export function suggestField(
         contact === "startDate" &&
         /^\d{4}-\d\d-\d\d$/.test(raw) &&
         new Date(raw + "T23:59:59.999").getTime() < Date.now();
-    const rule = details && !saved ? profileSuggestion(field, details, job) : undefined;
+    const checkProfile = !saved || (policy.review && !saved.review);
+    const rule = details && checkProfile ? profileSuggestion(field, details, job) : undefined;
+    const needsContext = checkProfile && !!job && !!contextKind(field) && field.decision?.context?.job !== job.id;
     const getSuggestedText = () => {
         if (field.appendable || issue || policy.manual || (mapping === "ask" && !saved)) {
             return "";
@@ -273,30 +275,44 @@ export function suggestField(
         return "";
     };
     const value = edit ?? (rule?.value || getSuggestedText());
-    return { field, match, policy, rule, value, group, index, entries, saved, raw, issue, staleDate };
+    return {
+        field,
+        match,
+        policy,
+        rule,
+        value,
+        group,
+        index,
+        entries,
+        saved,
+        raw,
+        issue,
+        staleDate,
+        needsContext,
+        memoryJob,
+    };
 }
 
 // Assign one owner per question. Previewed mappings and profile rules use
 // local validation even when the same control could otherwise go to Sol.
 export function answerAction(
-    { field, match, policy, saved, rule }: ReturnType<typeof suggestField>,
+    { field, match, policy, saved, rule, needsContext, memoryJob }: ReturnType<typeof suggestField>,
     { local, answer }: { local?: boolean; answer: boolean },
-    jobId?: string,
     reuse?: boolean,
 ) {
-    if (saved && !reuse) {
+    if (saved && (!reuse || saved.review || (rule && !rule.promptOnly))) {
         return "review";
     }
     if (local) {
         return "batch";
     }
-    if (!saved && jobId && contextKind(field) && field.decision?.context?.job !== jobId) {
+    if (needsContext) {
         return "match";
     }
-    if (rule || typeof match === "object") {
+    if ((rule && !rule.promptOnly) || typeof match === "object") {
         return "batch";
     }
-    if (answer && canSolve(field, match)) {
+    if (answer && canSolve(field, match, !!memoryJob)) {
         return "solve";
     }
     return !saved && policy.allowMatch ? "match" : "batch";

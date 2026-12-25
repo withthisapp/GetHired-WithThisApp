@@ -130,7 +130,7 @@ export function menuRecovery(field: Field, value: string, { labels, searchable, 
     const review = { action: "request_review" } as const;
     actions.set("request_review", review);
     return async (client: ModelClient): Promise<MenuDecision> => {
-        const { answers, inspect } = await startTask(client, "option").decide(
+        const { answers, inspect } = await startTask(client, "option").assess(
             "select_option",
             JSON.stringify({ topic, target: target.pattern, candidate: candidate?.pattern, results: labels.length }),
             [

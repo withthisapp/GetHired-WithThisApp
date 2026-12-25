@@ -5,7 +5,7 @@
  * @description State
  */
 
-import type { AnswerChange, SavedAnswer } from "@get-hired/career-profile/answers";
+import type { AnswerChange, ApplicationFact } from "@get-hired/career-profile/answers";
 import type { CareerAPI, CareerChange, CareerProfile, Details, ProfileReply } from "@get-hired/career-profile";
 import { useEffect, useRef, useState, type RefObject, useCallback } from "react";
 
@@ -31,7 +31,7 @@ export function useDetails(career: CareerAPI) {
 }
 
 export function useSavedAnswers(career: CareerAPI) {
-    const [items, set] = useState<SavedAnswer[]>([]);
+    const [items, set] = useState<ApplicationFact[]>([]);
     const [ready, mark] = useState(false);
     const [error, warn] = useState("");
     const generation = useRef(0);

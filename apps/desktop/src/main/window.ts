@@ -28,7 +28,7 @@ import { accountsRoutes } from "./ipc/accounts.ts";
 import { assistantRoutes } from "./ipc/assistant.ts";
 import { browserRoutes } from "./ipc/browser.ts";
 
-export function createDesktopWindow(profile: Session, devURL?: string) {
+export function createDesktopWindow(profile: Session, devURL?: string, beforeModelRequest?: () => void) {
     const icon = devURL ? undefined : join(__dirname, "ui/icon.png");
     if (icon) {
         app.dock?.setIcon(icon);
@@ -111,7 +111,7 @@ export function createDesktopWindow(profile: Session, devURL?: string) {
         }
     }
 
-    const history = createTaskHistory(win, publishTasks);
+    const history = createTaskHistory(win, publishTasks, beforeModelRequest);
     const { pool, getUsage, record } = history;
     function invalidateTasks() {
         const store = getCareer();

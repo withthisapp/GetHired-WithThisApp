@@ -145,11 +145,42 @@ async function run(reopen: boolean) {
                     const draft = document.querySelector("#draft");
                     const finish = () => resolve([city.value, draft.value, location.href]);
                     if (city.value) finish();
-                    else city.addEventListener("input", finish, {once:true});
+                    else city.addEventListener("change", finish, {once:true});
                     setTimeout(finish, 6000);
                 })`);
             }, direct);
             assert.deepEqual(values, ["Madison", "Unsent notes", direct]);
+            // A document error changes the heading but must not erase the
+            // selection receipt. Editing the actual control must clear it.
+            const cityState = () =>
+                shell.evaluate(async () => {
+                    const result = await window.assistant.run({ action: "scan" });
+                    if (result.kind !== "fields") {
+                        return "busy";
+                    }
+                    return result.fields.find((f) => f.label === "City")?.unverified
+                        ? "review"
+                        : result.requiredComplete;
+                });
+            // The click precedes the two reads that verify the selection.
+            const until = Date.now() + 5000;
+            while (Date.now() < until && (await cityState()) !== 1) {
+                await delay(120);
+            }
+            assert.equal(await cityState(), 1);
+            const changeForm = (code: string) =>
+                app.evaluate(
+                    ({ webContents }, { url, script }) =>
+                        webContents
+                            .getAllWebContents()
+                            .find((page) => page.getURL() === url)!
+                            .executeJavaScript(script),
+                    { url: direct, script: code },
+                );
+            await changeForm('document.body.insertAdjacentHTML("beforeend","<h2>Error</h2>")');
+            assert.equal(await cityState(), 1);
+            await changeForm('document.querySelector("#city").dispatchEvent(new Event("input"))');
+            assert.equal(await cityState(), "review");
             return;
         }
         const shortcut = (key: string) =>

@@ -55,7 +55,7 @@ export async function runFieldRequest(
     // Recovery runs outside the local page task and has no write capability.
     // Do not let a slow or paused AI queue hold a live menu indefinitely.
     let remaining = 3;
-    const { tools, write, fillBatch } = fieldTools(request, context, async (field, value, sample) => {
+    const { tools, write, fillBatch, offer } = fieldTools(request, context, async (field, value, sample) => {
         if (!remaining) {
             return;
         }
@@ -106,13 +106,21 @@ export async function runFieldRequest(
             throw new AssistantError(stale);
         }
         const ids = new Set(request.ids);
+        // A selected resume by itself is not evidence of the active posting.
+        const bound =
+            !!jobId &&
+            (record?.jobId ?? context.posting?.id) === jobId &&
+            (!context.posting || context.posting.id === jobId);
         function eligible(fields: Field[]) {
             const deferred = deferredLocationFields(fields);
+            const { learn, reuse } = store.preferences();
             return fields.filter((f) => {
                 const match = known.get(f.id);
-                return (
-                    ids.has(f.id) && !deferred.has(f.id) && canSolve(f, match) && !profileSuggestion(f, details, job)
-                );
+                if (!ids.has(f.id) || deferred.has(f.id) || !canSolve(f, match, bound && !!(learn || reuse))) {
+                    return false;
+                }
+                const rule = profileSuggestion(f, details, job);
+                return !rule || !!rule.promptOnly;
             });
         }
         return pool.run({ label: "Complete application questions", priority: 0, controller }, (ticket) =>
@@ -216,7 +224,7 @@ export async function runFieldRequest(
                         ? store
                               .answers()
                               .filter(semanticCandidate)
-                              .map(({ id, question }) => ({ id, question }))
+                              .map(({ id, question, meaning }) => ({ id, question, meaning }))
                         : [],
                 fillField:
                     request.action === "fill"
@@ -255,6 +263,14 @@ export async function runFieldRequest(
         }
         const result = await pool.run({ label, priority: 0, controller }, execute);
         check();
+        if (request.action === "option") {
+            if (result.kind === "option") {
+                offer(request.id, result.value);
+            }
+            if (result.kind === "categories" && request.preferred) {
+                offer(request.id, result.choices[request.preferred] ?? "");
+            }
+        }
         if (result.kind === "matches") {
             for (const [id, item] of Object.entries(result.decisions ?? {})) {
                 decisions.set(id, item);

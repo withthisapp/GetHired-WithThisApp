@@ -11,7 +11,7 @@ import { app, type BrowserWindow } from "electron";
 import { join } from "node:path";
 import { createPool } from "./pool.ts";
 
-export function createTaskHistory(win: BrowserWindow, publishTasks: () => void) {
+export function createTaskHistory(win: BrowserWindow, publishTasks: () => void, beforeModelRequest?: () => void) {
     let usage: ReturnType<typeof openUsageStore> | undefined;
     const getUsage = () => (usage ??= openUsageStore(join(app.getPath("userData"), "operations.sqlite")));
     function record(event: UsageEvent) {
@@ -50,6 +50,7 @@ export function createTaskHistory(win: BrowserWindow, publishTasks: () => void) 
         saved?.limit,
         saved?.paused,
         saved?.history,
+        beforeModelRequest,
     );
 
     return {

@@ -5,6 +5,7 @@
  * @description Step Summary
  */
 
+import { versionKey } from "@get-hired/career-application";
 import type { FileReceipt } from "@get-hired/agent-assistant";
 import { Check } from "lucide-react";
 import { emptyResume } from "./batch.ts";
@@ -15,24 +16,24 @@ import type { AutofillStats } from "./session.ts";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 4 });
 
-function LunaSummary({ luna, verified }: AutofillStats) {
-    if (!luna) {
-        return <p>0 Luna requests</p>;
+function UsageSummary({ usage, verified }: AutofillStats) {
+    if (!usage) {
+        return <p>0 Sol requests</p>;
     }
     return (
         <>
             <p>
-                {luna.requests} Luna {luna.requests === 1 ? "request" : "requests"} ·{" "}
-                {luna.cost === null ? "Cost unavailable" : `Estimated ${usd.format(luna.cost)}`}
-                {luna.cost !== null && verified > 0 && ` · ${usd.format(luna.cost / verified)} per verified field`}
+                {usage.requests} Sol {usage.requests === 1 ? "request" : "requests"} ·{" "}
+                {usage.cost === null ? "Cost unavailable" : `Estimated ${usd.format(usage.cost)}`}
+                {usage.cost !== null && verified > 0 && ` · ${usd.format(usage.cost / verified)} per verified field`}
             </p>
             <p>
-                {luna.input === null
+                {usage.input === null
                     ? "Token counts unavailable."
-                    : `${luna.input.toLocaleString()} input tokens, including ${luna.cached?.toLocaleString()} cached reads and ${luna.written?.toLocaleString()} cache writes.`}
-                {luna.measured > 0 &&
-                    luna.measured < luna.requests &&
-                    ` Counts cover ${luna.measured} of ${luna.requests} Luna requests.`}
+                    : `${usage.input.toLocaleString()} input tokens, including ${usage.cached?.toLocaleString()} cached reads and ${usage.written?.toLocaleString()} cache writes.`}
+                {usage.measured > 0 &&
+                    usage.measured < usage.requests &&
+                    ` Counts cover ${usage.measured} of ${usage.requests} Sol requests.`}
             </p>
         </>
     );
@@ -226,6 +227,7 @@ export function StepSummary({
                                     jobId: job?.id,
                                     documents: status.documents,
                                     profile: empty ? true : undefined,
+                                    version: job && versionKey(job.report.selection),
                                 });
                             }}
                         >
@@ -245,7 +247,7 @@ export function StepSummary({
                                         {(stats.milliseconds / 1000).toFixed(1)} s active · {stats.requests} AI{" "}
                                         {stats.requests === 1 ? "request" : "requests"}
                                     </p>
-                                    <LunaSummary {...stats} />
+                                    <UsageSummary {...stats} />
                                     {stats.attempts > 0 && (
                                         <p>
                                             {stats.verified} of {stats.attempts} field writes verified (
@@ -271,7 +273,7 @@ export function StepSummary({
                             )}
                             {!!log.length && (
                                 <details>
-                                    <summary>Luna decisions ({log.length})</summary>
+                                    <summary>Sol decisions ({log.length})</summary>
                                     {log.map((entry, index) => (
                                         <p key={index}>{entry}</p>
                                     ))}

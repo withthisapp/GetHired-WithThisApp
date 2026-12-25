@@ -7,7 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-export const careerSchemaVersion = 12;
+export const careerSchemaVersion = 14;
 
 export function initialize(db: DatabaseSync) {
     const version = db.prepare("PRAGMA user_version").get()!.user_version;
@@ -85,20 +85,31 @@ export function initialize(db: DatabaseSync) {
         ) STRICT;
         CREATE TABLE applications (
             id TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, revision INTEGER NOT NULL,
+            resume_id TEXT NOT NULL UNIQUE REFERENCES resumes(id) ON DELETE CASCADE,
             data TEXT NOT NULL CHECK(json_valid(data))
         ) STRICT;
+        CREATE TABLE writing_feedback (
+            id INTEGER PRIMARY KEY, job TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+            document TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, revision INTEGER NOT NULL
+        ) STRICT;
+        CREATE TRIGGER discard_generated AFTER DELETE ON applications BEGIN
+            DELETE FROM resumes WHERE id=OLD.resume_id AND version=1;
+        END;
         CREATE INDEX jobs_by_updated ON jobs(updated DESC);
         CREATE TRIGGER expire_applications AFTER UPDATE OF revision ON profile
             WHEN NEW.revision <> OLD.revision BEGIN
                 DELETE FROM applications WHERE revision <> NEW.revision;
+                DELETE FROM writing_feedback WHERE revision <> NEW.revision;
             END;
-        CREATE TABLE application_answers (
+        CREATE TABLE application_facts (
             id TEXT PRIMARY KEY, question TEXT NOT NULL, normalized TEXT NOT NULL, answer TEXT NOT NULL,
             review INTEGER NOT NULL CHECK(review IN (0,1)), job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE,
             updated INTEGER NOT NULL, company TEXT NOT NULL DEFAULT '', context TEXT NOT NULL DEFAULT '',
-            lifetime TEXT CHECK(lifetime IN ('30','90','365','always')), proposed TEXT
+            meaning TEXT NOT NULL CHECK(json_valid(meaning)),
+            source TEXT NOT NULL CHECK(source IN ('site','panel','review')),
+            lifetime TEXT NOT NULL CHECK(lifetime IN ('30','90','365','always')), proposed TEXT
         ) STRICT;
-        CREATE UNIQUE INDEX answer_scope ON application_answers(normalized,review,ifnull(job_id,''),company,context);
+        CREATE UNIQUE INDEX answer_scope ON application_facts(normalized,review,ifnull(job_id,''),company,context);
         CREATE TABLE job_postings (
             id TEXT PRIMARY KEY, external TEXT NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL,
             employer TEXT NOT NULL, location TEXT NOT NULL, description TEXT NOT NULL

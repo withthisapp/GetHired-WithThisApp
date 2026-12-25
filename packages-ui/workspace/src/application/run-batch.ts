@@ -7,8 +7,8 @@
 
 import type { Batch } from "./batch.ts";
 import { fieldKey, type Field } from "@get-hired/career-application";
-import type { Request, Result } from "@get-hired/agent-assistant";
-import { addLunaUsage } from "@get-hired/agent-settings";
+import type { ApplicationTool, Request, Result } from "@get-hired/agent-assistant";
+import { addModelUsage } from "@get-hired/agent-settings";
 import type { AutofillInputs } from "./state.ts";
 import { emptyStats, type AutofillStats } from "./session.ts";
 import { decisionLog } from "./decision-log.ts";
@@ -29,7 +29,7 @@ function pauseMessage(plan: Result) {
 
 type BatchInputs = Omit<Parameters<typeof autofill>[1], "plan" | "request">;
 
-// Measure active work once, even when preparation and local fills overlap.
+// Measure active work once across model calls and local writes.
 // Text letters have write receipts too. Drafts and file selections are separate.
 export function measureAutofill(assistant: Pick<AutofillInputs["assistant"], "run">, previous?: AutofillStats) {
     const started = performance.now();
@@ -39,8 +39,8 @@ export function measureAutofill(assistant: Pick<AutofillInputs["assistant"], "ru
         async run(input: Request) {
             const result = await assistant.run(input);
             stats.requests += result.requests ?? 0;
-            if (result.luna) {
-                stats.luna = addLunaUsage(stats.luna, result.luna);
+            if (result.usage) {
+                stats.usage = addModelUsage(stats.usage, result.usage);
             }
             if (input.action === "letter" && result.kind === "document" && result.receipt === "text") {
                 stats.attempts++;
@@ -125,10 +125,27 @@ export async function runBatch(
         }
         return result;
     }
+    const tools: ApplicationTool[] = [];
+    const questions = target.fields.filter((f) => f !== target.letter);
+    if (questions.length) {
+        tools.push("questions");
+    }
+    if (target.row) {
+        tools.push("history");
+    }
+    if (target.upload) {
+        tools.push("resume");
+    }
+    if (target.letter) {
+        tools.push("letter");
+    }
     const plan = await request(
-        { action: "plan", token, job: !!jobId, documents: inputs.documents },
+        { action: "plan", tools, token, job: !!jobId, documents: inputs.documents },
         "Checking this application step…",
     );
+    if (plan.kind === "identified") {
+        return { paused: false as const, local: false, result: { reasons: [], issue: "", considered: [] } };
+    }
     if (plan.kind === "rescan") {
         const key = JSON.stringify(["plan", scan.step]);
         if (plan.step !== scan.step || inputs.tasks.replaced.has(key)) {
@@ -137,12 +154,23 @@ export async function runBatch(
         inputs.tasks.replaced.add(key);
         return { paused: false as const, local: false, result: { reasons: [], issue: "", considered: [] } };
     }
-    if (plan.kind !== "plan" || plan.action !== "fill_fields") {
+    if (plan.kind !== "plan" || plan.action !== "fill_fields" || !plan.tool || !tools.includes(plan.tool)) {
         return { paused: true as const, reason: pauseMessage(plan) };
     }
     await begin(scan.heading || "Application form", scan.frame);
     signal.throwIfAborted();
-    const result = await autofill(target, { ...inputs, request, plan });
+    const letter = plan.tool === "letter" ? target.letter : undefined;
+    const work: Batch = {
+        fields: plan.tool === "questions" ? questions : [],
+        row: plan.tool === "history" ? target.row : undefined,
+        upload: plan.tool === "resume" ? target.upload : undefined,
+        letter,
+    };
+    if (letter) {
+        work.fields.push(letter);
+    }
+    log(["Next operation · " + plan.tool]);
+    const result = await autofill(work, { ...inputs, request, plan });
     signal.throwIfAborted();
     return { paused: false as const, local: plan.local, result };
 }

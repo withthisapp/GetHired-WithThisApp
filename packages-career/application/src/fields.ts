@@ -6,23 +6,20 @@
  */
 
 import { applicationFields as contacts, type ApplicationKey as Contact } from "@get-hired/career-profile";
-import type { Lifetime } from "@get-hired/career-profile/answers";
+import type { Lifetime, FactMeaning } from "@get-hired/career-profile/answers";
 import type { QuestionnaireFact } from "@get-hired/career-profile";
 import type { HistoryEntry } from "./materials.ts";
 import { optionPlan } from "./options.ts";
 
-export type MemoryOrigin = { version: string; answerId: string; convert?: true };
+export type MemoryOrigin = { version: string; answerId: string; convert?: true; equivalent?: true };
 export type Mapping =
     | Contact
     | "fact"
-    | "companyPreference"
-    | "jobPreference"
-    | "temporaryPreference"
     | "ask"
     | "question"
     | "preference"
     | "manual"
-    | { answerId: string; confirm?: true; convert?: true };
+    | { answerId: string; confirm?: true; convert?: true; equivalent?: true; version?: string };
 export type Remember = Contact | "shared" | "company" | "job";
 export function contactMapping(mapping?: Mapping) {
     return typeof mapping === "string" && Object.hasOwn(contacts, mapping) ? (mapping as Contact) : undefined;
@@ -78,7 +75,9 @@ export function contextKind(field: Field) {
     if (/\btravel\b/i.test(text) && /willing|able|comfortable/i.test(text)) {
         return "travel";
     }
-    if (/\d days?.*(?:office|on.site)|(?:office|on.site).*\d days?/i.test(text)) {
+    // Route both spoken and numeric schedules to the same review. Only
+    // explicit profile rules need a locally verifiable numeric limit.
+    if (/\b(?:office|on.site)\b/i.test(text) && /\bdays?\b/i.test(text)) {
         return "office";
     }
 
@@ -95,6 +94,8 @@ export type ContextDecision = {
 };
 
 export interface FieldDecision {
+    retention?: NonNullable<Field["retention"]>;
+    meaning?: FactMeaning;
     context?: ContextDecision | undefined;
     choices?: string[];
     ordinary?: true;
@@ -117,6 +118,9 @@ export interface FieldDecision {
     sourceConfidence?: number | undefined;
 }
 export interface Field {
+    // Supplied by the desktop from a verified scan, never by form markup.
+    ambiguous?: true;
+    meaning?: FactMeaning;
     retention?: { scope: "shared" | "company" | "job" | "skip"; lifetime: Lifetime } | undefined;
     prerequisite?: { question: string; affirmative: boolean } | undefined;
     decision?: FieldDecision | undefined;
@@ -127,6 +131,7 @@ export interface Field {
     issue?: string | undefined;
     questionnaire?: boolean;
     letter?: boolean;
+    pdf?: boolean;
     required?: boolean;
     help?: string | undefined;
     group?: string | undefined;
@@ -231,11 +236,11 @@ const common = new Map<string, Contact>([
     ["website", "website"],
 ]);
 
-// Ordinary matching, learning and drafting exclude protected fields.
-// Explicit profile rules are checked separately at write time.
-// Also serialized into the isolated page world to exclude protected edits
-// from site learning. Keep this check self-contained.
-export function privacy(field: Pick<Field, "label" | "hint" | "help" | "group" | "siteOnly">) {
+// Manual fields stay out of memory. Review fields require an applicant
+// answer, never generated content. Also serialized into the page world.
+export function privacy(
+    field: Pick<Field, "label" | "hint" | "help" | "group" | "siteOnly" | "meaning"> & { kind?: string },
+) {
     if (field.siteOnly) {
         return "manual";
     }
@@ -248,7 +253,7 @@ export function privacy(field: Pick<Field, "label" | "hint" | "help" | "group" |
         return "manual";
     }
     if (
-        /currently employed by|current .+ agency|ever worked for|previously (worked|employed)|visa|spons[eo]r|work permit|authori[sz].*work|work authori[sz]|eligib.*work|right to work|legally.*work|compensation|salary|\bctc\b|cost to company|wage|\bpay\b|income|薪资|薪酬|签证|工资|赞助|工作许可/.test(
+        /currently employed by|current .+ agency|ever worked for|previously (worked|employed)|\bvisas?\b|spons[eo]r|work permit|authori[sz].*work|work authori[sz]|eligib.*work|right to work|legally.*work|compensation|salary|\bctc\b|cost to company|wage|\bpay\b|income|薪资|薪酬|签证|工资|赞助|工作许可/.test(
             text,
         )
     ) {
@@ -262,19 +267,14 @@ export function privacy(field: Pick<Field, "label" | "hint" | "help" | "group" |
         return "manual";
     }
     if (
-        (/\btravel\b/i.test(field.label) && /\d\s*%/.test(field.label)) ||
-        (/office|on.site/i.test(field.label) && /\d days?\b/i.test(field.label))
+        field.meaning?.purpose === "applicant" ||
+        (/\b(?:(?<!microsoft )office|on site|hybrid|travel)\b/i.test(text) &&
+            (field.kind === "select" || /\bdays?\b|%/i.test(field.label)))
     ) {
         return "review";
     }
 
     return undefined;
-}
-
-export function jobQuestion(label: string) {
-    return /ever worked|previously (worked|employed)|\breferr|how did you hear|why\b|this (job|position|role|company|opportunity)|our (company|team)|join us|cover letter|为什么|本公司|本岗位/i.test(
-        label,
-    );
 }
 
 export function jobPreference(contact?: Contact) {
@@ -289,22 +289,25 @@ export function jobPreference(contact?: Contact) {
     );
 }
 
-// Only dedicated, empty letter controls qualify. A generic "Additional
-// information" box may mention a letter without requesting one.
-export function letterField(field: Field) {
-    if (field.unverified || field.appendable || field.section) {
+export function documentCandidate(field: Field) {
+    if (field.unverified || field.appendable || field.section || field.ambiguous || !field.label.trim()) {
         return false;
     }
-    if (field.kind === "file") {
-        return !!field.letter;
-    }
     return (
-        field.kind === "textarea" &&
-        !privacy(field) &&
-        /^(?:(?:please )?(?:(?:cut and )?paste|enter|provide|write|insert) )?(?:your |a )?cover letter(?: (?:here|below))?(?: \((?:optional|required)\))?[.:*]*$/i.test(
-            field.label.trim(),
-        )
+        (field.kind === "textarea" && !privacy(field)) ||
+        (field.kind === "file" && !!field.pdf && !privacy({ ...field, siteOnly: false }))
     );
+}
+export function letterField(field: Field) {
+    return !!field.letter && documentCandidate(field);
+}
+export function documentTarget(field: Field) {
+    return {
+        kind: field.kind === "file" ? ("file" as const) : ("textarea" as const),
+        label: field.label,
+        help: [field.group, field.hint, field.help].filter(Boolean).join("\n"),
+        limit: Math.min(field.limit ?? 5000, 5000),
+    };
 }
 
 export function localMapping(field: Field): Contact | "manual" | undefined {
@@ -460,7 +463,7 @@ export function skillMenu(field: Field) {
     );
 }
 
-// Only public option categories may be resolved by Luna. Compare with
+// Only public option categories may be resolved by Sol. Compare with
 // the applicant's preference locally, after classification.
 export const categories = {
     source: ["LinkedIn", "Indeed", "GitHub", "Company website", "Referral"],

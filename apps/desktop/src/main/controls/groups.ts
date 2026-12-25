@@ -5,12 +5,14 @@
  * @description Groups
  */
 
+import type { Field, privacy } from "@get-hired/career-application";
 import type { ControlRuntime } from "./runtime.ts";
 
 export async function inspectGroups(
     runtime: ControlRuntime,
     handled: Set<Element>,
     bindChoice: (parent: Element, label: string, affirmative: boolean) => void,
+    protect?: typeof privacy,
 ) {
     const {
         area,
@@ -170,13 +172,9 @@ export async function inspectGroups(
             b.matches('[aria-checked=true],[aria-pressed=true],[data-state=checked],[class*="_selected_"]');
         choices.forEach((b) => handled.add(b));
         group.querySelectorAll("input[type=checkbox],input[type=radio]").forEach((b) => handled.add(b));
+        const selected = choices.filter(active);
         if (yesNo && !meta.group && !meta.help && !group.matches("[aria-invalid=true]")) {
-            const selected = choices.filter(active);
             bindChoice(group, label, selected.length === 1 && selected[0]?.innerText.trim().toLowerCase() === "yes");
-        }
-        if (choices.some(active) || group.querySelector("input:checked")) {
-            count(meta.required);
-            continue;
         }
         // Ashby uses untyped buttons outside any form. A form owner, link,
         // submit override or missing state signal always disqualifies them.
@@ -187,7 +185,7 @@ export async function inspectGroups(
                 (b) =>
                     b instanceof HTMLButtonElement &&
                     b.matches(
-                        ".ashby-application-form-input-yesno-option[aria-pressed=false]:not([type]):not(:disabled)",
+                        ".ashby-application-form-input-yesno-option:is([aria-pressed=false],[aria-pressed=true]):not([type]):not(:disabled)",
                     ) &&
                     !b.form &&
                     !b.closest("form,a,[form],[formaction],[aria-disabled=true],[role=link]") &&
@@ -203,7 +201,41 @@ export async function inspectGroups(
                     !!b.querySelector("button,a,input,[formaction]") ||
                     !b.matches("[aria-checked],[aria-pressed],[data-state]"),
             );
-        const id = identify(group, JSON.stringify([label, options, meta, siteOnly]));
+        const fingerprint = JSON.stringify([label, options, meta, siteOnly]);
+        const id = identify(group, fingerprint);
+        const field: Field = {
+            id,
+            label,
+            kind: "select",
+            control: "radio",
+            autocomplete: "",
+            options,
+            ...meta,
+            siteOnly,
+            unverified: rejected.has(group),
+        };
+        // Some controls mirror the pressed option in a hidden input. Only
+        // trust a verified click on the one visibly selected choice.
+        if (
+            runtime.learning &&
+            protect &&
+            protect(field) !== "manual" &&
+            !field.unverified &&
+            !group.matches("[aria-invalid=true]") &&
+            new Set(options.map((o) => o.text)).size === choices.length
+        ) {
+            for (const choice of choices) {
+                const prior = runtime.prior?.get(choice);
+                if (prior?.clicked && prior.id === id && selected.length === 1 && selected[0] === choice) {
+                    runtime.learned.push({ field, value: choice.innerText.trim() });
+                }
+                runtime.world.watch?.set(choice, { id, fingerprint });
+            }
+        }
+        if (selected.length || group.querySelector("input:checked")) {
+            count(meta.required);
+            continue;
+        }
         if (operation.action === "fill" && id === operation.id) {
             const match = choices.filter((b) => b.innerText.trim() === operation.value);
             if (siteOnly || match.length !== 1) {
@@ -220,17 +252,7 @@ export async function inspectGroups(
             );
         }
         if (fields.length < 100) {
-            fields.push({
-                id,
-                label,
-                kind: "select",
-                control: "radio",
-                autocomplete: "",
-                options,
-                ...meta,
-                siteOnly,
-                unverified: rejected.has(group),
-            });
+            fields.push(field);
         }
     }
 

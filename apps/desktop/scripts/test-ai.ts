@@ -13,7 +13,8 @@ import { join } from "node:path";
 import { build } from "esbuild";
 
 const application = process.argv.includes("--application");
-const development = application && process.env.LIVE_KEY === "development";
+const evaluate = process.argv.includes("--evaluate");
+const development = (application || evaluate) && process.env.LIVE_KEY === "development";
 const key = process.env.OPENAI_API_KEY?.trim();
 delete process.env.OPENAI_API_KEY;
 if (!key && !development) {
@@ -21,7 +22,9 @@ if (!key && !development) {
     process.exit(1);
 }
 
-const entry = application ? "live-application" : "live-autofill";
+const live = application ? "live-application" : "live-autofill";
+const entry = evaluate ? "evaluate-memory" : live;
+const timeout = { "evaluate-memory": 390000, "live-application": 240000, "live-autofill": 180000 }[entry];
 const outfile = "dist/" + entry + ".cjs";
 await build({
     entryPoints: ["scripts/" + entry + ".ts"],
@@ -43,7 +46,7 @@ try {
             input: development ? "" : key,
             env: { ...process.env, LIVE_PROFILE: profile },
             stdio: ["pipe", "inherit", "inherit"],
-            timeout: application ? 240000 : 180000,
+            timeout,
             killSignal: "SIGKILL",
         },
     );

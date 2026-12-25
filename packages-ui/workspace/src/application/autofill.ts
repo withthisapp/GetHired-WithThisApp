@@ -8,6 +8,7 @@
 import type { FlowPlan, Request, Result } from "@get-hired/agent-assistant";
 import {
     fieldKey,
+    versionKey,
     answerAction,
     recoveryTopic,
     suggestField,
@@ -17,7 +18,7 @@ import {
 } from "@get-hired/career-application";
 import { type Details } from "@get-hired/career-profile";
 import { batchValue } from "./review.ts";
-import type { SavedAnswer } from "@get-hired/career-profile/answers";
+import type { ApplicationFact } from "@get-hired/career-profile/answers";
 import type { Scan, ApplicationDraft, UpdateDraft } from "./state.ts";
 
 import type { TaskState, Outcome } from "./session.ts";
@@ -46,7 +47,7 @@ export async function autofill(
         tasks: TaskState;
         draft: ApplicationDraft;
         details: Details;
-        answers: SavedAnswer[];
+        answers: ApplicationFact[];
         update: UpdateDraft;
         application: {
             materials?: Materials | undefined;
@@ -137,7 +138,7 @@ export async function autofill(
             job,
             details,
             scan.history,
-            job ?? scan.memoryJob,
+            job ?? scan.memoryJob ?? source,
         );
 
     async function write(values: Extract<Request, { action: "batch" }>["values"]) {
@@ -151,9 +152,7 @@ export async function autofill(
         }
         const result = await request(
             { action: "batch", jobId: job?.id, values, adaptive: plan.local ? undefined : true },
-            needsMaterials && source && !job && plan.prepare
-                ? "Filling contact details while preparing the resume…"
-                : "Filling empty fields…",
+            "Filling empty fields…",
         );
         if (result.kind === "progress") {
             for (const field of dispatched) {
@@ -216,17 +215,16 @@ export async function autofill(
         await write(ready);
         return !!ready.length;
     }
-    // Start deterministic contact fields before waiting on the shared Sol job.
-    const [, wroteContacts] = await Promise.all([
-        prepare(),
-        fillReady(
+    // Each selected operation owns its observation until a write invalidates it.
+    await prepare();
+    if (
+        await fillReady(
             eligible.filter((f) => {
                 const { policy } = resolve(f);
                 return (plan.local || !policy.allowMatch) && !!policy.contact && !policy.memoryScopes.includes("job");
             }),
-        ),
-    ]);
-    if (wroteContacts) {
+        )
+    ) {
         return finish();
     }
     const unavailable = needsMaterials && !!source && !job;
@@ -259,7 +257,13 @@ export async function autofill(
         } else {
             await documentTask(
                 upload.key,
-                { action: "upload", id: upload.id, jobId: job?.id, documents },
+                {
+                    action: "upload",
+                    id: upload.id,
+                    jobId: job?.id,
+                    documents,
+                    version: job && versionKey(job.report.selection),
+                },
                 "Attaching resume…",
             );
             return finish();
@@ -269,7 +273,7 @@ export async function autofill(
         considered.add(letter.id);
         // A current draft is bound to this job, profile revision and writing
         // context. The desktop checks those bindings again before writing.
-        if (job && (!plan.local || job.coverLetter)) {
+        if (job && (!plan.local || job.letter)) {
             await documentTask(
                 workKey(letter),
                 { action: "letter", jobId: job.id, id: letter.id, documents },
@@ -300,7 +304,7 @@ export async function autofill(
             } else {
                 outcomes.set(key, result.receipt === "selected" ? "selected" : "verified");
             }
-        } else if (result.kind === "answer") {
+        } else if (result.kind === "drafted") {
             outcomes.set(key, "skipped");
         } else {
             outcomes.set(key, "failed");
@@ -308,7 +312,7 @@ export async function autofill(
         }
     }
 
-    const route = (f: Field) => answerAction(resolve(f), plan, job?.id, scan.settings?.reuse);
+    const route = (f: Field) => answerAction(resolve(f), plan, scan.settings?.reuse);
     const pending = new Set(eligible.filter((f) => !matched.has(f.id) && route(f) === "match"));
     if (await fillReady(eligible.filter((f) => route(f) === "batch" && (!unavailable || !!f.section)))) {
         return finish();
@@ -320,7 +324,7 @@ export async function autofill(
     if (group.length) {
         const result = await request(
             { action: "match", jobId: job?.id, ids: group.map((f) => f.id) },
-            "Luna is matching fields and checking memory…",
+            "Sol is matching fields and checking memory…",
         );
         if (result.kind === "matches") {
             Object.assign(matches, result.matches);

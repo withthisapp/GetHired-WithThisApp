@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { quickAnswers } from "../src/application/quick-answers.ts";
+import { runBatch } from "../src/application/run-batch.ts";
 import { autofill } from "../src/application/autofill.ts";
 import { taskState } from "../src/application/session.ts";
 import type { Scan } from "../src/application/state.ts";
@@ -15,6 +16,13 @@ import { fieldEdits } from "../src/application/field-edits.ts";
 import type { ApplicationDraft } from "../src/application/state.ts";
 import type { Materials } from "@get-hired/career-application";
 import { chooseHistoryRow, reviewFields } from "../src/application/review.ts";
+import { literalMeaning } from "@get-hired/career-profile/answers";
+const origin = {
+    source: "site" as const,
+    meaning: literalMeaning("Question"),
+    lifetime: "always" as const,
+    updated: 1,
+};
 
 test("switching experience drops all previous row edits including hidden fields, preserving other rows", () => {
     const draft = { rows: { "work-1": 2 }, edits: { role: "old", employer: "old", school: "keep" } };
@@ -123,7 +131,14 @@ test("an approved manual match shown in preview is dispatched exactly once witho
         rows: {},
     };
     const answers = [
-        { id: "source", question: "Preferred programming language", answer: "Python", review: false, updated: 1 },
+        {
+            id: "source",
+            question: "Preferred programming language",
+            answer: "Python",
+            ...origin,
+            review: false,
+            updated: 1,
+        },
     ];
     const scan: Scan = {
         kind: "fields",
@@ -164,4 +179,62 @@ test("an approved manual match shown in preview is dispatched exactly once witho
         },
     );
     assert.deepEqual(requests, ["batch"]);
+});
+
+test("execute only the operation selected from the current scan before observing again", async () => {
+    const scan: Scan = {
+        kind: "fields",
+        token: "scan",
+        add: [{ id: "add", section: "work", count: 0 }],
+        fields: [{ id: "email", label: "Email", kind: "text", options: [], autocomplete: "email" }],
+    };
+    for (const tool of ["history", "resume"] as const) {
+        const tasks = taskState();
+        const calls: string[] = [];
+        const result = await runBatch(
+            {
+                row: { key: "row", button: scan.add[0]!, count: 1 },
+                fields: scan.fields,
+                upload: undefined,
+                letter: undefined,
+            },
+            {
+                scan,
+                tasks,
+                answers: [],
+                details: { email: "someone@example.org" },
+                update() {},
+                application: { accept() {} },
+                draft: { key: "", rows: {}, matches: {}, edits: {}, memory: {}, remember: {} },
+            },
+            {
+                jobId: undefined,
+                signal: new AbortController().signal,
+                report() {},
+                log() {},
+                async begin() {
+                    calls.push("begin");
+                },
+                async run(input) {
+                    calls.push(input.action);
+                    if (input.action === "plan") {
+                        assert.deepEqual(input.tools, ["questions", "history"]);
+                        return {
+                            kind: "plan",
+                            action: "fill_fields",
+                            tool,
+                            answer: false,
+                            attach: false,
+                            prepare: false,
+                        };
+                    }
+                    assert.equal(input.action, "add");
+                    return { kind: "progress", count: 1 };
+                },
+            },
+        );
+        assert.equal(result.paused, tool === "resume");
+        assert.deepEqual(calls, tool === "history" ? ["plan", "begin", "add"] : ["plan"]);
+        assert.equal(tasks.outcomes.get("row"), tool === "history" ? "verified" : undefined);
+    }
 });

@@ -115,7 +115,7 @@ export async function inspectControls(
             prerequisites.set(next, { question, affirmative });
         }
     }
-    const grouped = await tools.inspectGroups(runtime, handled, bindChoice);
+    const grouped = await tools.inspectGroups(runtime, handled, bindChoice, protect);
     if (grouped !== undefined) {
         return grouped;
     }

@@ -48,7 +48,7 @@ export async function classifyContext(
             })),
         });
         const regions = regionsFor([job.location, job.report.title, ...batch.map((f) => f.label)].join(" "));
-        const { answers } = await startTask(client, "match").decide("classify_fields", input, [
+        const { answers } = await startTask(client, "match").assess("classify_fields", input, [
             {
                 name: "country",
                 type: "choice",
@@ -99,7 +99,7 @@ export async function classifyContext(
             batch.some((f) => ["pay", "authorized", "sponsor"].includes(contextKind(f)!))
         ) {
             const initial = country[0].choice;
-            const retry = await startTask(client, "match").decide(
+            const retry = await startTask(client, "match").assess(
                 "classify_fields",
                 JSON.stringify({ location: redact(location) }),
                 [
@@ -172,7 +172,7 @@ export async function classifyContext(
                 criterion,
             })),
         });
-        const checked = await startTask(client, "match").decide(
+        const checked = await startTask(client, "match").assess(
             "classify_fields",
             comparison,
             review.map((_, pairIndex) => ({
@@ -231,7 +231,7 @@ export async function questionnaire(client: ModelClient, fields: Field[], job: A
                 group: redact(f.group ?? ""),
             })),
         });
-        const { answers } = await startTask(client, "match").decide(
+        const { answers } = await startTask(client, "match").assess(
             "classify_fields",
             input,
             batch.map((_, n) => ({

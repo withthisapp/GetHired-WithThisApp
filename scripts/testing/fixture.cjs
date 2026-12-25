@@ -40,9 +40,23 @@ app.whenReady().then(() => {
         if (request.url === job + "/apply?utm_source=example") {
             return new Response(
                 '<title>Direct application</title><h1>Engineer</h1><a href="/example/jobs/42?utm_source=example">Overview</a>' +
-                    '<form id="application_form"><label>City<input id="city" required></label>' +
+                    '<form id="application_form"><label>City<input id="city" role="combobox" aria-autocomplete="list" aria-controls="towns" aria-expanded="false" required></label>' +
+                    '<div id="towns" role="listbox" hidden><div role="option">Madison</div></div>' +
                     '<label>Notes<textarea id="draft"></textarea></label><button>Submit application</button></form>' +
-                    '<script>document.querySelector("#draft").value = "Unsent notes";</script>',
+                    `<script>
+                        document.querySelector("#draft").value = "Unsent notes";
+                        const city = document.querySelector("#city"), towns = document.querySelector("#towns");
+                        city.onclick = () => {
+                            towns.hidden = false;
+                            city.setAttribute("aria-expanded", "true");
+                        };
+                        towns.onclick = () => {
+                            city.value = "Madison";
+                            towns.hidden = true;
+                            city.setAttribute("aria-expanded", "false");
+                            city.dispatchEvent(new Event("change"));
+                        };
+                    </script>`,
                 { headers: { "content-type": "text/html" } },
             );
         }

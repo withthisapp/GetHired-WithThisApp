@@ -5,7 +5,7 @@
  * @description Index
  */
 
-export const resumeModel = {
+export const agentModel = {
     model: "gpt-6.2-sol",
     name: "GPT-6.2 Sol",
     reasoning: { effort: "medium" },
@@ -18,7 +18,7 @@ export type Feature =
     "flow" | "match" | "option" | "analyze" | "fit" | "draft" | "import" | "explore" | "profile" | "chat";
 // Request-scoped only. Slots and choices come from the application's offered
 // codes. Live field IDs join decisions to receipts and never enter the ledger.
-export interface LunaDecision {
+export interface ModelDecision {
     slot: string;
     fieldIds?: string[];
     choice?: string;
@@ -43,11 +43,11 @@ export interface LunaDecision {
         | "reuse_declined";
 }
 
-export interface LunaCall {
+export interface ModelCall {
     feature: Feature;
     outcome: UsageEvent["outcome"];
-    usage: LunaUsage;
-    decisions: LunaDecision[];
+    usage: ModelUsage;
+    decisions: ModelDecision[];
 }
 
 export interface UsageEvent {
@@ -56,11 +56,11 @@ export interface UsageEvent {
     started: number;
     duration: number;
     model: string;
-    endpoint: "decisions" | "responses";
+    endpoint: "responses";
     feature: Feature;
     outcome: "success" | "failed" | "cancelled";
     status: number | null;
-    decisions?: LunaDecision[];
+    decisions?: ModelDecision[];
     tokens?: { input: number; output: number; cached: number; written: number; reasoning: number } | undefined;
 }
 
@@ -80,11 +80,11 @@ export interface UsageRow {
     cost: number | null;
 }
 
-export type LunaUsage = Pick<UsageRow, "requests" | "measured" | "input" | "cached" | "written" | "cost">;
+export type ModelUsage = Pick<UsageRow, "requests" | "measured" | "input" | "cached" | "written" | "cost">;
 
 // Token totals cover the requests that reported usage. A total cost is only
 // meaningful when every request could be priced, including failed attempts.
-export function addLunaUsage(previous: LunaUsage | undefined, next: LunaUsage): LunaUsage {
+export function addModelUsage(previous: ModelUsage | undefined, next: ModelUsage): ModelUsage {
     if (!previous) {
         return next;
     }

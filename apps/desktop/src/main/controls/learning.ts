@@ -46,7 +46,7 @@ export function watchEdit(
         element instanceof HTMLDivElement ||
         (element instanceof HTMLSelectElement && element.multiple) ||
         (toggle && !radios.length) ||
-        protect({ label, hint, siteOnly, ...meta })
+        protect({ label, hint, siteOnly, ...meta }) === "manual"
     ) {
         return;
     }

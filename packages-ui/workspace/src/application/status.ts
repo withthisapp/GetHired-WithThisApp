@@ -35,7 +35,7 @@ export function applicationStatus(
     const { tracking, paused } = application;
     const fields = scan?.fields.filter((f) => !f.appendable || f.unverified) ?? [];
     const slot = scan && letterSlot(scan);
-    const hasDraft = !!(slot && reviewLetter && application.materials?.coverLetter);
+    const hasDraft = !!(slot && reviewLetter && application.materials?.letter);
     const questions = fields.filter((f) => f.required || f.unverified);
     const items = questions.map(({ id, label }) => ({ id, label }));
     if (scan?.resume && scan.resumeRequired) {

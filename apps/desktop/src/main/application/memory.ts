@@ -5,9 +5,10 @@
  * @description Memory
  */
 
-import { memoryVersion } from "@get-hired/career-profile/answers";
+import { memoryVersion, literalMeaning } from "@get-hired/career-profile/answers";
 import {
     automaticMemory,
+    authorize,
     fieldKey,
     fieldPolicy,
     learnRule,
@@ -31,24 +32,79 @@ type Retention = NonNullable<Field["retention"]>;
 // Page-scoped decisions survive replacement of equivalent controls. They
 // never supply a DOM id or authorize a write on a replacement node.
 export function formMemory() {
-    const notes = new Map<string, { jobId: string | undefined; retention?: Retention; origin?: MemoryOrigin }>();
+    type Note = {
+        jobId: string | undefined;
+        retention?: Retention;
+        origin?: MemoryOrigin;
+        meaning?: NonNullable<Field["meaning"]>;
+    };
     const key = (field: Field, scan: Step) => fieldKey(field, JSON.stringify([scan.step, scan.frame]));
     const skip: Retention = { scope: "skip", lifetime: "always" };
+    const notes = new Map<string, Map<string, Note>>();
+    const repeated = new Set<string>();
+    // Migrate the unique in-page note across a verified replacement. Once
+    // duplicates appear, only the same control may recover its own note.
+    function remember(field: Field, scan: Step, note: Note) {
+        const identity = key(field, scan);
+        const group = notes.get(identity) ?? new Map<string, Note>();
+        const previous = group.get(field.id);
+        if (note.origin && previous?.jobId === note.jobId && previous?.retention) {
+            note.retention = previous.retention;
+        }
+        if (field.meaning) {
+            note.meaning = field.meaning;
+        }
+        group.set(field.id, note);
+        notes.set(identity, group);
+    }
     return {
+        observe(fields: Field[], scan: Step) {
+            const seen = new Set<string>();
+            for (const field of fields) {
+                const identity = key(field, scan);
+                if (seen.has(identity)) {
+                    repeated.add(identity);
+                }
+                seen.add(identity);
+            }
+            for (const field of fields) {
+                const identity = key(field, scan);
+                const group = notes.get(identity);
+                if (!group || repeated.has(identity) || group.size !== 1 || group.has(field.id)) {
+                    continue;
+                }
+                const previous = group.values().next().value;
+                if (previous) {
+                    notes.set(identity, new Map([[field.id, previous]]));
+                }
+            }
+        },
         plan(field: Field, scan: Step, jobId: string | undefined, retention: Retention) {
-            notes.set(key(field, scan), { jobId, retention });
+            remember(field, scan, { jobId, retention });
         },
         reused(field: Field, scan: Step, jobId: string | undefined, origin: MemoryOrigin) {
-            notes.set(key(field, scan), { jobId, origin });
+            remember(field, scan, { jobId, origin });
         },
         restore(field: Field, scan: Step, jobId: string | undefined) {
-            const note = notes.get(key(field, scan));
-            if (!note) {
+            if (field.decision?.meaning) {
+                field.meaning = field.decision.meaning;
+            }
+            const identity = key(field, scan);
+            const group = notes.get(identity);
+            const ambiguous = repeated.has(identity) || (group?.size ?? 0) > 1;
+            if (ambiguous) {
+                field.ambiguous = true;
+            }
+            // Only an unambiguous replacement may inherit a prior decision.
+            const note = group?.get(field.id) ?? (!ambiguous ? group?.values().next().value : undefined);
+            if (!note || note.jobId !== jobId) {
+                if (ambiguous || note) {
+                    field.retention = skip;
+                }
                 return;
             }
-            if (note.jobId !== jobId) {
-                field.retention = skip;
-                return;
+            if (note.meaning) {
+                field.meaning = note.meaning;
             }
             field.retention = note.retention;
             return note.origin;
@@ -85,7 +141,10 @@ export function learnSiteChanges(
                 continue;
             }
             const scope = automaticMemory(field, policy, value, job, saved);
-            if (!scope) {
+            if (
+                !scope ||
+                !authorize({ action: "remember", field, mapping: policy.mapping, scope, value, job, explicit: false })
+            ) {
                 continue;
             }
             if (scope === policy.contact) {
@@ -107,18 +166,18 @@ export function learnSiteChanges(
             if (scope === "job" && job) {
                 store.rememberPosting(job);
             }
-            const status = store.rememberAnswer(
-                target.previous?.question ?? field.label,
-                value,
-                false,
-                scope === "job" ? job?.id : undefined,
-                {
-                    learn: true,
-                    company: target.company,
-                    condition: target.condition,
-                    lifetime: memoryAdvice(field, policy.mapping).duration,
-                },
-            );
+            const status = store.recordFact({
+                question: target.previous?.question ?? field.label,
+                answer: value,
+                source: "site",
+                meaning:
+                    target.previous?.meaning ?? field.meaning ?? field.decision?.meaning ?? literalMeaning(field.label),
+                review: target.review,
+                jobId: scope === "job" ? job?.id : undefined,
+                company: target.company,
+                condition: target.condition,
+                lifetime: memoryAdvice(field, policy.mapping).duration,
+            });
             if (status === "conflict") {
                 conflicts++;
             }
@@ -154,12 +213,16 @@ export function planSave(
         const next = () => {
             const job = jobId && store.application(jobId);
             if (
-                !request.confirmed ||
                 !job ||
                 remember ||
-                !store.preferences().learn ||
-                (boundJob && job.id !== boundJob) ||
-                savedForField(field, store.answers(), job.id, mapping, job)
+                !authorize({
+                    action: "learn_rule",
+                    confirmed: !!request.confirmed,
+                    enabled: !!store.preferences().learn,
+                    reserved: !!savedForField(field, store.answers(), job.id, mapping, job),
+                    job: job.id,
+                    boundJob,
+                })
             ) {
                 throw new AssistantError(stale);
             }
@@ -176,7 +239,19 @@ export function planSave(
         throw new AssistantError(stale);
     }
     const job = postingForMemory(store, jobId, posting);
-    if (remember && (!policy.canSave(remember, value, jobId, job) || (jobId && !job))) {
+    if (
+        remember &&
+        (!authorize({
+            action: "remember",
+            field,
+            mapping: policy.mapping,
+            scope: remember,
+            value,
+            job,
+            explicit: true,
+        }) ||
+            (jobId && !job))
+    ) {
         throw new AssistantError(stale);
     }
     const target =
@@ -208,17 +283,23 @@ export function planSave(
             if (remember === "job" && job) {
                 store.rememberPosting(job);
             }
-            store.rememberAnswer(
-                target.previous?.question ?? field.label,
-                value,
-                policy.review,
-                remember === "job" ? jobId : undefined,
+            store.recordFact(
                 {
+                    question: target.previous?.question ?? field.label,
+                    answer: value,
+                    source: "panel",
+                    meaning:
+                        target.previous?.meaning ??
+                        field.meaning ??
+                        field.decision?.meaning ??
+                        literalMeaning(field.label),
+                    review: target.review,
+                    jobId: remember === "job" ? jobId : undefined,
                     company: target.company,
                     condition: target.condition,
-                    lifetime: request.lifetime,
-                    expected,
+                    lifetime: request.lifetime ?? memoryAdvice(field, policy.mapping).duration,
                 },
+                expected,
             );
         }
     };

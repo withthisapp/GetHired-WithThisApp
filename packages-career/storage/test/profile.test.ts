@@ -19,6 +19,7 @@ import { localDraft } from "@get-hired/career-profile/local";
 import { folderSchema, reviewRows } from "@get-hired/career-profile/import";
 import { memoryIssue, memoryVersion } from "@get-hired/career-profile/answers";
 import type { CareerChange } from "@get-hired/career-profile";
+import { literalMeaning } from "@get-hired/career-profile/answers";
 import { careerSchemaVersion, openCareerStore } from "../src/index.ts";
 
 const role = { kind: "work" as const, title: "Engineer", organization: "Example", start: "2021-08", end: "2023-10" };
@@ -29,6 +30,17 @@ const fields = {
     tags: [tech("Redis"), tech("redis"), skill("  Cache   design  "), tech("C++")],
     source: { type: "resume" as const, reference: "Private notes, page 2" },
 };
+
+function fact(question: string, answer: string, review = false) {
+    return {
+        question,
+        answer,
+        review,
+        lifetime: "always" as const,
+        source: "site" as const,
+        meaning: literalMeaning(question),
+    };
+}
 
 test("saved answers survive restart, stay scoped and expire with their job without touching resume evidence", (t) => {
     const dir = mkdtempSync(join(tmpdir(), "gh-answers-"));
@@ -45,10 +57,37 @@ test("saved answers survive restart, stay scoped and expire with their job witho
     };
     try {
         initial.rememberPosting(job);
-        initial.rememberAnswer("Notice period?", "2 weeks", false);
-        initial.rememberAnswer("NOTICE period *", "4 weeks", false);
-        initial.rememberAnswer("Notice period", "3 weeks", false, job.id);
-        initial.rememberAnswer("Desired salary", "Discuss", true);
+        const event = fact("Can you attend?", "Yes");
+        for (const context of ["posting", "dependent", "employer", "location"] as const) {
+            assert.throws(
+                () => initial.recordFact({ ...event, meaning: { ...event.meaning, context } }),
+                /Invalid fact/,
+            );
+        }
+        assert.throws(() => initial.recordFact({ ...event, source: "review" }), /Invalid fact/);
+        assert.throws(() => initial.recordFact({ ...event, source: "panel" }), /Invalid fact/);
+        assert.throws(
+            () => initial.recordFact({ ...event, meaning: { ...event.meaning, purpose: "applicant" } }),
+            /Invalid fact/,
+        );
+        initial.recordFact(fact("Notice period?", "2 weeks"));
+        initial.recordFact(
+            {
+                ...fact("NOTICE period *", "4 weeks"),
+                source: "panel",
+                meaning: {
+                    purpose: "fact",
+                    context: "general",
+                    expiresOnAnswerDate: false,
+                    subject: "Notice before starting",
+                    queries: ["availability"],
+                    qualifiers: [{ name: "unit", value: "weeks" }],
+                },
+            },
+            memoryVersion(initial.answers()[0]!),
+        );
+        initial.recordFact({ ...fact("Notice period", "3 weeks"), jobId: job.id });
+        initial.recordFact(fact("Desired salary", "Discuss", true));
     } finally {
         initial.close();
     }
@@ -59,21 +98,38 @@ test("saved answers survive restart, stay scoped and expire with their job witho
     assert.equal(saved.find((a) => a.jobId)?.answer, "3 weeks");
     const shared = saved.find((a) => !a.jobId && !a.review)!;
     assert.equal(shared.answer, "4 weeks");
+    assert.equal(shared.source, "panel");
+    assert.deepEqual(shared.meaning, {
+        purpose: "fact",
+        context: "general",
+        expiresOnAnswerDate: false,
+        subject: "Notice before starting",
+        queries: ["availability"],
+        qualifiers: [{ name: "unit", value: "weeks" }],
+    });
     store.removeApplication(job.id);
-    const remaining = store.answers({ action: "edit", id: shared.id, answer: "Immediately" });
+    const remaining = store.answers({ action: "edit", id: shared.id, updated: shared.updated, answer: "Immediately" });
     assert.equal(remaining.length, 2);
     assert.equal(remaining.find((a) => a.id === shared.id)?.answer, "Immediately");
-    assert.equal(store.answers({ action: "remove", id: shared.id })[0]!.review, true);
+    assert.throws(() => store.answers({ action: "remove", id: shared.id, updated: shared.updated }));
+    assert.equal(
+        store.answers({
+            action: "remove",
+            id: shared.id,
+            updated: remaining.find((a) => a.id === shared.id)!.updated,
+        })[0]!.review,
+        true,
+    );
     assert.equal(store.revision(), revision);
-    assert.throws(() => store.answers({ action: "edit", id: shared.id, answer: "Stale" }));
+    assert.throws(() => store.answers({ action: "edit", id: shared.id, updated: shared.updated, answer: "Stale" }));
 });
 
 test("conflicting learning cannot silently replace or resurrect a memory", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
-    store.rememberAnswer("Notice period", "Two weeks", false);
+    store.recordFact(fact("Notice period", "Two weeks"));
     const { id } = store.answers()[0]!;
-    assert.equal(store.rememberAnswer("Notice period", "One month", false, undefined, { learn: true }), "conflict");
+    assert.equal(store.recordFact(fact("Notice period", "One month")), "conflict");
     const pending = store.answers()[0]!;
     assert.equal(memoryIssue(pending), "conflict");
     assert.equal(pending.answer, "Two weeks");
@@ -81,10 +137,8 @@ test("conflicting learning cannot silently replace or resurrect a memory", (t) =
     const approved = store.answers({ action: "resolve", id, updated: pending.updated, accept: true })[0]!;
     assert.equal(approved.answer, "One month");
     assert.equal(memoryIssue(approved), undefined);
-    assert.throws(() =>
-        store.rememberAnswer("Notice period", "Old", false, undefined, { expected: memoryVersion(pending) }),
-    );
-    store.rememberAnswer("Notice period", "Three weeks", false, undefined, { company: "example", lifetime: "30" });
+    assert.throws(() => store.recordFact({ ...fact("Notice period", "Old"), source: "panel" }, memoryVersion(pending)));
+    store.recordFact({ ...fact("Notice period", "Three weeks"), company: "example", lifetime: "30" });
     const company = store.answers().find((a) => a.company);
     assert.ok(company && company.updated && company.company === "example");
     assert.equal(memoryIssue(company, company.updated + 30 * 86400000), "expired");
@@ -389,7 +443,7 @@ test("aliases resolve within a type and rejected suggestions stay excluded", (t)
 test("unsupported and unversioned nonempty career databases stay untouched", (t) => {
     const directory = mkdtempSync(join(tmpdir(), "career-version-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
-    for (const version of [0, 1, 11, careerSchemaVersion + 1]) {
+    for (const version of [0, 1, 12, careerSchemaVersion + 1]) {
         const file = join(directory, version + ".sqlite");
         const db = new DatabaseSync(file);
         db.exec("CREATE TABLE original(id INTEGER); INSERT INTO original VALUES (1); PRAGMA user_version=" + version);

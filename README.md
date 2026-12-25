@@ -123,11 +123,9 @@ assistance runs separately from agent tools. It sends no credentials to AI.
 ## AI settings
 
 Choose **Settings** in the sidebar to use your own OpenAI API key (BYOK).
-Get Hired uses GPT-6.2 Sol with medium reasoning effort for agent tools,
-job analysis and writing. GPT-6 Luna handles classification and ranking. Saving a key does
-not contact OpenAI. Assistant requests use your OpenAI account and may incur
-charges. Access to both models and the Decisions API is required for the
-full workflow.
+Get Hired uses GPT-6.2 Sol through the Responses API for planning, matching,
+evidence selection, writing and independent review. Saving a key does not contact OpenAI. Assistant
+requests use your OpenAI account and may incur charges.
 
 - Choose **Use until quit** to use a key in memory without accessing system
   key storage. **Clear session key** or quitting restores the previous saved
@@ -163,9 +161,8 @@ prompt, response text or contact details in that database. Removing a key
 leaves usage history intact. A recording failure does not block the assistant.
 
 Estimates use [standard short-context prices](https://developers.openai.com/api/docs/pricing)
-at recording time, including default 30-minute cache writes. The
-[Decisions API](https://developers.openai.com/api/docs/guides/decisions)
-charges for input only. Cached reads and writes are included in input and
+at recording time, including default 30-minute cache writes.
+Cached reads and writes are included in input and
 reasoning is included in output. Requests without usable token counts still
 count toward requests. Check your OpenAI account for actual charges.
 
@@ -456,7 +453,7 @@ the Yes or No answer. Setting one limit leaves the other unchanged.
   writing preferences change. Optional additional information stays off
   until enabled.
 
-For a prepared job, Luna can check public eligibility, compensation,
+For a prepared job, Sol can check public eligibility, compensation,
 employer and workplace questions in batches of eight. This sends the
 question, nearby instructions, job title, employer, location and a posting
 excerpt. Saved values and voluntary disclosure choices stay local. The app
@@ -464,15 +461,15 @@ requires at least 95% confidence in the applicable conditions and in the
 employment country when needed. Ambiguous or unsupported countries require
 review. An eligibility question naming one country can supply that country
 for that question when the posting has no location. Conflicts still require
-review. If the posting names several markets, Luna can check an unambiguous
-city separately. For a low-confidence match, Luna can compare the question once
+review. If the posting names several markets, Sol can check an unambiguous
+city separately. For a low-confidence match, Sol can compare the question once
 more against the meaning of one applicable rule without receiving the answer.
 The desktop checks the current rule and field again before writing.
 
 ### Workday questionnaire
 
 For supported Workday questionnaires the app reads each eligible menu on
-the page and asks Luna to classify the public question, employer and nearby
+the page and asks Sol to classify the public question, employer and nearby
 instructions. Saved values and questionnaire menu choices stay local.
 Choose an answer, review its category and scope and select **Save rule & fill**.
 Only a verified write saves a rule. **Answer once instead** skips storage.
@@ -499,7 +496,7 @@ checkbox groups stay on the site.
 For a supported Workday source menu, the assistant opens the list and checks
 the channel locally first, including labels such as **Job advertisement -
 LinkedIn**. Duplicate matches require review. If there is no exact match,
-Luna can map public categories. The app checks the selected ID and label.
+Sol can map public categories. The app checks the selected ID and label.
 Autofill considers resume upload once per step. An upload that only shows
 progress or loses its file input without a receipt needs site review.
 **Selected** means the file is present in the form. **Confirmed** requires
@@ -526,29 +523,49 @@ server-side acceptance.
 
 With multiple fields left, **Needs your input** filters the list to
 questions you can answer in application details, with required items first.
-During autofill Sol can plan how to remember a future edit to each unanswered
-ordinary question. It chooses across jobs, this employer, this job or skip,
-and a review interval. A skip decision leaves automatic learning off for
-that question on the site, in the indicator and in application details.
+Before writing application answers, Sol decides which sources support each
+question, how to search for equivalent wording and whether to remember a
+future edit. It chooses across jobs, this employer, this job or skip, and
+a review interval. Skip also prevents automatic correction proposals on
+existing answers, including answers just reused on the site.
 An explicit choice in details takes precedence within the allowed scopes.
 Replacing an equivalent control in the same document, URL, frame, step and
-job preserves the plan. A write still requires a fresh control check.
-**Match fields** uses Luna to suggest mappings and scope separately.
+job preserves the plan only when the control is unique. Identical controls
+keep separate plans by ID. An ambiguous replacement cannot inherit either
+plan. A write still requires a fresh control check.
+**Match fields** uses the same interpretation contract for mappings,
+history columns, confidence and retention. Sol describes the requested
+fact, its conditions and alternative search terms. A fact keeps that
+description alongside the actual question, original response, source
+(site, panel or reviewed edit), scope, review date and revision. Without
+an interpretation, a direct edit keeps the literal question. Unclassified
+answers default to the job unless a known mapping provides a safer scope.
 
 Automatic memory is on by default. When you edit an answer in application details,
 **Remember this answer** shows the selected scope. Ordinary facts and
-preferences default to **Across jobs**. Recognized personal fields update
+preferences can use **Across jobs** when the interpretation supports it. Recognized personal fields update
 **My details**. Employer and workplace preferences use the company and
 applicable location. Role-specific questions, application sources and
 unclassified long-form answers stay with the job. If the required context
 is missing, the assistant can use a narrower scope or leave the answer unsaved.
-Choose **Use once** to skip saving a field. Sol drafts and protected fields
-are excluded from automatic learning. A verified posting supplies company
+Choose **Use once** to skip saving a field. Generated drafts, credentials,
+consents, signatures and voluntary disclosures are excluded from automatic
+learning. A verified posting supplies company
 and job context even before resume preparation. Company scope requires
 a known employer. Check the employer and conditions before saving. **Save & fill** and **Apply
 my answers** save each choice after the website retains the value. Review
 the previous answer and confirm before replacing an existing memory.
 A one-time answer may still appear in the application tracker.
+
+For personal decisions such as office attendance, compensation, work
+authorization and sponsorship, Sol can plan to remember a direct applicant
+answer for this job or skip it. A plan alone never supplies an answer.
+Sol sees the question, instructions and available choices. When you return,
+it can request the original response using a temporary reference or leave
+the question open. The desktop checks the posting, question, instructions,
+choices, review interval and answer version. It cannot generate a new
+response for these fields. **Confirm every time** answers remain manual.
+To reuse a preference more broadly, set a rule in **Automatic answers**.
 
 Exact matches ignore capitalization, spacing and trailing question marks.
 The assistant looks for a job override, then the same normalized employer
@@ -559,15 +576,17 @@ a location these questions can only be remembered for the job. A change in
 wording or conditions can result in a new question.
 
 **Ask again** sets a limit of 30, 90 or 365 days, or no scheduled reminder.
-Time-sensitive questions such as notice periods default to 90 days. A past
-ISO start date is stale regardless of that limit. Expiration prompts for
+Sol proposes the review interval. The fallback is 90 days.
+An ISO date marked as a deadline goes stale when that date passes. Expiration prompts for
 a current answer on the next relevant form. An expired or disputed match
 blocks automatic reuse, including fallback to broader answers.
 
 While the application is active, enabled learning also observes
-committed edits in supported native text fields, dropdowns and radio groups.
-History rows, custom widgets and protected fields are excluded. An edit can
-fill a missing contact detail. A different contact value leaves the original
+committed edits in supported native text fields, dropdowns, radio groups
+and single-choice button groups. A button click must come from the user
+and the next scan must show that button as the sole selection. History
+rows and unsupported widgets are excluded. An edit can fill a missing
+contact detail. A different contact value leaves the original
 in place. When you correct a reused answer on the site, the app proposes
 the change on the original record, even if the question was reworded.
 It keeps the previous answer and review interval until you confirm.
@@ -588,33 +607,41 @@ A supported conditional text answer stays with the job. Its preceding
 Yes/No question must match and the live radio group or dropdown must
 still show Yes when the answer is written. Other conditions need review.
 
-Only unconditional shared answers are eligible for comparison across different
-wordings. Sol checks meaning, timeframe, polarity and qualifying conditions.
-For **Match fields**, a separate Luna request proposes pairs for Sol to
-review. An approved match at or above 90% can fill automatically. From 60%
+For different wording, Sol compares the requested fact, timeframe, polarity
+and conditions. Only unconditional shared facts are eligible for general
+search. For this job or employer the interpretation can also select one of
+up to 20 eligible scoped records. The answering pass must independently
+select a temporary reference. The desktop checks the context, normalized
+qualifiers, original instructions and version. A personal decision also
+requires the same job, employer, location, control and ordered choices.
+
+**Match fields** considers shared candidates in one Sol request.
+An approved match at or above 90% can fill automatically. From 60%
 to below 90%, approved matches need confirmation. Multiple plausible matches
 should stay unfilled. The app can convert whole calendar weeks to days and back when
 the result is an exact integer. A converted suggestion never replaces the
 original answer in a different unit. Business days and rounding require review.
 Pending saves and edits require an explicit action. The desktop checks the
 memory version and field again before an automatic write.
-Dropdown suggestions require a unique matching option. Ordinary saved
-answers cannot authorize automatic pay, work eligibility or voluntary
-disclosure responses. Use the dedicated automatic answers settings above.
+Dropdown suggestions require a unique matching option. A new commitment
+or voluntary disclosure cannot be inferred from a similar answer.
 
-Saved answers and labels are stored in `application_answers` in
+Saved answers and fact metadata are stored in `application_facts` in
 `career.sqlite` without extra encryption. Only save information you want
 to keep in local profile backups. Memory search does not send saved answer
 values to AI. Sol can request pages of up to 20 eligible redacted question
-labels and references. Exact matches may include scoped questions for this
-employer or job. Expired, disputed and protected answers are excluded.
-For reworded questions, local search ranks labels by shared words, giving
-more weight to uncommon words. It offers the top match for each field
-before alternatives. It can miss synonyms without shared words.
+labels, public subjects, qualifiers and field-specific references. Eligible
+matches may include scoped questions for this employer or job. Expired, disputed and confirmation-only answers are excluded.
+Sol proposes alternate search terms for reworded questions. Local ranking
+uses the label, subject and search terms, giving more weight to uncommon words.
+An explicit search can reach any eligible shared question, even when it
+shares no words with the new question. If ranking finds nothing, Sol can
+inspect eligible labels in pages. Search offers a candidate for each
+field before alternatives. A match can still be missed or misinterpreted.
 **Match fields** can send up to 20 eligible shared question labels.
 Check suggested matches before
 submission. Classification can include group labels and short help text.
-For supported source and work arrangement menus, Luna can map displayed
+For supported source and work arrangement menus, Sol can map displayed
 options to public categories. The saved choice stays local.
 
 ### Autofill
@@ -642,7 +669,7 @@ independent settings in effect.
   second address line or phone extension. Pending edits, invalid controls and other
   unanswered fields prevent automatic navigation. Review, ambiguous and
   submit controls require manual action.
-- Remember ordinary answers and supported site edits locally.
+- Save supported site edits and missing details locally, including job-specific personal answers.
 - Reuse matching saved answers that do not require confirmation.
 
 **Context for Sol answers** adds tone and emphasis to draft requests.
@@ -661,10 +688,14 @@ Job and answer tasks already started can finish in Background tasks. If no job i
 available, autofill uses your profile without job context.
 You can also choose a saved job or paste a description in **Job & resume**.
 
-The assistant skips your pending edits and starts with confirmed contact
-details while job materials are being prepared. It reads the form again after
-these writes, a history expansion or a resume upload. It checks saved answers
-and profile rules before handing unresolved career questions to Sol.
+The assistant skips pending edits. Each scan offers the operations that
+can make progress, such as answering questions, adding history rows,
+preparing and attaching a resume, or drafting and delivering a letter.
+When multiple operations are available, Sol selects one. The desktop checks
+its permissions and reads the page again after that operation. It handles
+verified contact details, saved answers and explicit rules locally. Within
+a question batch Sol can inspect remaining fields, retrieve evidence, apply
+answers and decide which questions still require the applicant.
 The assistant rechecks the page between menu choices and drafted answers.
 If a control disappears before a write starts, the assistant can reconsider
 its replacement once. Pausing during a batch leaves untouched controls eligible
@@ -674,21 +705,19 @@ editor. Switching input methods does not send the same letter twice. The assista
 waits for a fresh check before advancing and never submits the application.
 
 For a single, clearly identified application form on a supported board,
-the desktop can confirm the fill step without a Luna request. This requires
+the desktop can confirm the fill step locally for a single operation. This requires
 an editable contact field, a matching document observation and no sign-in,
 step navigation, pending upload or error cues. The app rechecks the form
 before starting. Once the contact field is filled, the same verified
 step can continue while the remaining controls only shrink. Field matching, menu recovery and job preparation remain
 available as needed.
 
-GPT-6 Luna Decisions handles other form stages, including whether to open
+Sol handles other form stages, including whether to open
 the application, continue as a guest, advance an eligible numbered step
 or stop for the applicant. Each decision can use one request with the platform,
 job title or verified link label, step indicators and eligible field labels
 and types. Step planning excludes form values, protected questions and credentials.
-Luna checks page stage and navigation intent separately. For a detected posting
-with a source URL, the evidence ranking request also checks that the extracted
-text describes a single role before Sol prepares materials.
+Sol checks page stage and navigation intent separately. Sol checks the extracted text for a single job during document preparation.
 The app narrows an approved step as it completes fields and uploads in the
 same document. Country and region selectors may reveal dependent fields.
 New questions and changes to the stage, job, login or final controls can
@@ -696,15 +725,22 @@ require another decision. The app rechecks live controls after each
 model request. Uncertain decisions pause the action. Without an unlocked
 key, local matching and supported navigation remain available. Model calls can incur charges.
 
-Sol can work on up to 20 ordinary questions together in up to seven model turns.
-It can read the job description, search saved questions and confirmed career facts, inspect the
+Sol interprets up to 20 questions together in one request. This step can
+include the redacted job description and up to 100 redacted confirmed
+career statements with role titles. It identifies relevant evidence for each question and names any
+applicable profile detail. Then Sol has up to seven turns to read the job
+description, search saved questions and confirmed career facts, inspect the
 remaining choices, write a batch and use the receipts to decide what to do next.
 For example, Sol can select a supported experience option and describe the
 work in a follow-up. It can request an existing professional detail by name.
 The desktop resolves its value locally, including a unique range for total
-years of experience. Contact values, saved answer values, site identifiers
-and source notes are excluded from the tools. Protected questions continue
-to require your input or an applicable rule you explicitly enabled.
+years of experience. A total cannot answer a question with additional
+conditions such as a cutoff date. Editing such an answer leaves the
+profile total unchanged. Sol can request a matching saved answer
+or leave the field for you. Contact values, saved answer values, site identifiers
+and source notes are excluded from the tools. Sol can only fill personal
+decisions from a verified matching applicant answer for the same job.
+Explicit automatic answer rules are evaluated separately on the device.
 Sol can get the meaning of a question or its evidence wrong. Review the text
 and choices before submitting.
 
@@ -723,9 +759,9 @@ counts the remaining fields among those considered, including optional
 and reviewed fields. Confirmed pasted letters count as text writes. Both
 rates exclude files. A local-only notice remains in details while the
 indicator continues to show remaining items and pause controls. Session
-totals are held in memory. Completed batches also show Luna requests, reported input
+totals are held in memory. Completed batches also show Sol requests, reported input
 tokens, cache reads and writes, estimated USD and cost per verified field.
-If any Luna call lacks a price or usage data, the cost is unavailable.
+If any Sol call lacks a price or usage data, the cost is unavailable.
 **Settings → AI usage** keeps the device-wide request history, including
 requests interrupted before a batch finished.
 
@@ -747,15 +783,15 @@ requests interrupted before a batch finished.
   Missing evidence never implies a negative answer. An unclassified
   Yes/No answer defaults to this application when saved automatically.
   **Match fields** sends redacted labels, groups, instructions, types, history
-  sections and eligible saved question labels to Luna. Values stay local.
-  Luna considers field meaning, available source types, history columns,
-  memory scope and review interval separately. Choices depend on whether
+  sections and eligible saved question labels to Sol. Values stay local.
+  Sol considers field meaning, available source types, history columns,
+  memory scope and review interval together. Choices depend on whether
   the profile contains details, current roles, dated roles and confirmed
   facts. Source selection cannot supply a value. The desktop resolves details,
   reads history and computes total experience locally. It never substitutes
   total tenure for experience with a particular technology. Only Sol drafts
   open career answers. Unknown facts remain questions for the applicant.
-  Under **Autofill details**, **Luna decisions** shows recent plans, matches
+  Under **Autofill details**, **Sol decisions** shows recent plans, matches
   and menu recovery choices, confidence and reasons for review. The app
   keeps this log in memory and excludes answers and search terms.
   Repeated fields with identical context can share a classification within
@@ -764,18 +800,17 @@ requests interrupted before a batch finished.
   Changed field metadata, menu choices or eligible saved questions invalidate
   reuse. Every write requires a fresh control and a local policy check.
 - **Suggest option** sends a skills menu label and matching accepted tags
-  from confirmed bullets to Luna. Sol can compare the matching skill names
-  before accepting or rejecting Luna's suggestion. Only a displayed option
+  from confirmed bullets to Sol. Sol can compare the matching skill names
+  before accepting or rejecting a suggested match. Only a displayed option
   with at least 90% confidence can be suggested.
   Contact menus are matched against local option labels and values.
 - **Draft answer** uses the selected job if available and reuses an answer
   for the same question, context and limit on that job. It sends new questions with the job
-  context and confirmed experience for ranking and writing. Review the
+  context and confirmed experience for drafting. Review the
   supporting bullets and edit the answer.
   The app checks citations and numeric tokens but cannot verify every claim.
 - Work history includes all jobs, even when the resume omits them. Confirmed
-  statements are prioritized per role using the job ranking, citations and
-  matched terms. Descriptions use whole statements that fit the field.
+  statements use the selected resume order and then job citations before the remaining history. Descriptions use whole statements that fit the field.
   The form can also use education, projects and relevant skills. Check the
   profile record selected for each row, especially on partially filled forms.
 - Autofill can add missing history entries where the site exposes one
@@ -786,7 +821,7 @@ requests interrupted before a batch finished.
 - **Fill field** writes only the reviewed value. The app checks the identity
   and current state of the field again before writing. Sites can save a
   value immediately on change. Review sensitive questions yourself. The
-  assistant excludes protected fields from ordinary AI matching and learning.
+  assistant excludes sensitive decisions from drafting and approximate matching.
   Detection is heuristic. Supported controls include labeled radio groups,
   affirmative checkboxes, month and year fields and searchable lists with
   a unique matching option. Verify that the website accepted each change.
@@ -803,12 +838,12 @@ differ if all other words agree in order. The full campus must still match
 one unique option and the site must confirm the selection.
 
 During AI-assisted autofill, an unresolved school, degree, employer or
-location menu can use one Luna decision. Local checks require the same
+location menu can use one Sol decision. Local checks require the same
 identifying words in order before offering a single possible equivalent.
 The decision receives the field family, result count, available actions and
 word patterns with numbered placeholders and a limited vocabulary of
 structural terms. Names, search strings, option identifiers and the raw
-answer stay local. Luna may accept the candidate, choose an available local
+answer stay local. Sol may accept the candidate, choose an available local
 search strategy, wait once or leave the field for review. A new search
 still requires a unique match to the original answer. Changed menu rows,
 uncertain results and failed verification require review. No recovery
@@ -1161,8 +1196,11 @@ Existing SQLite details take precedence on retry. Contact edits leave the
 resume evidence revision unchanged. Keep `career.sqlite` with your personal
 backups. Usage history and the encrypted API key are separate.
 
-The app creates the complete career schema (v12) and operations schema (v4)
-only in empty databases. It rejects other versions without rewriting data.
+The app creates the complete career schema (v14) and operations schema (v4)
+only in empty databases. **This version cannot open a v12 career database.**
+There is no migration or compatibility reader. Keep the original database
+and its backups intact. Use a separate, empty profile to try this build.
+The app rejects unsupported versions without rewriting data.
 Work, projects, education and certifications have explicit sections.
 Each highlight belongs to one job or project. Shared tags require a type.
 Saved resume settings must include all three application and answer preferences.
@@ -1280,12 +1318,20 @@ again. Sign-in follows a separate site-specific opt-in.
   share the same terms for reading and learning a rule.
 - [Assistant decisions](packages-agent/assistant/src/application) build
   public model inputs and plan application steps. [Field interpretation](packages-agent/assistant/src/application/interpret.ts)
-  applies confidence thresholds and selects candidates for independent review.
-  [Sol](packages-agent/assistant/src/application/solve.ts) can plan retention
-  through `plan_memory` or `finish_form`. [Memory search](packages-agent/assistant/src/application/memory.ts)
+  validates references to available records and applies confidence thresholds.
+  [Sol](packages-agent/assistant/src/application/solve.ts) calls
+  `interpret_form` once. Its decisions bind each field to a purpose, search
+  terms, evidence, detail key and retention plan. The writing loop can use
+  a subset of the approved evidence after retrieval. It cannot expand
+  its permissions. [Memory search](packages-agent/assistant/src/application/memory.ts)
   provides field-specific references through `search_memory` and metadata
-  through `inspect_memory`. Only a local lookup can resolve the reference
-  to a value for `apply_answers`.
+  through `inspect_memory`. [Application policy](packages-career/application/src/policy.ts)
+  authorizes explicit edits, automatic writes, rules, memory, history
+  expansion, document delivery and navigation. The executor supplies fresh
+  observations and checks the result. Only Sol can request a job-bound
+  personal answer through a reference. Sol can propose retention of a future
+  applicant edit. The local store requires trusted input, preserves conflicts
+  for review and accepts deletion only through a user action.
 - [Desktop application actions](apps/desktop/src/main/application) recheck
   the live field, write answers and commit verified changes. A verified
   reuse links the field to the saved answer ID and version for later edits.
@@ -1392,12 +1438,10 @@ application tools bind answers to live empty controls and accept citations
 only for evidence returned in this session. The desktop checks the current
 step, profile revision, policy and control identity before dispatch. No tool
 accepts selectors, executable content, navigation targets or submission. The Resume
-Agent receives the detected or reviewed job description or a question label and uses confirmed evidence. It validates
-citations and assembles work and project sections locally from up to eight
-original bullets with Auto, five with a one-page limit or twelve with a
-two-page limit. These caps guide selection. Actual page count depends on the
-text and layout. It has no page or profile editing tools. Job preparation and
-job-specific answers can run from captured inputs without a live page.
+Agent uses read-only evidence, writing feedback and a local renderer.
+Only the latest draft accepted after rendering and independent review may
+finish the document loop. The agent has no page or profile editing tools.
+Job preparation and job-specific answers can run from captured inputs without a live page.
 A profile revision change invalidates pending work based on older evidence.
 
 All four agents use the shared sequential Pi Agent Core loop. Each loop
@@ -1408,22 +1452,24 @@ handle standard fields, profile checks, citations and resume formatting.
 
 | Action                                                  | Maximum OpenAI requests per action                                                  |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Decide an autofill step                                 | 0 for a locally confirmed or reused step, otherwise up to 1 Luna decision request   |
-| Complete up to 20 ordinary application questions | Up to 7 Sol turns, including the final answer batch |
-| Match up to 8 fields                                    | 1 Luna classification, 1 optional Luna comparison and up to 2 Sol turns             |
-| Classify up to 8 eligible Workday questionnaire prompts | 1 Luna decision request |
-| Check job conditions for up to 8 supported questions    | 1 Luna decision request, 1 optional city lookup and 1 optional Luna rule comparison |
-| Suggest an option                                       | 1 Luna classification and up to 2 Sol turns                                         |
-| Recover an unresolved autofill menu                      | 1 Luna decision per field, up to 3 recovery requests per write batch                |
-| Prepare automatically, analyze a job or draft an answer | 1 Luna ranking and 3 Sol turns                                                      |
+| Decide an autofill step                                 | 0 for a locally confirmed or reused step, otherwise up to 1 Sol decision request   |
+| Complete up to 20 ordinary application questions | 1 Sol interpretation and up to 7 Sol turns, including the final answer batch |
+| Match up to 8 fields                                    | 1 Sol interpretation             |
+| Classify up to 8 eligible Workday questionnaire prompts | 1 Sol decision request |
+| Check job conditions for up to 8 supported questions    | 1 Sol decision request, 1 optional city lookup and 1 optional Sol rule comparison |
+| Suggest an option                                       | 1 Sol classification and up to 2 Sol turns                                         |
+| Recover an unresolved autofill menu                      | 1 Sol decision per field, up to 3 recovery requests per write batch                |
+| Identify dedicated letter controls | 1 Sol classification for new public controls |
+| Prepare a job or write a cover letter | 10 Sol turns including finish, with at most 9 independent document reviews |
+| Draft an ordinary answer | 3 Sol turns |
 | Suggest shorter resume content                          | 1 Sol turn                                                                          |
 | Profile chat message                                    | 3 Sol turns                                                                         |
 | Check selected profile bullets                          | 3 Sol turns                                                                         |
 | Explore folder                                          | 12 Sol turns                                                                        |
 | Import one resume                                       | 1 direct extraction request                                                         |
 
-Each model request has a one-minute timeout. Tasks other than folder discovery
-have a two-minute deadline. Ranking or classification and subsequent turns
+Each model request has a one-minute timeout. Document writing has a four-minute deadline. Other tasks except folder discovery
+have a two-minute deadline. Classification and subsequent turns
 share a task ID. AI usage counts each request separately.
 
 In folder discovery the model can repeat directory listings, filename searches
@@ -1476,12 +1522,22 @@ The browser, career and UI packages ship with the desktop version.
   fragment. Provide `OPENAI_API_KEY` through the test environment. Without
   it the check exits before launching Electron. It never opens the desktop
   key store. The check times out after three minutes. Each run can make up
-  to two paid Luna requests for step planning and field matching. It opens a
+  to two paid Sol requests for step planning and field matching. It opens a
   fresh in-memory browser session and sends eligible public form metadata. It reads no
   applicant profile, fills no fields, uploads no files and never submits.
   Check the reported plan, mappings and confidence against the live labels.
   This checks one group of up to eight eligible fields. It cannot measure
   site acceptance, document upload or end-to-end fill accuracy.
+- From `apps/desktop`, run `node scripts/test-ai.ts --evaluate` with
+  `OPENAI_API_KEY` or explicitly set `LIVE_KEY=development`. The
+  [memory evaluation](apps/desktop/scripts/evaluate-memory.ts) runs Sol
+  against three offline forms using Lever, Greenhouse and generic markup
+  in English, Chinese and Spanish. No board receives a request. The test
+  checks shared preferences, a job-specific paraphrase, missing evidence
+  and changed conditions. It measures completion on supported questions,
+  incorrect writes across all controls, forms requesting applicant input,
+  request count and estimated cost. Allow up to 24 paid requests. Use it
+  outside CI. The synthetic cases do not establish live site coverage.
 - `make test-application FORM_URL='<public application URL>'` **writes fictional
   answers and uploads documents to a live site**. Run only with permission.
   Use a direct Lever `/apply` or Ashby `/application` URL with a job UUID. Recognized tracking parameters are allowed.

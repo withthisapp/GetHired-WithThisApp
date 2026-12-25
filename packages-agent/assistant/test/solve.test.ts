@@ -7,10 +7,45 @@
 
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { automaticMemory, fieldPolicy, answerCondition, type Field } from "@get-hired/career-application";
-import type { SavedAnswer } from "@get-hired/career-profile/answers";
+import {
+    automaticMemory,
+    contextKind,
+    fieldPolicy,
+    answerCondition,
+    memoryTarget,
+    type Field,
+} from "@get-hired/career-application";
+import type { ApplicationFact } from "@get-hired/career-profile/answers";
 import { applicationMemory } from "../src/application/memory.ts";
 import { formSession } from "../src/application/solve.ts";
+import { literalMeaning, memoryVersion } from "@get-hired/career-profile/answers";
+const origin = {
+    source: "site" as const,
+    meaning: literalMeaning("Question"),
+    lifetime: "always" as const,
+    updated: 1,
+};
+
+function intent(
+    field: number,
+    purpose: "experience" | "narrative" | "detail" | "fact" | "applicant",
+    evidence: number[] = [],
+) {
+    return {
+        field,
+        purpose,
+        evidence,
+        subject: "Question",
+        context: "general" as const,
+        expiresOnAnswerDate: false,
+        qualifiers: [],
+        equivalent: [],
+        queries: [],
+        detail: purpose === "detail" ? "yearsExperience" : "",
+        remember: "job" as const,
+        lifetime: "90" as const,
+    };
+}
 
 const choice: Field = {
     id: "q",
@@ -73,6 +108,7 @@ test("Sol can only use disclosed evidence on live fields and cannot replay an un
                 return false;
             },
         },
+        [intent(0, "experience", [0])],
     );
     assert.deepEqual(
         session.fields.map((f) => f.id),
@@ -99,11 +135,12 @@ test("Sol can only use disclosed evidence on live fields and cannot replay an un
 
 test("a local range must be unique and the model cannot override its stored value", async () => {
     const writes: string[] = [];
-    const fields = ["a", "b"].map((id, i) => ({
+    const fields = ["a", "b", "c"].map((id, i) => ({
         ...choice,
         id,
         label: "Total professional experience",
-        options: ["1-3 years", i ? "3-5 years" : "4-5 years"].map((text) => ({ text, value: text })),
+        ...(i === 2 && { help: "Only count full-time roles after graduation." }),
+        options: ["1-3 years", i === 1 ? "3-5 years" : "4-5 years"].map((text) => ({ text, value: text })),
     }));
     const session = formSession(
         { key: "", signal: new AbortController().signal, record() {} },
@@ -122,9 +159,10 @@ test("a local range must be unique and the model cannot override its stored valu
                 return true;
             },
         },
+        [0, 1, 2].map((field) => intent(field, "detail")),
     );
     await session.apply({
-        answers: [0, 1].map((field) => ({
+        answers: [0, 1, 2].map((field) => ({
             field,
             source: "detail",
             detail: "yearsExperience",
@@ -139,6 +177,7 @@ test("a follow-up must respect the live selection even after a successful Yes wr
     const follow: Field = {
         id: "why",
         label: "If so, describe your experience",
+        prerequisite: { question: choice.label, affirmative: false },
         kind: "textarea",
         options: [],
         autocomplete: "",
@@ -163,6 +202,7 @@ test("a follow-up must respect the live selection even after a successful Yes wr
                 return true;
             },
         },
+        [intent(0, "experience", [0]), intent(1, "narrative", [0])],
     );
     session.search("");
     const detail = {
@@ -183,10 +223,11 @@ test("a follow-up must respect the live selection even after a successful Yes wr
 
 test("memory grants hide values and respect live overrides, disabled reuse and replacement", () => {
     const f: Field = { id: "school", kind: "text", label: "Name of institution", options: [], autocomplete: "" };
-    const entry: SavedAnswer = {
+    const entry: ApplicationFact = {
         id: "private-id",
         question: f.label,
         answer: "Private University",
+        ...origin,
         review: false,
         updated: 1,
     };
@@ -223,10 +264,11 @@ test("Sol retention cannot bypass a prerequisite, a job boundary or an existing 
     const pending = { ...f, prerequisite: { question: choice.label, affirmative: false } };
     assert.equal(automaticMemory(pending, fieldPolicy(pending), "Example", job), undefined);
     assert.equal(automaticMemory(f, fieldPolicy(f), "Example", job), "job");
-    const entry: SavedAnswer = {
+    const entry: ApplicationFact = {
         id: "answer",
         question: f.label,
         answer: "Example",
+        ...origin,
         review: false,
         jobId: job.id,
         condition: answerCondition(f, job, true),
@@ -235,6 +277,9 @@ test("Sol retention cannot bypass a prerequisite, a job boundary or an existing 
     const load = (id: string) => applicationMemory([pending], { job: { ...job, id }, read: () => [entry], plan() {} });
     const memory = load(job.id);
     const handle = memory.search(query).results[0]!.handle;
+    const inspected = memory.inspect(handle);
+    assert.ok("conditional" in inspected);
+    assert.equal(inspected.conditional, true);
     assert.equal(memory.resolve(pending, handle), undefined);
     assert.equal(memory.resolve(f, handle), "Example");
     assert.equal(
@@ -252,7 +297,13 @@ test("Sol retention cannot bypass a prerequisite, a job boundary or an existing 
 
 test("a paraphrased memory can only use a returned shared answer with compatible units", () => {
     const f: Field = { id: "n", label: "Notice period in days?", kind: "number", autocomplete: "", options: [] };
-    const entry: SavedAnswer = { id: "n1", question: "How many weeks of notice?", answer: "2", review: false };
+    const entry: ApplicationFact = {
+        id: "n1",
+        question: "How many weeks of notice?",
+        answer: "2",
+        ...origin,
+        review: false,
+    };
     const memory = applicationMemory([f], {
         job: { id: "job", employer: "Example" },
         read: () => [
@@ -274,15 +325,16 @@ test("search shares the first page across questions and keeps unrelated fields o
         "What is your favorite editor?",
         "Name of institution",
     ].map((label, i) => ({ id: String(i), kind: "text", label, options: [], autocomplete: "" }));
-    const entries: SavedAnswer[] = Array.from({ length: 40 }, (_, i) => ({
+    const entries: ApplicationFact[] = Array.from({ length: 40 }, (_, i) => ({
         id: String(i),
         question: "Programming course " + i,
         answer: "Other",
+        ...origin,
         review: false,
     }));
     entries.push(
-        { id: "a", question: "Preferred programming language", answer: "Python", review: false, updated: 1 },
-        { id: "b", question: "Preferred editor", answer: "Vim", review: false, updated: 2 },
+        { id: "a", question: "Preferred programming language", answer: "Python", ...origin, review: false, updated: 1 },
+        { id: "b", question: "Preferred editor", answer: "Vim", ...origin, review: false, updated: 2 },
     );
     let reads = 0;
     const origins: string[] = [];
@@ -302,8 +354,8 @@ test("search shares the first page across questions and keeps unrelated fields o
                     reads++;
                     return entries;
                 },
-                reused(_, origin) {
-                    origins.push(origin.version);
+                reused(_, reference) {
+                    origins.push(reference.version);
                 },
             },
             async inspect() {
@@ -313,6 +365,7 @@ test("search shares the first page across questions and keeps unrelated fields o
                 return value === "Python";
             },
         },
+        fields.map((_, field) => intent(field, "fact")),
     );
     fields.forEach((f, i) => session.describe(f, i));
     const { results } = session.memory.search({ fields: [], term: "", offset: 0 });
@@ -329,4 +382,238 @@ test("search shares the first page across questions and keeps unrelated fields o
             .map(({ field, handle }) => ({ field, source: "memory", detail: handle, evidence: [], value: "" })),
     });
     assert.deepEqual(origins, ["a:1"]);
+});
+
+test("applicant-only fields accept an exact user answer through Sol, never evidence or a different question", async () => {
+    const job = { id: "posting", employer: "Example", location: "Toronto" };
+    const field: Field = {
+        ...choice,
+        label: "Are you authorized to work in Canada?",
+        retention: { scope: "job", lifetime: "90" },
+    };
+    const target = memoryTarget(field, [], "job", job.id, job)!;
+    const record: ApplicationFact = {
+        id: "answer",
+        question: field.label,
+        jobId: job.id,
+        answer: "No",
+        ...origin,
+        review: target.review,
+        condition: target.condition,
+        updated: Date.now(),
+        lifetime: "90",
+    };
+    let records = [record];
+    const memory = { job, read: () => records, plan() {} };
+    const writes: string[] = [];
+    const session = formSession(
+        { key: "", signal: new AbortController().signal, record() {} },
+        {
+            fields: [field, { ...field, id: "signature", label: "I certify the above" }],
+            order: [field.id],
+            profile,
+            job: undefined,
+            details: {},
+            context: "",
+            memory,
+            async inspect() {
+                return [field];
+            },
+            async write(_f, value) {
+                writes.push(value);
+                return true;
+            },
+        },
+        [intent(0, "applicant")],
+    );
+    assert.deepEqual(
+        session.fields.map((f) => f.id),
+        [field.id],
+    );
+    session.search("");
+    const guess = { field: 0, source: "experience" as const, detail: "", value: "Yes", evidence: [0] };
+    await session.apply({ answers: [guess] });
+    assert.deepEqual(writes, []);
+    const query = { term: "", offset: 0, fields: [] };
+    const hit = session.memory.search(query).results[0]!;
+    assert.ok(hit.exact);
+    assert.equal(hit.scope, "job");
+    const inspected = session.memory.inspect(hit.handle);
+    assert.ok("conditional" in inspected);
+    assert.equal(inspected.conditional, false);
+    assert.equal(inspected.exactOption, true);
+    assert.equal(hit.conditional, inspected.conditional);
+    assert.equal(fieldPolicy(field).canBatch("No", record, undefined, true), false);
+    assert.equal(session.memory.resolve({ ...field, help: "Only for permanent residents" }, hit.handle), undefined);
+    assert.equal(session.memory.resolve({ ...field, options: field.options.slice(1) }, hit.handle), undefined);
+    assert.equal(applicationMemory([field], { ...memory, job: { ...job, id: "other" } }).available, false);
+    records = [{ ...record, review: true, condition: "" }];
+    assert.equal(session.memory.resolve(field, hit.handle), undefined);
+    assert.equal(applicationMemory([field], memory).available, false);
+    records = [];
+    assert.equal(session.memory.resolve(field, hit.handle), undefined);
+    records = [record];
+    await session.apply({ answers: [{ ...guess, source: "memory", detail: hit.handle }] });
+    assert.deepEqual(writes, ["No"]);
+    assert.deepEqual(session.receipt.reused, [field.id]);
+});
+
+test("neither spelling of an attendance commitment accepts a professional achievement", async () => {
+    const fields = ["3", "three"].map((days, i) => ({
+        ...choice,
+        id: String(i),
+        label: "Are you able to work in a hybrid role and come into a NYC office " + days + " days a week?",
+    }));
+    const calls: string[] = [];
+    const session = formSession(
+        { key: "", signal: new AbortController().signal, record() {} },
+        {
+            fields,
+            order: fields.map((f) => f.id),
+            profile,
+            job: undefined,
+            details: {},
+            context: "",
+            memory: { job: { id: "q", employer: "Example" }, read: () => [], plan() {} },
+            async inspect() {
+                return fields;
+            },
+            async write(f) {
+                calls.push(f.id);
+                return true;
+            },
+        },
+        fields.map((_, i) => intent(i, "experience", [0])),
+    );
+    assert.equal(session.fields.length, 2);
+    session.search("");
+    await session.apply({
+        answers: fields.map((_, field) => ({
+            field,
+            source: "experience" as const,
+            detail: "",
+            value: "Yes",
+            evidence: [0],
+        })),
+    });
+    assert.deepEqual(calls, []);
+    assert.ok(fields.every((f) => !fieldPolicy(f).canBatch("Yes")));
+    assert.deepEqual(fields.map(contextKind), ["office", "office"]);
+});
+
+test("a meaning-based query can reach an eligible fact without shared words", () => {
+    const field: Field = { id: "edu", label: "University attended", kind: "text", options: [], autocomplete: "" };
+    const item: ApplicationFact = {
+        id: "one",
+        question: "Which school did you attend?",
+        answer: "Example University",
+        ...origin,
+        review: false,
+    };
+    const memory = applicationMemory([field], {
+        job: undefined,
+        read: () => [item, { ...item, id: "two", company: "another" }],
+        plan() {},
+    });
+    const page = memory.search({ fields: [0], term: "", offset: 0 });
+    assert.deepEqual(page.results, []);
+    assert.deepEqual(page.otherQuestions, [item.question]);
+    assert.equal(memory.resolve(field, "m0-0"), undefined);
+    const hits = memory.search({ fields: [0], term: "school", offset: 0 }).results;
+    assert.equal(hits.length, 1);
+    assert.doesNotMatch(JSON.stringify(hits), /Example University/);
+    assert.equal(memory.resolve(field, hits[0]!.handle), item.answer);
+});
+
+test("a writer cannot borrow another field's evidence or reuse authority on a changed question", async () => {
+    const fields = [
+        choice,
+        { ...choice, id: "different", label: "Have you managed a clinic?" },
+        { ...choice, id: "changed" },
+        { ...choice, id: "unknown", label: "Can you be present at our daily briefing?" },
+    ];
+    const writes: string[] = [];
+    const session = formSession(
+        { key: "", signal: new AbortController().signal, record() {} },
+        {
+            fields,
+            order: fields.map((f) => f.id),
+            profile,
+            details: {},
+            job: undefined,
+            context: "",
+            memory: { job: { id: "job", employer: "Example" }, read: () => [], plan() {} },
+            async inspect() {
+                return fields.map((f) => (f.id === "changed" ? { ...f, help: "Only healthcare software" } : f));
+            },
+            async write(f) {
+                writes.push(f.id);
+                return true;
+            },
+        },
+        [intent(0, "experience", [0]), intent(1, "experience"), intent(2, "experience", [0]), intent(3, "applicant")],
+    );
+    session.search("");
+    await session.apply({
+        answers: fields.map((_, field) => ({
+            field,
+            source: "experience" as const,
+            detail: "",
+            value: "Yes",
+            evidence: [0],
+        })),
+    });
+    assert.deepEqual(writes, ["q"]);
+    assert.deepEqual(session.receipt.missing, ["changed"]);
+});
+
+test("a scoped paraphrase requires the selected version, the same job and unchanged conditions", () => {
+    const job = { id: "one", employer: "Example", location: "Toronto" };
+    const meaning: ApplicationFact["meaning"] = {
+        purpose: "applicant",
+        subject: "Office schedule",
+        queries: ["attendance"],
+        context: "location",
+        expiresOnAnswerDate: false,
+        qualifiers: [{ name: "days per week", value: "3" }],
+    };
+    const first: Field = {
+        ...choice,
+        label: "Can you come into the office 3 days a week?",
+        meaning,
+        retention: { scope: "job", lifetime: "90" },
+    };
+    const target = memoryTarget(first, [], "job", job.id, job)!;
+    const item: ApplicationFact = {
+        id: "stored",
+        meaning,
+        source: "site",
+        answer: "Yes",
+        review: false,
+        jobId: job.id,
+        question: first.label,
+        updated: Date.now(),
+        lifetime: "90",
+        condition: target.condition,
+    };
+    const current: Field = { ...first, id: "new", label: "每周到办公室三天可以吗？" };
+    const version = memoryVersion(item);
+    const find = (f: Field, approved: string, binding = job) => {
+        const memory = applicationMemory(
+            [f],
+            { job: binding, read: () => [item], plan() {} },
+            new Map([[f.id, approved]]),
+        );
+        const hit = memory.search({ fields: [], term: "", offset: 0 }).results[0];
+        return hit && memory.resolve(f, hit.handle);
+    };
+    assert.equal(find(current, version), "Yes");
+    assert.equal(find(current, ""), undefined);
+    assert.equal(find(current, version, { ...job, id: "second" }), undefined);
+    assert.equal(find(current, version, { ...job, location: "Vancouver" }), undefined);
+    assert.equal(
+        find({ ...current, meaning: { ...meaning, qualifiers: [{ name: "days per week", value: "5" }] } }, version),
+        undefined,
+    );
+    assert.equal(find({ ...current, options: current.options.slice().reverse() }, version), undefined);
 });

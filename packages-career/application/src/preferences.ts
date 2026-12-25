@@ -67,6 +67,7 @@ export function preference(
     | {
           value: string;
           country?: string;
+          promptOnly?: true;
           reason: string;
           issue?: string | undefined;
           skip?: boolean;
@@ -109,7 +110,7 @@ export function preference(
         const { row, issue } = countryRecord(details, country, employer);
         const reason = country + " · Work authorization";
         if (!row || issue || !row.auto) {
-            return { country, reason, issue, value: "" };
+            return { country, reason, issue, value: "", ...(!row && !issue && { promptOnly: true as const }) };
         }
         const now = /\b(now|currently|today|presently)\b/i.test(text);
         const later = /future|later|eventually/i.test(text);

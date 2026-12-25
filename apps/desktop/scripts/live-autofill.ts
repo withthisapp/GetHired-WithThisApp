@@ -69,6 +69,7 @@ async function check() {
     const plan = await planApplication(
         client,
         flowInput("fill_fields", {
+            tools: ["questions"],
             platform: scan.platform,
             fields,
             job: !!posting,

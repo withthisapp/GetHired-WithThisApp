@@ -286,7 +286,9 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
     }
 
     // A successful option click may leave only the display text on a simple
-    // combobox. That evidence belongs to this node and this step only.
+    // combobox. Bind readback to the same node, posting and logical step.
+    // A transient error heading invalidates pending actions, not a verified
+    // selection which has not changed. Never transfer it to a replacement.
     type Receipt = { ids: ControlRuntime["ids"]; step: string; label: string; value: string; text: string };
     const world = runtime.world as typeof runtime.world & { menuSelections?: WeakMap<Element, Receipt> };
     function remember(element: Control, label: string) {
@@ -296,7 +298,7 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
         const receipts = (world.menuSelections ??= new WeakMap());
         const entry = {
             ids: runtime.ids,
-            step: runtime.identityStep,
+            step: runtime.step,
             label: runtime.labelOf(element),
             value: element.value,
             text: label,
@@ -403,7 +405,7 @@ export function createMenus(runtime: ControlRuntime, adapters: ReturnType<typeof
             element.value &&
             receipt.value === element.value &&
             receipt.ids === runtime.ids &&
-            receipt.step === runtime.identityStep &&
+            receipt.step === runtime.step &&
             receipt.label === runtime.labelOf(element)
         ) {
             return [receipt.text];

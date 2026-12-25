@@ -7,8 +7,8 @@
 
 import type { TaskInfo, TaskState } from "@get-hired/browser-core";
 import { AssistantError } from "@get-hired/agent-assistant/service";
-import { addLunaUsage, type LunaCall, type LunaUsage, type UsageEvent } from "@get-hired/agent-settings";
-import { lunaUsage } from "@get-hired/agent-settings/usage";
+import { addModelUsage, type ModelCall, type ModelUsage, type UsageEvent } from "@get-hired/agent-settings";
+import { modelUsage } from "@get-hired/agent-settings/usage";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -25,7 +25,7 @@ export type Ticket = {
     beforeRequest: (signal: AbortSignal) => Promise<void>;
     rateLimited: (retryAfter: string | null) => void;
 };
-type Measurement = { requests: number; luna?: LunaUsage; calls?: LunaCall[] };
+type Measurement = { requests: number; usage?: ModelUsage; calls?: ModelCall[] };
 interface Pending {
     info: TaskInfo;
     measurement: Measurement | undefined;
@@ -34,7 +34,13 @@ interface Pending {
     start: () => Promise<void>;
 }
 
-export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused = false, history: TaskInfo[] = []) {
+export function createPool(
+    changed: (item?: TaskInfo) => void,
+    limit = 3,
+    paused = false,
+    history: TaskInfo[] = [],
+    beforeModelRequest?: () => void,
+) {
     const pending = new Map<string, Pending>();
     const measured = new AsyncLocalStorage<Measurement>();
     let focused: string | undefined;
@@ -87,6 +93,7 @@ export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused
             await delay(blockedUntil - Date.now(), undefined, { signal });
         }
         signal.throwIfAborted();
+        beforeModelRequest?.();
     }
     function run<T>(options: Options, execute: (ticket: Ticket) => Promise<T>): Promise<T> {
         const controller = options.controller ?? new AbortController();
@@ -205,18 +212,16 @@ export function createPool(changed: (item?: TaskInfo) => void, limit = 3, paused
                 const { measurement } = task;
                 if (measurement) {
                     measurement.requests++;
-                    const usage = lunaUsage(event);
-                    if (usage) {
-                        measurement.luna = addLunaUsage(measurement.luna, usage);
-                        // Keep the request's own array until this IPC operation
-                        // settles, including any subsequent local policy checks.
-                        (measurement.calls ??= []).push({
-                            feature: event.feature,
-                            outcome: event.outcome,
-                            usage,
-                            decisions: event.decisions ?? [],
-                        });
-                    }
+                    const usage = modelUsage(event);
+                    measurement.usage = addModelUsage(measurement.usage, usage);
+                    // Keep the request's own array until this IPC operation
+                    // settles, including any subsequent local policy checks.
+                    (measurement.calls ??= []).push({
+                        feature: event.feature,
+                        outcome: event.outcome,
+                        usage,
+                        decisions: event.decisions ?? [],
+                    });
                 }
                 changed(task.info);
             }

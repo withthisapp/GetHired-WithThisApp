@@ -6,37 +6,22 @@
  */
 
 import type { WebContents } from "electron";
-import { localMapping, privacy, type Field } from "@get-hired/career-application";
+import { authorize, localMapping, privacy, type Field } from "@get-hired/career-application";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { UsageEvent } from "@get-hired/agent-settings";
 import { redact, type FlowPlan, type Request, type Result } from "@get-hired/agent-assistant";
-import { fillPlan, flowInput, planApplication, AssistantError, stale } from "@get-hired/agent-assistant/service";
+import { sourceChannel, type createInspection } from "./inspection.ts";
+import {
+    fillPlan,
+    flowInput,
+    planApplication,
+    AssistantError,
+    stale,
+} from "@get-hired/agent-assistant/service";
 import type { Preparation } from "../preparation.ts";
 import type { Pool } from "../pool.ts";
 import { applicationSite, identify } from "../postings.ts";
 import { inspectPage } from "../page.ts";
-
-export function sourceChannel(url: string, referrer = "") {
-    const params = new URL(url).searchParams;
-    const origins = [
-        referrer,
-        ...["utm_source", "source", "ref", "lever-source", "gh_src"].map((k) => params.get(k) ?? ""),
-    ];
-    return origins
-        .map((s) => {
-            if (/^(?:[\w-]+\.)*linkedin(?:\.com)?$/i.test(s)) {
-                return "LinkedIn";
-            }
-            if (/^(?:[\w-]+\.)*indeed(?:\.com)?$/i.test(s)) {
-                return "Indeed";
-            }
-            if (/^(?:[\w-]+\.)*github(?:\.com)?$/i.test(s)) {
-                return "GitHub";
-            }
-            return undefined;
-        })
-        .find(Boolean);
-}
 
 type Navigation = Extract<Request, { action: "open" | "plan" | "next" }>;
 type Approval = { plan: FlowPlan; allowed: Set<string> };
@@ -86,7 +71,7 @@ export function createNavigation(
     preparation: Preparation,
     key: () => Promise<string | undefined>,
     record: (event: UsageEvent) => void,
-    sources: WeakMap<WebContents, { url: string; source: string }>,
+    { sources, fieldState }: ReturnType<typeof createInspection>,
 ) {
     const guestLinks = new WeakMap<WebContents, { jobId: string; url: string }>();
     const plans = new WeakMap<WebContents, { document: string; cache: Map<string, Approval> }>();
@@ -101,18 +86,19 @@ export function createNavigation(
         const url = page.getURL();
         const host = new URL(url).hostname;
         const client = { signal: controller.signal, record, check };
+        const apiKey = await key();
+        check();
         async function decide(
             input: ReturnType<typeof flowInput>,
             scope: string,
             fields: Field[] = [],
             editableDocument?: string,
         ): Promise<FlowPlan> {
-            const apiKey = await key();
-            check();
             if (!apiKey) {
                 return {
                     kind: "plan",
                     action: input.candidate,
+                    tool: input.tools[0],
                     prepare: false,
                     answer: false,
                     attach: input.upload,
@@ -138,6 +124,7 @@ export function createNavigation(
             const proof = cache.get(fingerprint);
             if (
                 input.candidate === "fill_fields" &&
+                input.tools.length === 1 &&
                 editableDocument === document &&
                 kind === "application" &&
                 !snapshot.frame &&
@@ -159,6 +146,7 @@ export function createNavigation(
             }
             if (
                 cached &&
+                input.tools.length <= 1 &&
                 (!input.canAnswer || cached.plan.answer) &&
                 (!input.upload || cached.plan.attach) &&
                 current.every((control) => cached.allowed.has(control))
@@ -215,7 +203,12 @@ export function createNavigation(
             check();
             if (
                 fresh?.document !== link.document ||
-                fresh?.url !== link.url ||
+                !authorize({
+                    action: link.manual ? "continue_as_guest" : "open_application",
+                    approved: plan.action,
+                    expected: link.url,
+                    live: fresh?.url,
+                }) ||
                 fresh?.label !== link.label ||
                 fresh.posting?.description !== link.posting?.description
             ) {
@@ -255,6 +248,7 @@ export function createNavigation(
             return rescan();
         }
         const input = flowInput(next ? "next_step" : "fill_fields", {
+            tools: next ? [] : request.tools,
             platform: scan.platform,
             progress: scan.progress,
             nextLabel: next ? scan.nextLabel : undefined,
@@ -275,8 +269,14 @@ export function createNavigation(
         check();
         if (next) {
             if (
-                plan.action !== "next_step" ||
-                !canAdvance(store.preferences()) ||
+                !authorize({
+                    action: "next_step",
+                    approved: plan.action,
+                    enabled: canAdvance(store.preferences()),
+                    final: !!scan.final,
+                    expected: request.id,
+                    live: scan.next,
+                }) ||
                 !(await inspectPage(page, request))
             ) {
                 throw new AssistantError("Review this step and continue manually.");

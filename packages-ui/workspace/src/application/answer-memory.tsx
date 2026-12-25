@@ -10,7 +10,7 @@ import {
     lifetimes,
     type Lifetime,
     type memoryIssue,
-    type SavedAnswer,
+    type ApplicationFact,
 } from "@get-hired/career-profile/answers";
 import { applicationFields as contacts } from "@get-hired/career-profile";
 import type { Remember } from "@get-hired/career-application";
@@ -22,7 +22,7 @@ export function PreviousAnswer({
     policy,
     issue,
 }: {
-    saved: SavedAnswer;
+    saved: ApplicationFact;
     policy: ReviewedField["policy"];
     issue: ReturnType<typeof memoryIssue>;
 }) {

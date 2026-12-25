@@ -11,6 +11,8 @@ import type { CareerProfile } from "@get-hired/career-profile";
 import { memoryIssue } from "@get-hired/career-profile/answers";
 import {
     type Application,
+    authorize,
+    privacy,
     contextKind,
     profileSuggestion,
     answerCondition,
@@ -24,6 +26,13 @@ import {
     suggestField,
     type Field,
 } from "../src/index.ts";
+import { literalMeaning } from "@get-hired/career-profile/answers";
+const origin = {
+    source: "site" as const,
+    meaning: literalMeaning("Question"),
+    lifetime: "always" as const,
+    updated: 1,
+};
 const field: Field = { id: "test", label: "Preferred contact number", kind: "text", autocomplete: "", options: [] };
 const role = { title: "Engineer", organization: "Example", start: "", end: "" };
 const fact = {
@@ -45,7 +54,7 @@ const profile: CareerProfile = {
 };
 
 test("automatic reuse requires an exact ordinary answer and respects edits and confirmation", () => {
-    const saved = { id: "id", question: "Notice period?", answer: "Two weeks", review: false };
+    const saved = { id: "id", question: "Notice period?", answer: "Two weeks", ...origin, review: false };
     const policy = fieldPolicy({ ...field, label: "Notice period *" });
     assert.equal(policy.canBatch(saved.answer, saved), false);
     assert.equal(policy.canBatch(saved.answer, saved, undefined, true), true);
@@ -72,15 +81,19 @@ test("history dates use the requested month format and never invent an end date"
 
 test("automatic memory prefers reusable answers without broadening restricted or existing scopes", () => {
     const job = { id: "job", employer: "Example", location: "New York" };
-    const decide = (label: string, match?: Parameters<typeof fieldPolicy>[1], context = job) => {
-        const input = { ...field, label };
+    const decide = (label: string, match?: Parameters<typeof fieldPolicy>[1], context = job, location = false) => {
+        const input = {
+            ...field,
+            label,
+            ...(location && { meaning: { ...literalMeaning(label), context: "location" as const } }),
+        };
         return automaticMemory(input, fieldPolicy(input, match), "Example", context);
     };
     assert.equal(decide("LinkedIn URL"), "linkedIn");
-    assert.equal(decide("Notice period in days?", "ask"), "shared");
+    assert.equal(decide("Notice period in days?", "ask"), "job");
     assert.equal(decide("Number of implementations?", "fact"), "shared");
-    assert.equal(decide("Can you commute to our office?", "companyPreference"), "company");
-    assert.equal(decide("Can you commute to our office?", "companyPreference", { ...job, location: "" }), "job");
+    assert.equal(decide("Can you commute to our office?", undefined, job, true), "company");
+    assert.equal(decide("Can you commute to our office?", undefined, { ...job, location: "" }, true), "job");
     assert.equal(decide("Why this role?", "question"), "job");
     assert.equal(decide("How did you hear about us?"), "job");
     for (const name of ["Salary", "Are you authorized to work?", "Gender", "I agree to the terms", "Access code"]) {
@@ -92,6 +105,7 @@ test("automatic memory prefers reusable answers without broadening restricted or
             id: "saved",
             question: input.label,
             answer: "1 week",
+            ...origin,
             review: false,
             jobId: job.id,
         }),
@@ -103,9 +117,14 @@ test("automatic memory prefers reusable answers without broadening restricted or
 
 test("scoped memories prefer the current job and never generalize location or schedule", () => {
     const job = { employer: "Example", location: "New York" };
-    const input = { ...field, label: "Can you commute to our office?", help: "Three days per week" };
+    const input = {
+        ...field,
+        label: "Can you commute to our office?",
+        help: "Three days per week",
+        meaning: { ...literalMeaning("Commute"), context: "location" as const },
+    };
     const condition = answerCondition(input, job);
-    const shared = { id: "shared", review: false, question: input.label, answer: "No", condition };
+    const shared = { id: "shared", ...origin, review: false, question: input.label, answer: "No", condition };
     const company = { ...shared, company: "example", id: "company", answer: "Yes" };
     const specific = { ...shared, condition: answerCondition(input, job, true), jobId: "job", id: "specific" };
     assert.equal(savedForField({ ...input, help: "Five days per week" }, [specific], "job", undefined, job), undefined);
@@ -122,20 +141,37 @@ test("scoped memories prefer the current job and never generalize location or sc
     assert.equal(answerCondition({ ...input, group: input.label }, job), condition);
     assert.equal(semanticCandidate(shared), false);
     assert.equal(semanticCandidate(company), false);
-    assert.equal(memoryAdvice(input, "companyPreference").scope, "company");
+    assert.equal(memoryAdvice(input).scope, "company");
+    const employerOnly = { ...input, meaning: { ...input.meaning, context: "employer" as const } };
+    assert.equal(fieldPolicy(employerOnly).canSave("shared", "Yes", "job", job), false);
+    assert.equal(fieldPolicy(employerOnly).canSave("company", "Yes", "job", job), true);
     assert.equal(fieldPolicy(input).canSave("company", "Yes", "job", { employer: "Unknown" }), false);
 });
 
 test("expired dates and disputed answers prompt again without falling through to an automatic value", () => {
     const input = { ...field, label: "Notice period" };
-    const item = { id: "a", review: false, question: input.label, answer: "Yes", updated: 1 };
+    const item = {
+        id: "a",
+        ...origin,
+        review: false,
+        question: input.label,
+        answer: "Yes",
+        lifetime: "90" as const,
+        updated: 1,
+    };
     const result = suggestField(input, undefined, undefined, {}, [item], undefined, { noticePeriod: "Tomorrow" });
     assert.equal(result.value, "");
     assert.equal(result.issue, "expired");
     assert.equal(semanticCandidate(item), false);
     assert.equal(result.policy.canBatch("Yes", item, undefined, true), false);
     assert.equal(
-        memoryIssue({ ...item, updated: Date.now(), question: "Start date", answer: "2000-01-01" }),
+        memoryIssue({
+            ...item,
+            updated: Date.now(),
+            question: "Start date",
+            meaning: { ...item.meaning, expiresOnAnswerDate: true },
+            answer: "2000-01-01",
+        }),
         "expired",
     );
     assert.equal(
@@ -190,7 +226,7 @@ test("application defaults separate phone, residence, work intent and country-sp
     const work = { ...field, label: "From where do you intend to work?" };
     assert.equal(read(work.label).value, "Seattle");
     assert.ok(read(work.label).policy.canSave("job", "Boston", "job1"));
-    const saved = { id: "id", jobId: "job1", question: work.label, answer: "Boston", review: false };
+    const saved = { id: "id", jobId: "job1", question: work.label, answer: "Boston", ...origin, review: false };
     assert.equal(savedForField(work, [saved], "job1", "workLocation")?.answer, "Boston");
     assert.equal(savedForField(work, [saved], "job2", "workLocation"), undefined);
     assert.equal(read("State", { kind: "select", options: [{ text: "IL", value: "1" }] }).value, "IL");
@@ -367,4 +403,39 @@ test("sensitive answers require confirmation and declarations stay manual", () =
     ]) {
         assert.equal(fieldPolicy({ ...field, label }).canFill("reviewed", true), false);
     }
+});
+
+test("authorization rejects a fabricated batch value, a stale upload and a final transition", () => {
+    const contact = { ...field, label: "Full name" };
+    const base = { action: "local" as const, field: contact, expected: "Alex", reserved: false, value: "Alex" };
+    assert.equal(authorize(base), "Alex");
+    assert.equal(authorize({ ...base, value: "Injected" }), undefined);
+    assert.equal(authorize({ ...base, reserved: true }), undefined);
+    const document = {
+        action: "document" as const,
+        enabled: true,
+        boundJob: "a",
+        job: "a",
+        expected: "pdf",
+        live: "pdf",
+    };
+    assert.ok(authorize(document));
+    assert.ok(!authorize({ ...document, job: "b" }));
+    assert.ok(!authorize({ ...document, live: "other" }));
+    const move = {
+        action: "next_step" as const,
+        approved: "next_step",
+        live: "next",
+        expected: "next",
+        enabled: true,
+        final: false,
+    };
+    assert.ok(authorize(move));
+    assert.ok(!authorize({ ...move, final: true }));
+    assert.ok(!authorize({ ...move, approved: "ready_to_submit" }));
+});
+
+test("visa protection does not classify fragments of unrelated words as immigration questions", () => {
+    assert.equal(privacy({ label: "¿Cuántos empleados supervisas actualmente?" }), undefined);
+    assert.equal(privacy({ label: "Will you need a visa?" }), "review");
 });

@@ -9,19 +9,21 @@ import {
     comparisonKind,
     dependent,
     fieldPolicy,
+    fieldKey,
     savedForField,
-    savedValue,
+    answerFact,
+    authorize,
     semanticCandidate,
     type Field,
     type Posting,
     type MemoryOrigin,
 } from "@get-hired/career-application";
-import { memoryIssue, memoryVersion, questionKey, type SavedAnswer } from "@get-hired/career-profile/answers";
+import { memoryIssue, memoryVersion, questionKey, type ApplicationFact } from "@get-hired/career-profile/answers";
 import { redact } from "../index.ts";
 
 export interface AnswerMemory {
     job: Pick<Posting, "id" | "employer" | "location"> | undefined;
-    read(): SavedAnswer[];
+    read(): ApplicationFact[];
     plan(field: Field, retention: NonNullable<Field["retention"]>): void;
     reused?(field: Field, origin: MemoryOrigin): void;
 }
@@ -32,24 +34,22 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 function terms(text: string) {
     return new Set(
         Array.from(segmenter.segment(questionKey(text)))
-            .filter(
-                (s) =>
-                    s.isWordLike &&
-                    !/^(?:the|you|your|our|this|that|and|are|how|what|which|have|please|with|for|from|can|would|could|did|does|any|many)$/u.test(
-                        s.segment,
-                    ),
-            )
+            .filter((s) => s.isWordLike)
             .map((s) => s.segment)
-            .filter((s) => s.length > 2 || /\p{Script=Han}/u.test(s)),
+            .filter((s) => s.length > 1 || /\p{Script=Han}/u.test(s)),
     );
 }
 
 // A page should include the best candidate for each field before presenting
-// alternatives for any of them. A term narrows the set, never grants access.
-export function questionIndex<T extends Pick<SavedAnswer, "id" | "question">>(items: T[]) {
+// alternatives for any of them. Scope checks are independent of ranking.
+export function questionIndex<T extends Pick<ApplicationFact, "id" | "question" | "meaning">>(items: T[]) {
     const index = new Map<string, T[]>();
     for (const item of items) {
-        for (const word of terms(item.question)) {
+        for (const word of terms(
+            item.meaning.purpose === "literal"
+                ? item.question
+                : [item.question, item.meaning.subject, ...item.meaning.queries].join(" "),
+        )) {
             const records = index.get(word) ?? [];
             records.push(item);
             index.set(word, records);
@@ -70,13 +70,18 @@ export function questionIndex<T extends Pick<SavedAnswer, "id" | "question">>(it
     };
 }
 
-export function applicationMemory(fields: Field[], memory?: AnswerMemory) {
+export function applicationMemory(
+    fields: Field[],
+    memory?: AnswerMemory,
+    approved: ReadonlyMap<string, string> = new Map(),
+) {
     const initial = memory?.read() ?? [];
     const job = memory?.job;
-    const rank = questionIndex(initial.filter(semanticCandidate));
+    const shared = initial.filter(semanticCandidate);
+    const rank = questionIndex(shared);
     const indexes = new Map(initial.map((a, i) => [a.id, i]));
     const grants = new Map<string, { field: Field; origin: MemoryOrigin }>();
-    function directMatch(f: Field, rows: SavedAnswer[]) {
+    function directMatch(f: Field, rows: ApplicationFact[]) {
         return savedForField(f, rows, job?.id, fieldPolicy(f).mapping, job);
     }
     // Conditional metadata may be inspected before answering the parent.
@@ -84,24 +89,66 @@ export function applicationMemory(fields: Field[], memory?: AnswerMemory) {
     function target(f: Field) {
         return f.prerequisite ? { ...f, prerequisite: { ...f.prerequisite, affirmative: true } } : f;
     }
-    const candidates = fields.map((f) => {
+    function candidates(f: Field, query: string, browse = false) {
         const direct = directMatch(target(f), initial);
         if (direct) {
-            return memoryIssue(direct) || direct.review ? [] : [direct];
+            return browse || memoryIssue(direct) || direct.review ? [] : [direct];
         }
-        if (dependent(f) || fieldPolicy(f).contact || f.decision?.scope === "job" || f.decision?.scope === "company") {
+        const version = approved.get(f.id);
+        const alias = version && initial.find((item) => memoryVersion(item) === version);
+        if (
+            alias &&
+            !dependent(f) &&
+            savedForField(f, initial, job?.id, { answerId: alias.id, version, equivalent: true }, job) === alias
+        ) {
+            return [alias];
+        }
+        const policy = fieldPolicy(f);
+        if (
+            dependent(f) ||
+            policy.contact ||
+            policy.review ||
+            policy.manual ||
+            f.decision?.scope === "job" ||
+            f.decision?.scope === "company"
+        ) {
             return [];
         }
-        return rank(f.label).filter(
-            (a) => questionKey(a.question) !== questionKey(f.label) && comparisonKind(f, a.question),
-        );
-    });
+        // An explicit tool query searches the full eligible corpus. Ranking
+        // by the current wording is only a default, never a visibility gate.
+        const pool =
+            browse || query ? shared : rank([f.label, f.meaning?.subject, ...(f.meaning?.queries ?? [])].join(" "));
+        return pool.filter((a) => questionKey(a.question) !== questionKey(f.label) && comparisonKind(f, a.question));
+    }
+    const defaults = fields.map((f) => candidates(f, ""));
+
+    // Matching instructions constrain an answer but do not imply that
+    // another field must be filled first. Both tools expose the same facts.
+    function describe(field: Field, item: ApplicationFact) {
+        const exact = questionKey(field.label) === questionKey(item.question);
+        const fact = answerFact(item);
+        return {
+            source: fact.source,
+            subject: redact(fact.meaning.subject),
+            qualifiers: fact.meaning.qualifiers,
+            verifiedEquivalent: (!exact && approved.get(field.id) === fact.version) || undefined,
+            question: redact(fact.question),
+            exact,
+            scope: fact.scope,
+            conditional: !!field.prerequisite,
+            instructionsMatch: exact && !!field.help ? true : undefined,
+            exactOption:
+                exact && field.kind === "select"
+                    ? field.options.filter((option) => option.text === item.answer).length === 1
+                    : undefined,
+        };
+    }
 
     function search({ fields: indices, term, offset }: { fields: number[]; term: string; offset: number }) {
         const query = questionKey(term);
         const live = memory?.read() ?? [];
         const versions = new Set(live.filter((a) => !a.review && !memoryIssue(a)).map(memoryVersion));
-        const rows = candidates
+        const rows = (query ? fields.map((f) => candidates(f, query)) : defaults)
             .flatMap((items, i) => {
                 if (!items.length || (indices.length && !indices.includes(i))) {
                     return [];
@@ -114,7 +161,9 @@ export function applicationMemory(fields: Field[], memory?: AnswerMemory) {
                         return (
                             versions.has(memoryVersion(item)) &&
                             (current ? current.id === item.id : !same) &&
-                            questionKey(item.question).includes(query)
+                            [item.question, item.meaning.subject, ...item.meaning.queries].some((label) =>
+                                questionKey(label).includes(query),
+                            )
                         );
                     })
                     .map((item, position) => ({
@@ -129,24 +178,45 @@ export function applicationMemory(fields: Field[], memory?: AnswerMemory) {
         const start = Math.max(0, offset);
         const results = rows.slice(start, start + 20).map(({ i, field, item, exact }) => {
             const handle = "m" + i + "-" + indexes.get(item.id);
-            const convert = !exact && comparisonKind(field, item.question) === "convertible";
+            const equivalent = !exact && approved.get(field.id) === memoryVersion(item);
+            const convert = !equivalent && !exact && comparisonKind(field, item.question) === "convertible";
             grants.set(handle, {
                 field,
-                origin: { answerId: item.id, version: memoryVersion(item), ...(convert && { convert: true as const }) },
+                origin: {
+                    answerId: item.id,
+                    version: memoryVersion(item),
+                    ...(equivalent && { equivalent: true as const }),
+                    ...(convert && { convert: true as const }),
+                },
             });
-            const scope = item.company ? "company" : "shared";
-            return {
-                field: i,
-                handle,
-                question: redact(item.question),
-                exact,
-                conditional: !!field.prerequisite,
-                scope: item.jobId ? "job" : scope,
-            };
+            return { field: i, handle, ...describe(field, item) };
         });
-        return { results, remaining: Math.max(0, rows.length - start - results.length) };
+        // Browse redacted labels only when ranking missed. A label cannot
+        // be used as a handle. Sol must search for it explicitly first.
+        const unmatched = fields.filter(
+            (f, i) =>
+                !query &&
+                !defaults[i]?.length &&
+                (!indices.length || indices.includes(i)) &&
+                !directMatch(target(f), live),
+        );
+        const labels = new Set<string>();
+        for (const field of unmatched) {
+            for (const item of candidates(field, "", true)) {
+                if (versions.has(memoryVersion(item))) {
+                    labels.add(redact(item.question));
+                }
+            }
+        }
+        const pageStart = Math.max(0, start - rows.length);
+        const otherQuestions = [...labels].slice(pageStart, pageStart + 20 - results.length);
+        return {
+            results,
+            otherQuestions,
+            remaining: Math.max(0, rows.length + labels.size - start - results.length - otherQuestions.length),
+        };
     }
-    function lookup(f: Field, handle: string, rows: SavedAnswer[]) {
+    function lookup(f: Field, handle: string, rows: ApplicationFact[]) {
         const grant = grants.get(handle);
         if (!grant || grant.field.id !== f.id) {
             return;
@@ -161,17 +231,15 @@ export function applicationMemory(fields: Field[], memory?: AnswerMemory) {
     function inspect(handle: string) {
         const f = grants.get(handle)?.field;
         const hit = f && lookup(target(f), handle, memory?.read() ?? []);
-        if (!hit) {
+        if (!f || !hit) {
             return { available: false };
         }
         const { item, origin } = hit;
         return {
             available: true,
-            source: "user",
-            question: redact(item.question),
+            ...describe(f, item),
             updated: item.updated,
             lifetime: item.lifetime,
-            conditional: !!item.condition,
             conversion: !!origin.convert,
         };
     }
@@ -179,19 +247,25 @@ export function applicationMemory(fields: Field[], memory?: AnswerMemory) {
         if (f.prerequisite && !f.prerequisite.affirmative) {
             return;
         }
-        const hit = lookup(f, handle, memory?.read() ?? []);
-        if (!hit) {
+        const grant = grants.get(handle);
+        if (!grant || grant.field.id !== f.id || fieldKey(grant.field) !== fieldKey(f)) {
             return;
         }
-        const { item, origin } = hit;
-        const value = savedValue(f, item, origin);
-        return fieldPolicy(f, origin).canBatch(value, item, undefined, true) ? value : undefined;
+        return authorize({
+            action: "memory",
+            field: f,
+            rows: memory?.read() ?? [],
+            job,
+            mapping: grant.origin,
+            version: grant.origin.version,
+            via: "sol",
+        });
     }
     return {
         search,
         inspect,
         resolve,
-        available: candidates.some((items) => items.length > 0),
+        available: defaults.some((items) => items.length > 0) || shared.length > 0,
         saved: (f: Field) => !!directMatch(f, initial),
         reserved: (f: Field) => !!directMatch(f, initial) || !!directMatch(f, memory?.read() ?? []),
         confirmed(f: Field, handle: string) {

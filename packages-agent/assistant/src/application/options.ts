@@ -33,7 +33,7 @@ export async function matchOption(client: ModelClient, profile: CareerProfile, f
     if (!options.length) {
         throw new AssistantError(manual);
     }
-    const { answers } = await agent.decide("select_option", redact(field.label), [
+    const { answers } = await agent.assess("select_option", redact(field.label), [
         {
             type: "choice",
             name: "skill",
@@ -106,7 +106,7 @@ export async function matchCategory(
     }
     // Resolve every public category, never disclose which one was saved.
     const options = field.options.map((o, i) => ({ value: "o" + i, description: redact(o.text).slice(0, 100) }));
-    const { answers } = await startTask(client, "option").decide(
+    const { answers } = await startTask(client, "option").assess(
         "select_option",
         JSON.stringify({ label: redact(field.label), options }),
         categories[category].map((name, i) => ({

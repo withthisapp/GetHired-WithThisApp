@@ -8,32 +8,28 @@
 import { runAgentLoop, type AgentTool, type StreamFn } from "@earendil-works/pi-agent-core";
 import type { Model } from "@earendil-works/pi-ai";
 import { stream } from "@earendil-works/pi-ai/api/openai-responses";
-import { resumeModel, type UsageEvent } from "@get-hired/agent-settings";
+import { agentModel, type UsageEvent } from "@get-hired/agent-settings";
 import { z } from "zod";
 import { AssistantError, type AgentTask } from "./index.ts";
 
 const policy = {
     flow: {
         calls: 7,
-        tools: [
-            "read_job",
-            "search_evidence",
-            "inspect_fields",
-            "apply_answers",
-            "search_memory",
-            "inspect_memory",
-            "plan_memory",
-        ],
+        tools: ["read_job", "search_evidence", "inspect_fields", "apply_answers", "search_memory", "inspect_memory"],
         finish: "finish_form",
         tokens: 5000,
     },
-    match: { calls: 2, tools: ["inspect_labels"], finish: "review_matches", tokens: 2000 },
     option: { calls: 2, tools: ["compare_skills"], finish: "review_option", tokens: 2000 },
     chat: { calls: 3, tools: ["search_profile", "review_profile"], finish: "reply_to_profile_chat", tokens: 12000 },
     profile: { calls: 3, tools: ["read_bullets"], finish: "ask_profile_questions", tokens: 2000 },
     draft: { calls: 3, tools: ["search_evidence"], finish: "draft_answer", tokens: 4000 },
     fit: { calls: 1, tools: [], finish: "suggest_layout", tokens: 6500 },
-    analyze: { calls: 3, tools: ["search_evidence"], finish: "analyze_job", tokens: 12000 },
+    analyze: {
+        calls: 10,
+        tools: ["search_experience", "read_experience", "search_memory", "render_document"],
+        finish: "finish_document",
+        tokens: 12000,
+    },
     explore: {
         calls: 12,
         tools: ["list_directory", "search_files", "read_documents"],
@@ -43,8 +39,8 @@ const policy = {
 } as const;
 
 const model: Model<"openai-responses"> = {
-    id: resumeModel.model,
-    name: resumeModel.name,
+    id: agentModel.model,
+    name: agentModel.name,
     provider: "openai",
     api: "openai-responses",
     baseUrl: "https://api.openai.com/v1",
@@ -151,7 +147,7 @@ export async function runLoop<T>(
         let start: number | undefined;
         const response = stream(model, context, {
             apiKey,
-            reasoningEffort: resumeModel.reasoning.effort,
+            reasoningEffort: agentModel.reasoning.effort,
             maxTokens: tokens,
             maxRetries: 0,
             signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),

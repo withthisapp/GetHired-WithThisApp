@@ -6,7 +6,7 @@
  */
 
 import type { AssistantAPI } from "@get-hired/agent-assistant";
-import type { LunaUsage } from "@get-hired/agent-settings";
+import type { ModelUsage } from "@get-hired/agent-settings";
 import type { PageKind, PageState, TabInfo } from "@get-hired/browser-core";
 import { differentJobs, externalJob } from "@get-hired/career-application/route";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -58,7 +58,7 @@ export interface Progress {
 
 export interface AutofillStats {
     requests: number;
-    luna?: LunaUsage;
+    usage?: ModelUsage;
     milliseconds: number;
     fields: number;
     attempts: number;

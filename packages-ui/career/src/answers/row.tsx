@@ -5,7 +5,7 @@
  * @description Row
  */
 
-import { expiration, memoryIssue, type SavedAnswer } from "@get-hired/career-profile/answers";
+import { expiration, memoryIssue, type ApplicationFact } from "@get-hired/career-profile/answers";
 import { AnswerEditor } from "./editor.tsx";
 import type { AnswerState } from "./use-answers.ts";
 
@@ -13,7 +13,7 @@ export function AnswerRow({
     answer,
     state,
 }: {
-    answer: SavedAnswer;
+    answer: ApplicationFact;
     state: Pick<AnswerState, "editing" | "busy" | "checked" | "select" | "resolve" | "begin" | "edit" | "save">;
 }) {
     const { editing, busy, checked, select, resolve, begin, edit, save } = state;
@@ -36,13 +36,22 @@ export function AnswerRow({
                 </label>
             )}
             <strong>{answer.question}</strong>
+            {answer.meaning.subject !== answer.question && <small>{answer.meaning.subject}</small>}
+            {answer.meaning.qualifiers.length > 0 && (
+                <small>{answer.meaning.qualifiers.map((q) => q.name + " · " + q.value).join(" / ")}</small>
+            )}
             <small>
                 {answer.job ?? (answer.company ? "Only at " + answer.company : "Across jobs")}
                 {answer.review && " · Confirm every time"}
             </small>
             {answer.condition && <small>Only for this context · {answer.condition}</small>}
             <small>
-                {answer.updated && "Updated " + new Date(answer.updated).toLocaleDateString()}
+                {
+                    { site: "Entered on site", panel: "Saved in application details", review: "Reviewed in profile" }[
+                        answer.source
+                    ]
+                }{" "}
+                · {answer.updated && "Updated " + new Date(answer.updated).toLocaleDateString()}
                 {Number.isFinite(expiration(answer))
                     ? " · " +
                       (memoryIssue(answer) === "expired" ? "Expired " : "Review by ") +

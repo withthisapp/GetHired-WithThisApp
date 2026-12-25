@@ -7,9 +7,10 @@
 
 import type { z } from "zod";
 import type { CareerProfile, Details } from "@get-hired/career-profile";
-import type { SavedAnswer } from "@get-hired/career-profile/answers";
+import type { ApplicationFact } from "@get-hired/career-profile/answers";
 import {
     fieldPolicy,
+    authorize,
     optionCategory,
     privacy,
     type Application,
@@ -48,7 +49,7 @@ interface PageTools {
     mapping?: (id: string) => Mapping | undefined;
     preferences?: () => Details | undefined;
     availableSources?: () => Sources;
-    savedQuestions?: () => Pick<SavedAnswer, "id" | "question">[];
+    savedQuestions?: () => Pick<ApplicationFact, "id" | "question" | "meaning">[];
 }
 
 // Each click uses a freshly verified identity. Workday replaces Add with
@@ -67,7 +68,7 @@ export async function addRows(
         const task = startPageTask(client, "add");
         const current = await task.local("inspect_fields", page.inspectFields);
         const button = current?.add.find((b) => b.id === id && b.section === request.section);
-        if (!button || button.count >= available || (previous !== undefined && previous !== button.count)) {
+        if (!button || !authorize({ action: "add", current: button.count, available, expected: previous })) {
             break;
         }
         const workday = current?.platform === "Workday" && current.step && !current.frame;
@@ -183,7 +184,16 @@ export async function runAssistant(
     }
     const policy = fieldPolicy(field, page.mapping?.(field.id));
     if (request.action === "fill") {
-        if (!page.fillField || !policy.canFill(request.value, request.confirmed)) {
+        if (
+            !page.fillField ||
+            !authorize({
+                action: "user",
+                field,
+                mapping: policy.mapping,
+                value: request.value,
+                confirmed: request.confirmed,
+            })
+        ) {
             throw new AssistantError(stale);
         }
         const filled = await task.local("fill_field", () => page.fillField!(field));

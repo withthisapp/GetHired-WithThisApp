@@ -5,7 +5,7 @@
  * @description Index
  */
 
-import { resumeModel, type SettingsAPI, type SettingsResult, type SettingsState } from "@get-hired/agent-settings";
+import { agentModel, type SettingsAPI, type SettingsResult, type SettingsState } from "@get-hired/agent-settings";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Check, KeyRound, LockKeyhole, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -113,9 +113,9 @@ export function SettingsPage({
                     )}
                 </header>
                 <p className="gh-model-note">
-                    <strong>{resumeModel.name}</strong> with {resumeModel.reasoning.effort} reasoning effort reviews
-                    form suggestions, checks selected bullets, analyzes jobs and drafts answers. GPT-6 Luna classifies
-                    fields and ranks relevant bullets. Requests use your OpenAI account.
+                    <strong>{agentModel.name}</strong> with {agentModel.reasoning.effort} reasoning effort reviews
+                    application questions, selects evidence, analyzes jobs and drafts answers. Requests use your OpenAI
+                    account.
                 </p>
                 {temporary && (
                     <div className="gh-settings-message">

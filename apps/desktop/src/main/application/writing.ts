@@ -14,9 +14,12 @@ import {
     deferredLocationFields,
     profileSuggestion,
     privacy,
-    jobQuestion,
     fieldPolicy,
     savedForField,
+    authorize,
+    applicationHistory,
+    suggestField,
+    fieldKey,
     type Application,
     type FieldDecision,
     type Field,
@@ -33,6 +36,7 @@ import {
 import type { openCareerStore } from "@get-hired/career-storage";
 import { inspectPage } from "../page.ts";
 import type { formMemory } from "./memory.ts";
+import { materials } from "./materials.ts";
 import { pressMenuArrow } from "../frames.ts";
 
 export function fieldTools(
@@ -43,7 +47,9 @@ export function fieldTools(
         record,
         check,
         known,
+        choices,
         decisions,
+        classify,
         memory,
         posting,
         cache,
@@ -53,13 +59,16 @@ export function fieldTools(
         record: { jobId?: string | undefined; id: string } | undefined;
         check(): void;
         known: Map<string, Mapping>;
+        choices: Map<string, { key: string; value: string; revision: number; details: string }>;
         decisions: Map<string, FieldDecision>;
+        classify: (field: Field) => boolean;
         memory: ReturnType<typeof formMemory>;
         posting: Posting | undefined;
         cache: DecisionCache;
     },
     recover: (field: Field, value: string, sample: MenuSample) => Promise<MenuDecision | undefined>,
 ) {
+    let optionKey: string | undefined;
     let greenhouse = false;
     let step: { step?: string; frame?: string } = {};
     let deferred = new Set<string>();
@@ -99,19 +108,29 @@ export function fieldTools(
                         continue;
                     }
                     check();
-                    const choices = await inspectPage(page, { action: "focusMenu", id: field.id });
+                    const displayed = await inspectPage(page, { action: "focusMenu", id: field.id });
                     check();
-                    if (Array.isArray(choices)) {
-                        field.options = choices.map((text) => ({ text, value: text }));
+                    if (Array.isArray(displayed)) {
+                        field.options = displayed.map((text) => ({ text, value: text }));
                     }
                 }
             }
-            if (request.action !== "match" && current) {
+            if (current) {
+                if (request.action === "option") {
+                    const field = current.fields.find((f: Field) => f.id === request.id);
+                    if (field) {
+                        optionKey = fieldKey(field, current.step);
+                    }
+                }
+                memory.observe(current.fields, current);
                 for (const field of current.fields) {
-                    field.decision = decisions.get(field.id);
+                    if (request.action !== "match") {
+                        field.decision = decisions.get(field.id);
+                    }
                     memory.restore(field, current, record?.jobId ?? posting?.id);
                 }
             }
+            current?.fields.forEach((field: Field) => classify(field));
             return current;
         },
         readJob: () => inspectPage(page, { action: "job" }),
@@ -132,11 +151,8 @@ export function fieldTools(
             (policy.mapping === "question" ||
                 policy.mapping === "preference" ||
                 policy.mapping === "fact" ||
-                policy.mapping === "temporaryPreference" ||
-                policy.mapping === "jobPreference" ||
-                policy.mapping === "companyPreference" ||
                 field.kind === "textarea" ||
-                jobQuestion(field.label) ||
+                !!field.meaning ||
                 !!savedForField(field, store.answers(), record.jobId, policy.mapping));
         const capture = eligible ? { record: record.id, question: redact(field.label) } : undefined;
         // Greenhouse's React menus ignore synthetic keyboard events.
@@ -225,6 +241,38 @@ export function fieldTools(
     ) {
         const verified: string[] = [];
         const missing: string[] = [];
+        const profile = snapshot();
+        if (job && record?.jobId && job.id !== record.jobId) {
+            return { count: 0, verified, missing };
+        }
+        const report = job && materials(job, store, () => profile, check);
+        const prepared = report?.kind === "report" ? report.materials : undefined;
+        const history = prepared?.history ?? applicationHistory(profile);
+        function localValue(field: Field, answer: string) {
+            const details = store.readDetails();
+            const item = suggestField(field, known.get(field.id), undefined, {}, [], prepared, details, history);
+            if (field.section) {
+                const section = field.section;
+                return history
+                    .filter((e) => e.kind === section)
+                    .some(
+                        (_, i) =>
+                            suggestField(
+                                field,
+                                known.get(field.id),
+                                undefined,
+                                { [section + "-" + field.row]: i },
+                                [],
+                                prepared,
+                                details,
+                                history,
+                            ).value === answer,
+                    )
+                    ? answer
+                    : undefined;
+            }
+            return item.rule ? undefined : item.value;
+        }
         let started = 0;
         try {
             for (const value of values) {
@@ -245,16 +293,22 @@ export function fieldTools(
                     check();
                     if (
                         !live ||
-                        !store.preferences().reuse ||
                         value.memory ||
                         (record?.jobId && job?.id !== record.jobId) ||
-                        (live.decision?.context && live.decision.context.job !== job?.id) ||
-                        savedForField(live, store.answers(), job?.id, known.get(live.id), job)
+                        (live.decision?.context && live.decision.context.job !== job?.id)
                     ) {
                         continue;
                     }
                     const rule = profileSuggestion(live, store.readDetails(), job);
-                    if (rule?.value && rule.value === value.value && (await write(live, rule.value))) {
+                    const permitted = authorize({
+                        action: "rule",
+                        field: live,
+                        value: value.value,
+                        expected: rule?.value,
+                        reuse: !!store.preferences().reuse,
+                        reserved: !!savedForField(live, store.answers(), job?.id, known.get(live.id), job),
+                    });
+                    if (permitted && (await write(live, permitted))) {
                         verified.push(value.id);
                     }
                     continue;
@@ -273,6 +327,7 @@ export function fieldTools(
                         live.control !== "dropdown" ||
                         value.memory ||
                         !recoveryTopic(live) ||
+                        localValue({ ...live, options: [], custom: true }, value.value) !== value.value ||
                         savedForField(live, store.answers(), job?.id, known.get(live.id), job)
                     ) {
                         continue;
@@ -307,14 +362,50 @@ export function fieldTools(
                             const context =
                                 job ??
                                 (record?.jobId && record.jobId !== posting?.id ? store.posting(record.jobId) : posting);
-                            const saved = savedForField(field, store.answers(), context?.id, policy.mapping, context);
-                            if (value.memory !== (saved && memoryVersion(saved))) {
-                                return false;
+                            const answers = store.answers();
+                            const saved = savedForField(field, answers, context?.id, policy.mapping, context);
+                            const offered = choices.get(field.id);
+                            choices.delete(field.id);
+                            const current =
+                                offered &&
+                                offered.key === fieldKey(field, step.step) &&
+                                offered.revision === store.revision() &&
+                                offered.details === JSON.stringify(store.readDetails());
+                            let resolved;
+                            if (value.memory) {
+                                if (!store.preferences().reuse) {
+                                    return false;
+                                }
+                                resolved = authorize({
+                                    action: "memory",
+                                    field,
+                                    rows: answers,
+                                    job: context,
+                                    mapping: policy.mapping,
+                                    version: value.memory,
+                                    via: "batch",
+                                });
+                            } else {
+                                let expected = localValue(field, answer);
+                                if (
+                                    observed &&
+                                    localValue({ ...field, options: [], custom: true }, value.value) === value.value
+                                ) {
+                                    expected = answer;
+                                }
+                                if (current) {
+                                    expected = offered.value;
+                                }
+                                resolved = authorize({
+                                    action: "local",
+                                    field,
+                                    mapping: policy.mapping,
+                                    value: answer,
+                                    expected,
+                                    reserved: !!saved,
+                                });
                             }
-                            if (
-                                !policy.canBatch(answer, saved, undefined, store.preferences().reuse) ||
-                                !(await write(field, answer))
-                            ) {
+                            if (!resolved || resolved !== answer || !(await write(field, resolved))) {
                                 return false;
                             }
                             if (saved && store.preferences().learn) {
@@ -348,5 +439,16 @@ export function fieldTools(
             ...(started < values.length && { untouched: values.slice(started).map((value) => value.id) }),
         };
     }
-    return { tools, write, fillBatch };
+    function offer(id: string, value: string) {
+        if (!optionKey || !value) {
+            return;
+        }
+        choices.set(id, {
+            key: optionKey,
+            value,
+            revision: store.revision(),
+            details: JSON.stringify(store.readDetails()),
+        });
+    }
+    return { tools, write, fillBatch, offer };
 }

@@ -41,7 +41,7 @@ export function createAssistant(
     const inspection = createInspection(preparation, tracker);
     const { sources } = inspection;
     const cache: DecisionCache = new Map();
-    const navigate = createNavigation(pool, preparation, key, recordUsage, sources);
+    const navigate = createNavigation(pool, preparation, key, recordUsage, inspection);
     let pending: AbortController | undefined;
     function cancel() {
         pending?.abort();

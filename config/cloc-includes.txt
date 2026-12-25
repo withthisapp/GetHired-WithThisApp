@@ -4,6 +4,7 @@ apps/desktop/index.html
 apps/desktop/indicator.html
 apps/desktop/package.json
 apps/desktop/scripts/build.ts
+apps/desktop/scripts/evaluate-memory.ts
 apps/desktop/scripts/live-application.ts
 apps/desktop/scripts/live-autofill.ts
 apps/desktop/scripts/live-profile.ts
@@ -105,6 +106,7 @@ packages-agent/assistant/src/application/options.ts
 packages-agent/assistant/src/application/recovery.ts
 packages-agent/assistant/src/application/requests.ts
 packages-agent/assistant/src/application/solve.ts
+packages-agent/assistant/src/evidence.ts
 packages-agent/assistant/src/import.ts
 packages-agent/assistant/src/index.ts
 packages-agent/assistant/src/profile.ts
@@ -142,6 +144,7 @@ packages-career/application/src/index.ts
 packages-career/application/src/materials.ts
 packages-career/application/src/memory.ts
 packages-career/application/src/options.ts
+packages-career/application/src/policy.ts
 packages-career/application/src/preferences.ts
 packages-career/application/src/preferences/countries.ts
 packages-career/application/src/preferences/learning.ts

@@ -22,7 +22,9 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
         watchedAnswers?: WeakMap<Element, AbortController>;
         listening?: boolean;
         changed?: Map<Element, Edit>;
-        watch?: WeakMap<Element, { fingerprint: string; id: string; read: () => Edit | undefined }> | undefined;
+        watch?:
+            | WeakMap<Element, { fingerprint: string; id: string; read?: () => Edit | undefined; clicked?: boolean }>
+            | undefined;
     };
     if (world.fieldPosting !== posting) {
         world.fieldPosting = posting;
@@ -36,14 +38,24 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
         world.listening = true;
         function record(event: Event) {
             const target = event.target;
-            if (
-                !event.isTrusted ||
-                !(
-                    target instanceof HTMLInputElement ||
-                    target instanceof HTMLSelectElement ||
-                    target instanceof HTMLTextAreaElement
-                )
-            ) {
+            if (!event.isTrusted) {
+                return;
+            }
+            // Button groups publish their selection after the click. Record
+            // intent only here and verify the selected control on the next scan.
+            if (event.type === "click" && target instanceof Element) {
+                const button = target.closest("button,[role=radio]:not(input)");
+                const choice = button && world.watch?.get(button);
+                if (choice && !choice.read) {
+                    choice.clicked = true;
+                    return;
+                }
+            }
+            if (!(
+                target instanceof HTMLInputElement ||
+                target instanceof HTMLSelectElement ||
+                target instanceof HTMLTextAreaElement
+            )) {
                 return;
             }
             // A scripted radio click also generates a trusted change. Only the
@@ -56,7 +68,7 @@ export function beginScan(operation: Operation, applying: boolean, identityStep:
                 return;
             }
             changed.delete(target);
-            const edit = world.watch?.get(target)?.read();
+            const edit = world.watch?.get(target)?.read?.();
             if (edit && changed.size < 100) {
                 changed.set(target, edit);
             }

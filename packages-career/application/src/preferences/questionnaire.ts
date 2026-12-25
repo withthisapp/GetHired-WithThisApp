@@ -13,7 +13,7 @@ import { companyKey } from "../memory.ts";
 import { eligibilityCountry, key } from "./countries.ts";
 import { supported } from "./terms.ts";
 
-// Luna identifies the question. Resolve all boundaries locally from this
+// Sol identifies the question. Resolve all boundaries locally from this
 // posting and the public label, never from a previously selected answer.
 export function questionnaireRule(field: Field, job: Application, details: Details) {
     const c = field.decision?.context;

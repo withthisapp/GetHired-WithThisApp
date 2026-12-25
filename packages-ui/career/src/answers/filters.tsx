@@ -5,7 +5,7 @@
  * @description Filters
  */
 
-import { lifetimes, memoryIssue, type Lifetime, type SavedAnswer } from "@get-hired/career-profile/answers";
+import { lifetimes, memoryIssue, type Lifetime, type ApplicationFact } from "@get-hired/career-profile/answers";
 import type { AnswerState } from "./use-answers.ts";
 
 export function AnswerFilters({
@@ -13,7 +13,7 @@ export function AnswerFilters({
     disabled,
     filters,
 }: {
-    items: SavedAnswer[];
+    items: ApplicationFact[];
     disabled: boolean;
     filters: AnswerState["filters"];
 }) {

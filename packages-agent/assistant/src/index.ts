@@ -5,7 +5,7 @@
  * @description Index
  */
 
-import type { LunaCall, LunaUsage } from "@get-hired/agent-settings";
+import type { ModelCall, ModelUsage } from "@get-hired/agent-settings";
 import type { RuleInput, TrackerCommand, TrackerResult } from "@get-hired/career-application";
 import type {
     AddRow,
@@ -30,7 +30,10 @@ export type FlowAction =
     | "wait_for_login"
     | "wait_for_user"
     | "ready_to_submit";
+export const applicationTools = ["questions", "history", "resume", "letter"] as const;
+export type ApplicationTool = (typeof applicationTools)[number];
 export type FlowPlan = {
+    tool?: ApplicationTool | undefined;
     kind: "plan";
     action: FlowAction;
     prepare: boolean;
@@ -47,7 +50,7 @@ export type MemoryOptions = {
     lifetime?: import("@get-hired/career-profile/answers").Lifetime | undefined;
 };
 export type Request =
-    | { action: "plan"; documents?: boolean | undefined; token: string; job: boolean }
+    | { action: "plan"; tools: ApplicationTool[]; documents?: boolean | undefined; token: string; job: boolean }
     | { action: "open"; jobId: string }
     | { action: "detect"; version?: number }
     | { action: "prepare" | "refresh" | "load" | "forget"; jobId: string }
@@ -163,7 +166,7 @@ export type Result =
     | { kind: "error"; message: string };
 export interface AssistantAPI {
     track(command: TrackerCommand): Promise<TrackerResult>;
-    run(request: Request): Promise<Result & { requests?: number; luna?: LunaUsage; calls?: LunaCall[] }>;
+    run(request: Request): Promise<Result & { requests?: number; usage?: ModelUsage; calls?: ModelCall[] }>;
     cancel(): void;
 }
 

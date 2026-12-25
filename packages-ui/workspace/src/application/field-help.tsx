@@ -40,7 +40,7 @@ export function FieldLabel({ item, compact }: { item: ReviewedField; compact: bo
             )}
             {!compact && field.decision && (
                 <small>
-                    Luna · {field.decision.column ?? (typeof mapping === "object" ? "Saved answer" : mapping)} ·{" "}
+                    Sol · {field.decision.column ?? (typeof mapping === "object" ? "Saved answer" : mapping)} ·{" "}
                     {Math.round(
                         ((typeof mapping === "object" && field.decision.reuse) || field.decision.confidence) * 100,
                     )}

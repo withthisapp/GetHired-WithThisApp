@@ -12,7 +12,8 @@ import type { openCareerStore } from "@get-hired/career-storage";
 import type { CareerProfile } from "@get-hired/career-profile";
 import {
     applicationHistory,
-    letterField,
+    documentCandidate,
+    documentTarget,
     type Field,
     type Application,
     type Posting,
@@ -25,7 +26,29 @@ import type { createTracker } from "../tracker.ts";
 import { inspectPage } from "../page.ts";
 import { applicationSite, detect, recoverPosting } from "../postings.ts";
 import { formMemory, learnSiteChanges, postingForMemory } from "./memory.ts";
-import { sourceChannel } from "./navigation.ts";
+
+export function sourceChannel(url: string, referrer = "") {
+    const params = new URL(url).searchParams;
+    const origins = [
+        referrer,
+        ...["utm_source", "source", "ref", "lever-source", "gh_src"].map((k) => params.get(k) ?? ""),
+    ];
+    return origins
+        .map((s) => {
+            if (/^(?:[\w-]+\.)*linkedin(?:\.com)?$/i.test(s)) {
+                return "LinkedIn";
+            }
+            if (/^(?:[\w-]+\.)*indeed(?:\.com)?$/i.test(s)) {
+                return "Indeed";
+            }
+            if (/^(?:[\w-]+\.)*github(?:\.com)?$/i.test(s)) {
+                return "GitHub";
+            }
+            return undefined;
+        })
+        .find(Boolean);
+}
+
 type Store = ReturnType<typeof openCareerStore>;
 export function keepSource(store: Store, job: Application, source?: string) {
     if (!job.channel && (source === "LinkedIn" || source === "Indeed" || source === "GitHub")) {
@@ -40,7 +63,9 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         {
             document: string | undefined;
             url: string;
+            documents: Map<string, number>;
             known: Map<string, Mapping>;
+            choices: Map<string, { key: string; value: string; revision: number; details: string }>;
             decisions: Map<string, FieldDecision>;
             memory: ReturnType<typeof formMemory>;
         }
@@ -123,16 +148,15 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             throw new AssistantError(stale);
         }
         const binding = tracker.current(page)?.jobId;
-        const { memory, decisions, known, posting } = fieldState(page);
+        const { memory, decisions, known, posting, classify } = fieldState(page);
         const jobId = binding ?? posting?.id;
         const memoryPosting = postingForMemory(store, jobId, posting);
         function restore(field: Field) {
             field.decision = decisions.get(field.id);
-            if (letterField(field)) {
-                field.letter = true;
-            }
+            classify(field);
             return memory.restore(field, scan, jobId);
         }
+        memory.observe(scan.fields, scan);
         scan.fields.forEach(restore);
         const edits = learn
             ? scan.learned.map((edit: { field: Field; value: string }) => ({
@@ -175,12 +199,40 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
         const url = page.getURL();
         let state = sessions.get(page);
         if (!state || state.document !== document || state.url !== url) {
-            state = { document, url, known: new Map(), decisions: new Map(), memory: formMemory() };
+            state = {
+                document,
+                url,
+                documents: new Map(),
+                known: new Map(),
+                choices: new Map(),
+                decisions: new Map(),
+                memory: formMemory(),
+            };
             sessions.set(page, state);
         }
         const posting = postings.get(page);
         const route = applicationRoute(page.getURL());
+        const { documents } = state;
+        function classify(field: Field, limit?: number) {
+            if (!documentCandidate(field)) {
+                return false;
+            }
+            const key = JSON.stringify(documentTarget(field));
+            if (limit !== undefined) {
+                documents.set(key, limit);
+            }
+            const bound = documents.get(key);
+            if (bound === undefined) {
+                return true;
+            }
+            field.letter = bound > 0;
+            if (bound) {
+                field.limit = bound;
+            }
+            return false;
+        }
         return {
+            classify,
             ...state,
             posting:
                 preparation.snapshot(page)?.posting ??

@@ -22,15 +22,41 @@ export const answerChange = z.discriminatedUnion("action", [
     }),
     z.strictObject({
         action: z.literal("edit"),
+        updated: z.int(),
         id: z.uuid(),
         answer: answerText,
         lifetime: z.enum(lifetimes).optional(),
     }),
     z.strictObject({ action: z.literal("resolve"), id: z.uuid(), updated: z.int(), accept: z.boolean() }),
-    z.strictObject({ action: z.literal("remove"), id: z.uuid() }),
+    z.strictObject({ action: z.literal("remove"), id: z.uuid(), updated: z.int() }),
 ]);
 export type AnswerChange = z.infer<typeof answerChange>;
-export interface SavedAnswer {
+// Meaning comes from public question text. Only a trusted applicant action
+// can supply a value or establish provenance.
+export const factMeaning = z.strictObject({
+    context: z.enum(["general", "employer", "location", "posting", "dependent"]),
+    expiresOnAnswerDate: z.boolean(),
+    subject: z.string().trim().min(1).max(500),
+    purpose: z.enum(["literal", "applicant", "fact", "experience", "narrative", "detail"]),
+    queries: z.array(z.string().max(160)).max(3),
+    qualifiers: z.array(z.strictObject({ name: z.string().max(80), value: z.string().max(240) })).max(12),
+});
+export const factSource = z.enum(["site", "panel", "review"]);
+export type FactMeaning = z.infer<typeof factMeaning>;
+export function literalMeaning(label: string): FactMeaning {
+    return {
+        purpose: "literal",
+        context: "general",
+        expiresOnAnswerDate: false,
+        subject: label,
+        queries: [],
+        qualifiers: [],
+    };
+}
+
+export interface ApplicationFact {
+    meaning: FactMeaning;
+    source: z.infer<typeof factSource>;
     id: string;
     question: string;
     answer: string;
@@ -39,31 +65,22 @@ export interface SavedAnswer {
     job?: string | undefined;
     company?: string | undefined;
     condition?: string | undefined;
-    updated?: number;
-    lifetime?: Lifetime;
+    updated: number;
+    lifetime: Lifetime;
     proposed?: string | undefined;
 }
 
-export function defaultLifetime(question: string): Lifetime {
-    return /availability|available|\bnotice\b|(?:start|join|begin)(?:ing)? (?:date|work)|when can you|search status|relocat|commut|薪资|入职|到岗|salary|compensation/i.test(
-        question,
-    )
-        ? "90"
-        : "always";
-}
-
-export function expiration(item: SavedAnswer) {
-    const duration = item.lifetime ?? defaultLifetime(item.question);
+export function expiration(item: ApplicationFact) {
+    const duration = item.lifetime;
     const age = duration !== "always" && item.updated ? item.updated + Number(duration) * 86400000 : Infinity;
     const date =
-        /^\d{4}-\d\d-\d\d$/.test(item.answer) &&
-        /start|join|availability|available|begin|入职|到岗/i.test(item.question)
+        /^\d{4}-\d\d-\d\d$/.test(item.answer) && item.meaning.expiresOnAnswerDate
             ? new Date(item.answer + "T23:59:59.999").getTime()
             : Infinity;
     return Math.min(age, date);
 }
 
-export function memoryIssue(item: SavedAnswer, now = Date.now()) {
+export function memoryIssue(item: ApplicationFact, now = Date.now()) {
     if (item.proposed) {
         return "conflict";
     }
@@ -74,7 +91,7 @@ export function memoryIssue(item: SavedAnswer, now = Date.now()) {
     return undefined;
 }
 
-export function memoryVersion(item: Pick<SavedAnswer, "id" | "updated">) {
+export function memoryVersion(item: Pick<ApplicationFact, "id" | "updated">) {
     return item.id + ":" + item.updated;
 }
 

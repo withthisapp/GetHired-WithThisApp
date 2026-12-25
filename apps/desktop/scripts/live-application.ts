@@ -208,19 +208,13 @@ async function check() {
     if (!apiKey) {
         throw new Error("No test key available.");
     }
-    const transport = globalThis.fetch;
     let requests = 0;
-    globalThis.fetch = async (input, init) => {
-        const url = new URL(input instanceof Request ? input.url : input);
-        if (url.hostname === "api.openai.com") {
-            if (!control.ready() || requests >= limit) {
-                throw new Error("Test limit reached or page changed.");
-            }
-            console.log("OpenAI request", ++requests, "of", limit);
+    const { win, active, settings, getUsage } = createDesktopWindow(site, undefined, () => {
+        if (!control.ready() || requests >= limit) {
+            throw new Error("Test limit reached or page changed.");
         }
-        return transport(input, init);
-    };
-    const { win, active, settings, getUsage } = createDesktopWindow(site);
+        console.log("OpenAI request", ++requests, "of", limit);
+    });
     win.setSize(1320, 966);
     win.show();
     const shell = win.webContents;
