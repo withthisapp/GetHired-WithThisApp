@@ -1709,8 +1709,10 @@ maps alongside the installers. Windows uninstall preserves application data.
 - [Desktop packages](.github/workflows/package.yml) builds test installers
   on demand without release credentials. It verifies each manifest, launches
   the host app on macOS and Windows, and extracts the AppImage on Linux.
-- [Desktop release](.github/workflows/release.yml) runs when a push to
-  `main` changes `apps/desktop/version.json`. It compares the current and prior manifests. Both values must advance for a release.
+- [Desktop release](.github/workflows/release.yml) calls Desktop CI once
+  for every push to `main`. If `apps/desktop/version.json` changed across
+  the push, it compares the current and prior manifests. Both values
+  must advance for a release.
   After validation and signed packaging, it creates the source tag, verifies
   uploaded assets in a draft and publishes automatically. Beta versions
   become prereleases. Only a newer stable build matching the current `main`

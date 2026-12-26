@@ -2,15 +2,18 @@ name: Desktop release
 on:
   push:
     branches: [main]
-    paths: [apps/desktop/version.json]
 permissions:
   contents: read
 concurrency:
   group: desktop-release
   queue: max
 jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
   prepare:
+    if: ${{ !github.event.created && !github.event.deleted }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.plan.outputs.version }}
       build: ${{ steps.plan.outputs.build }}
@@ -19,17 +22,23 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - id: manifest
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git diff --name-only "$BEFORE" "$GITHUB_SHA" -- apps/desktop/version.json |
+            awk 'NF { print "changed=true" }' >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup
+        if: steps.manifest.outputs.changed == 'true'
       - id: plan
+        if: steps.manifest.outputs.changed == 'true'
         env:
           BEFORE: ${{ github.event.before }}
         run: node scripts/release/prepare.ts
-  validate:
-    needs: prepare
-    if: needs.prepare.outputs.version != ''
-    uses: ./.github/workflows/ci.yml
   package:
     needs: [prepare, validate]
+    if: needs.prepare.outputs.version != ''
     uses: ./.github/workflows/package.yml
     with:
       release: true
@@ -38,6 +47,7 @@ jobs:
   publish:
     needs: [prepare, package]
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     environment: release
     permissions:
       contents: write
