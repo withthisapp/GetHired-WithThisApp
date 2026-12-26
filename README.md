@@ -8,7 +8,7 @@ The assistant never submits applications.
 
 ## Run locally
 
-Use Node.js 24.17.0 and pnpm 12.3.4 from the repository root.
+Use Node.js from `.nvmrc` and pnpm 12.3.4 from the repository root.
 
 ```sh
 nvm use
