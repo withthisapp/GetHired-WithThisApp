@@ -39,6 +39,12 @@ export function trackingOnly(params: URLSearchParams) {
     return [...params.keys()].every((key) => /^utm_(source|medium|campaign|term|content)$/i.test(key));
 }
 
+const identifier = /^(job_?id|gh_jid|currentJobId|jk|vjk|requisitionId|postingId|id)$/i;
+
+export function stablePostingLink(url: string) {
+    return !!url && !/\/(form|apply|application|jobs|search|careers)?$/i.test(url);
+}
+
 export function postingIdentity(link: string) {
     if (!link) {
         return { url: "", external: "" };
@@ -49,7 +55,7 @@ export function postingIdentity(link: string) {
     }
     u.hash = "";
     for (const name of [...u.searchParams.keys()]) {
-        if (!/^(job_?id|gh_jid|currentJobId|jk|vjk|requisitionId|postingId|id)$/i.test(name)) {
+        if (!identifier.test(name)) {
             u.searchParams.delete(name);
         }
     }
@@ -94,5 +100,13 @@ export function externalJob(u: URL) {
             q.get("gh_jid") ??
             [...q].find(([name]) => /^(job_?id|requisitionId|postingId|gh_jid|currentJobId)$/i.test(name))?.[1];
     }
-    return id ? host.replace(/^www\./, "") + "/" + id : "";
+    if (id) {
+        return host.replace(/^www\./, "") + "/" + id;
+    }
+    // Keep the same identity on the posting and its form, ignoring tracking parameters.
+    if ([...q.keys()].some((name) => identifier.test(name))) {
+        return "";
+    }
+    const route = applicationRoute(u.origin + path);
+    return route && stablePostingLink(route) ? route : "";
 }

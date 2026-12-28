@@ -83,12 +83,38 @@ test("a continuation follows an unidentified step but cannot redirect a differen
     assert.deepEqual(run({ action: "detail", id: a.id }).item, before);
 });
 
+test("job paths isolate receipts and match the posting when reopened from its form", (t) => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const { run } = store.tracker;
+    const first = {
+        url: "https://example.com/jobs/123/apply",
+        title: "Careers",
+        employer: "",
+        location: "",
+        description: "",
+    };
+    const second = { ...first, url: "https://example.com/jobs/456/apply" };
+    const a = run({ ...start, source: first }).match!;
+    const b = run({ ...start, source: second, continuing: a.id, step: "Contact" }).match!;
+    assert.notEqual(a.id, b.id);
+    assert.equal(run({ action: "confirm", id: b.id, pageId: 1 }).item?.status, "Applied");
+    const original = run({ action: "detail", id: a.id }).item!;
+    assert.equal(original.step, start.step);
+    assert.equal(original.status, "Applying");
+    assert.equal(run({ action: "list" }).records?.length, 2);
+    assert.equal(run({ action: "check", source: { ...first, url: "https://example.com/jobs/123" } }).match?.id, a.id);
+    const reopened = { ...second, url: "https://example.com/jobs/456/application?utm_source=search" };
+    assert.equal(run({ action: "check", source: reopened }).match?.id, b.id);
+    assert.ok(run({ ...start, source: reopened }).error);
+});
+
 test("an exact saved link takes precedence over a stale continuation without platform IDs", (t) => {
     const store = openCareerStore(":memory:");
     t.after(store.close);
     const { run } = store.tracker;
-    const a = { ...source, jobId: undefined, url: "https://example.com/jobs/first" };
-    const b = { ...a, url: "https://example.com/jobs/second" };
+    const a = { ...source, jobId: undefined, url: "https://example.com/vacancies/first" };
+    const b = { ...a, url: "https://example.com/vacancies/second" };
     const saved = run({ action: "save", source: b }).match!;
     const prior = run({ ...start, source: a }).match!;
     const current = run({ ...start, source: { ...b, url: b.url + "?utm_source=search" }, continuing: prior.id });

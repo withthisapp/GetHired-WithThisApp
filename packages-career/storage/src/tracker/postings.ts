@@ -7,6 +7,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { TrackSource } from "@get-hired/career-application";
+import { stablePostingLink } from "@get-hired/career-application/route";
 
 const plain = (value: string) => value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -28,34 +29,25 @@ function similarText(a: string, b: string) {
 
 export function exactPosting(db: DatabaseSync, source: TrackSource, external: string) {
     const { url } = source;
-    const stable = url && !/\/(form|apply|application|jobs|search|careers)?$/i.test(url);
     if (external) {
         const exact = db
             .prepare("SELECT id FROM job_postings WHERE external=? ORDER BY rowid DESC LIMIT 1")
             .get(external);
-        if (exact) {
-            return String(exact.id);
-        }
+        return exact && String(exact.id);
     }
-    if (stable) {
+    if (stablePostingLink(url)) {
         const linked = db
-            .prepare(
-                "SELECT id FROM job_postings WHERE url=? AND (external='' OR ?='') ORDER BY external='' DESC, rowid DESC LIMIT 1",
-            )
-            .get(url, external);
-        if (linked) {
-            return String(linked.id);
-        }
+            .prepare("SELECT id FROM job_postings WHERE url=? AND external='' ORDER BY rowid DESC LIMIT 1")
+            .get(url);
+        return linked && String(linked.id);
     }
-    if (source.jobId && source.description && !external) {
+    if (source.jobId && source.description) {
         const cached = db
             .prepare(
                 "SELECT id FROM job_postings WHERE url=? AND description=? AND external='' ORDER BY rowid DESC LIMIT 1",
             )
             .get(url, source.description);
-        if (cached) {
-            return String(cached.id);
-        }
+        return cached && String(cached.id);
     }
     return undefined;
 }

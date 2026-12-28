@@ -33,6 +33,13 @@ test("generic forms keep the job across equivalent links and unnumbered steps, n
     assert.ok(!continues(start, step("https://other.example/form")));
     assert.ok(!continues(start, applicationScope({ ...page, journey: 2 })));
     assert.ok(!continues(start, applicationScope(page, "other materials")));
+
+    const path = step("/jobs/123/apply");
+    assert.ok(continues(path, step("/jobs/123/application?utm_source=search")));
+    assert.ok(continues(path, step("/profile")));
+    assert.ok(continues(path, step("/jobs/search")));
+    assert.ok(!continues(path, step("/jobs/456/apply")));
+    assert.ok(continues(start, step("/jobs/456/apply?jobId=A")));
 });
 
 test("Stop aborts the active operation and its late completion cannot release a replacement", async () => {

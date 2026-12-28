@@ -340,9 +340,12 @@ page for that attempt on the same origin and frame host, the tracker marks it
 **Applied**. Check the site first and use **Mark applied** or change the
 status manually if the assistant cannot verify the result.
 
-An exact platform identifier or normalized job link can bring back an
-existing application. A different known job identifier or a different exact
-match takes precedence over a pending attempt in the same tab.
+The tracker saves a platform or query identifier when available. Otherwise,
+it uses a recognized job path so `/jobs/123`, `/jobs/123/apply` and
+`/jobs/123/application` all reopen the same application. For jobs without
+either identifier, a stable job link can still match a saved record.
+A different known job identifier or a different exact match takes
+precedence over a pending attempt in the same tab.
 Choose **View application** to review it. Choose
 **Apply again** on a form to create another attempt for a previously
 submitted or closed application. Similar employer, title, location and
