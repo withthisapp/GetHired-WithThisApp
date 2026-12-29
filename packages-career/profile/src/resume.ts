@@ -28,13 +28,14 @@ export type FitSuggestions = {
     order: Section[];
     template: Design["template"];
 };
+export type DeleteResumeResult = "deleted" | "linked" | "stale";
 export interface ResumeAPI {
     suggestFit(request: FitRequest): Promise<FitSuggestions | { error: string }>;
     cancelFit(): void;
     renderResume(version: ResumeVersion, format: ResumeFormat): Promise<ResumeOutput>;
     versions(): Promise<ResumeVersion[]>;
     saveVersion(version: ResumeVersion): Promise<ResumeVersion | null>;
-    removeVersion(id: string, version: number): Promise<boolean>;
+    deleteResume(id: string, expectedVersion: number): Promise<DeleteResumeResult>;
 }
 
 export function applyChoices(v: ResumeVersion, profile: CareerProfile, result: FitSuggestions, choices: string[]) {

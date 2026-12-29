@@ -7,7 +7,12 @@
 
 import type { SolPermissions } from "@get-hired/career-profile";
 import { resumeContent, type Report } from "@get-hired/career-application";
-import { checkedVersion, type ResumeVersion, versionSchema } from "@get-hired/career-profile/resume";
+import {
+    checkedVersion,
+    type DeleteResumeResult,
+    type ResumeVersion,
+    versionSchema,
+} from "@get-hired/career-profile/resume";
 import type { DatabaseSync } from "node:sqlite";
 import { revisions, evidenceKey } from "./revisions.ts";
 import { readProfile } from "./records.ts";
@@ -77,15 +82,25 @@ export function resumeStore(db: DatabaseSync, transaction: Transaction, permissi
             return next;
         });
     }
-    function removeVersion(id: string, version: number) {
-        return (
-            db
+    function deleteResume(id: string, expectedVersion: number): DeleteResumeResult {
+        return transaction("BEGIN IMMEDIATE", () => {
+            const result = db
                 .prepare(
-                    "DELETE FROM documents WHERE kind='resume' AND id=? AND head=? AND id NOT IN (SELECT resume_id FROM applications)",
+                    "DELETE FROM documents WHERE kind='resume' AND id=? AND head=? AND NOT EXISTS (SELECT 1 FROM applications WHERE resume_id=documents.id)",
                 )
-                .run(id, version).changes === 1
-        );
+                .run(id, expectedVersion);
+            if (result.changes === 1) {
+                return "deleted";
+            }
+            // Diagnose the rejected write against the same snapshot. A stale head takes precedence.
+            const linked = db
+                .prepare(
+                    "SELECT 1 FROM documents d JOIN applications a ON a.resume_id=d.id WHERE d.kind='resume' AND d.id=? AND d.head=?",
+                )
+                .get(id, expectedVersion);
+            return linked ? "linked" : "stale";
+        });
     }
 
-    return { versions, saveVersion, removeVersion };
+    return { versions, saveVersion, deleteResume };
 }

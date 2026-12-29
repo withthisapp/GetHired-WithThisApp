@@ -40,7 +40,7 @@ export interface Requests {
     "resume:render": CareerAPI["renderResume"];
     "resume:versions": CareerAPI["versions"];
     "resume:save": CareerAPI["saveVersion"];
-    "resume:remove": CareerAPI["removeVersion"];
+    "resume:remove": CareerAPI["deleteResume"];
     "resume:pending": CareerAPI["pendingImport"];
     "resume:import": CareerAPI["importResume"];
     "resume:reviewed": CareerAPI["reviewedDocuments"];

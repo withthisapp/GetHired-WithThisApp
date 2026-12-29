@@ -27,7 +27,7 @@ export default function Resumes({
     initial,
 }: {
     savePreferences(next: Preferences): Promise<boolean>;
-    career: Pick<ResumeAPI, "versions" | "saveVersion" | "removeVersion" | "suggestFit" | "renderResume" | "cancelFit">;
+    career: Pick<ResumeAPI, "versions" | "saveVersion" | "deleteResume" | "suggestFit" | "renderResume" | "cancelFit">;
     preferences: Preferences;
     profile: CareerProfile;
     details?: Details | null | undefined;

@@ -264,7 +264,10 @@ test("Sol permissions keep background work, site delivery and memory independent
                                 letterDelivery(mode, "current", { reviewed: "current" }) === "deliver",
                                 documents && letter !== "skip",
                             );
-                            assert.notEqual(letterDelivery(mode, "current", { preview: true }), "deliver");
+                            assert.equal(
+                                letterDelivery(mode, "current", { preview: true }),
+                                documents && letter !== "skip" ? "draft" : "deny",
+                            );
                             assert.equal(!!pending?.fields.includes(extra), additional);
                         }
                     }

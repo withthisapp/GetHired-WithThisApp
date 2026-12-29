@@ -964,7 +964,7 @@ from the sidebar to prepare documents.
 
 In **Environment**, type a career question or describe a new job or project
 in the same field you use for links. Press Enter when the action reads
-**Send** to start chatting with OpenAI. You can open a link from the
+**Send to OpenAI** to start chatting. You can open a link from the
 same field during a chat.
 
 Describe the change directly, for example “Shorten the Redis bullet from
@@ -980,7 +980,7 @@ including field names. The reply shows how many records were reviewed
 and flags partial coverage. Request a specific experience if needed.
 Education, certifications and personal details are outside this review.
 
-**Send** shares the message and up to five previous exchanges, including
+**Send to OpenAI** shares the message and up to five previous exchanges, including
 earlier proposals, with OpenAI. When the agent searches, the app automatically
 shares matching work and project titles, organizations, dates, summaries
 and bullet text. Profile IDs, contact fields, source notes, tags and rejected
@@ -1175,8 +1175,8 @@ While saving, you can zoom the preview. Layout changes and suggestions
 become available again when the save finishes or fails.
 
 The live preview shows the PDF compiled locally by Tectonic. It refreshes after
-you pause editing. Zoom in to check text or choose
-**Fit page**. In **Design**, choose Classic, Modern or Compact and customize
+you pause editing. Zoom from 10% to 200% to check text or choose
+**Fit page** to follow the available space. Zooming keeps the current page in view. In **Design**, choose Classic, Modern or Compact and customize
 the font, size, margins, spacing, dates and section order. Choose Letter or A4
 and **Auto** or a one- or two-page limit. Auto uses measured text heights
 to choose one page when readable or balance two pages at entry boundaries.
@@ -1200,8 +1200,14 @@ this draft. **Restore original wording** restores selected highlights from the
 profile. See **Settings → AI usage → Resume layout** for request totals.
 
 Saved versions in `career.sqlite` keep IDs, ordering, design and any approved
-wording overrides. Select an earlier revision and save to restore it as
-a new revision. They use current contact and profile values. Reopening
+wording overrides. Selecting an earlier revision starts an unsaved draft.
+The picker shows the source revision and the editor identifies the latest
+saved version. **Save version** adds a new revision. **Save a copy** creates
+an independent resume. **Delete resume** removes the entire saved resume
+and all its revisions, including when the editor shows an earlier draft.
+A linked job or a newer saved revision prevents deletion.
+
+Saved resumes use current contact and profile values. Reopening
 drops removed entries and unconfirmed highlights. Wording overrides expire
 when the underlying highlight loses its original confirmation. Export a file
 to keep a fixed record of what you sent.
@@ -1270,7 +1276,7 @@ On first launch, **Environment** offers shortcuts to [LinkedIn Jobs](https://www
 Indeed and Glassdoor. Paste a job or application link and press Enter or choose
 **Open** to open it in a new tab. The input accepts HTTPS URLs and adds HTTPS
 to bare domains. Messages go to [Profile Agent](#chat-with-profile-agent)
-when you press Enter or choose **Send**. Check the action before submitting.
+when you press Enter or choose **Send to OpenAI**. Check the action before submitting.
 Unsupported links and malformed addresses detected by the app stay local.
 The address bar on an open site only navigates within the current tab.
 

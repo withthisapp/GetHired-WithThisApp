@@ -8,7 +8,7 @@
 import type { CareerAPI, Details } from "@get-hired/career-profile";
 import type { Plan, ResumeVersion } from "@get-hired/career-profile/resume";
 import { usage } from "@get-hired/career-profile/layout";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useProof } from "./measurement.ts";
 import "./proof.css";
 
@@ -17,11 +17,59 @@ export function Proof({
     version,
     bytes,
     width,
+    onResize,
     plan,
 }:
-    | { career: Pick<CareerAPI, "renderResume">; version: ResumeVersion; bytes?: never; width?: never; plan?: never }
-    | { bytes: Uint8Array; width?: number; plan?: Plan | undefined; career?: never; version?: never }) {
+    | {
+          career: Pick<CareerAPI, "renderResume">;
+          version: ResumeVersion;
+          bytes?: never;
+          width?: never;
+          onResize?: never;
+          plan?: never;
+      }
+    | {
+          bytes: Uint8Array;
+          width?: number;
+          onResize?: (bounds: { width: number; height: number }) => void;
+          plan?: Plan | undefined;
+          career?: never;
+          version?: never;
+      }) {
     const holder = useRef<HTMLDivElement>(null);
+    const scroller = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        if (!onResize) {
+            return;
+        }
+        const observer = new ResizeObserver(([entry]) => {
+            if (entry) {
+                onResize(entry.contentRect);
+            }
+        });
+        observer.observe(scroller.current!);
+        return () => void observer.disconnect();
+    }, [onResize]);
+    useLayoutEffect(() => {
+        if (!width) {
+            return;
+        }
+        const area = scroller.current!;
+        const pages = holder.current!;
+        const centerX = area.scrollLeft + area.clientWidth / 2;
+        const centerY = area.scrollTop + area.clientHeight / 2;
+        // Anchor to the page under the viewport center, excluding gaps between pages.
+        const canvases = [...pages.querySelectorAll("canvas")];
+        const page = canvases.find((c) => c.offsetTop + c.offsetHeight >= centerY) ?? canvases.at(-1);
+        const x = (centerX - pages.offsetLeft) / pages.offsetWidth;
+        const y = page && (centerY - page.offsetTop) / page.offsetHeight;
+        pages.style.width = width + "px";
+        if (page && y !== undefined) {
+            area.scrollLeft = pages.offsetLeft + x * pages.offsetWidth - area.clientWidth / 2;
+            const anchor = page.offsetHeight <= area.clientHeight ? 0.5 : y;
+            area.scrollTop = page.offsetTop + anchor * page.offsetHeight - area.clientHeight / 2;
+        }
+    }, [width]);
     const [status, setStatus] = useState("Preparing preview…");
     useEffect(() => {
         const controller = new AbortController();
@@ -115,7 +163,11 @@ export function Proof({
             () => {
                 void preview().catch(() => {
                     if (isActive()) {
-                        setStatus("Could not display PDF. Try reducing the selection.");
+                        setStatus(
+                            bytes && !plan
+                                ? "Could not display the saved PDF."
+                                : "Could not display PDF. Try reducing the selection.",
+                        );
                     }
                 });
             },
@@ -130,9 +182,11 @@ export function Proof({
         <div className="rv-proof">
             <p role="status">{status}</p>
             <div
-                ref={holder}
-                style={width ? { width, margin: "0 auto" } : undefined}
-            />
+                className="rv-pages"
+                ref={scroller}
+            >
+                <div ref={holder} />
+            </div>
         </div>
     );
 }

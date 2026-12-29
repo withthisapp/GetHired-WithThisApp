@@ -181,7 +181,9 @@ export function Sidebar({
                                 onKeyDown={(event) => {
                                     if (event.key === "Delete") {
                                         event.preventDefault();
-                                        close(index);
+                                        if (!event.repeat) {
+                                            close(index);
+                                        }
                                         return;
                                     }
                                     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {

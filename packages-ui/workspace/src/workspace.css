@@ -9,6 +9,7 @@
 }
 .gh-shell main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--bar-height) minmax(0, 1fr);
     min-width: 0;
 }
@@ -51,6 +52,16 @@
     margin-left: auto;
     font-size: 12px;
     color: var(--muted-foreground);
+}
+@media (max-width: 650px) {
+    .gh-bar {
+        padding-inline: 8px;
+        gap: 6px;
+        overflow-x: auto;
+    }
+    .gh-crumb :is(span, svg) {
+        display: none;
+    }
 }
 .gh-assist-toggle,
 .ga-link {

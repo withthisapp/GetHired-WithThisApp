@@ -92,7 +92,7 @@ export function Workspace({
                     ) : (
                         <>
                             <span className="gh-crumb">
-                                Workspace <ChevronRight size={14} /> <strong>{screen}</strong>
+                                <span>Workspace</span> <ChevronRight size={14} /> <strong>{screen}</strong>
                             </span>
                             <span className="gh-storage">
                                 {screen === "Environment" ? (

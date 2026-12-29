@@ -46,6 +46,20 @@
     font: 400 16px/1.5 var(--font-sans);
     outline: none;
 }
+.gh-open-link button[data-slot="button"] {
+    min-width: 148px;
+}
+@media (max-width: 650px) {
+    .gh-open-link {
+        flex-wrap: wrap;
+    }
+    .gh-open-link input {
+        flex-basis: 135px;
+    }
+    .gh-open-link button[data-slot="button"] {
+        margin-left: auto;
+    }
+}
 .gh-environment input::placeholder {
     color: var(--muted-foreground);
 }

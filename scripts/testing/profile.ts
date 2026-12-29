@@ -112,6 +112,34 @@ export async function checkProfile({ app, shell, open }: Session, reopen: boolea
         await name.waitFor();
         assert.equal(await name.inputValue(), "Unsaved resume");
         assert.equal(await shell.getByRole("combobox", { name: "Page limit" }).inputValue(), "2");
+        const save = shell.getByRole("button", { name: "Save version", exact: true });
+        const picker = shell.getByRole("combobox", { name: "Saved version", exact: true });
+        await save.click();
+        await name.fill("Current resume");
+        await save.click();
+        await picker.getByText("Current resume · v2").waitFor({ state: "attached" });
+        await picker.selectOption({ label: "Unsaved resume · v1" });
+        await shell.getByText(/Unsaved draft from v1.*v2/).waitFor();
+        assert.equal(await name.inputValue(), "Unsaved resume");
+        assert.match(await picker.inputValue(), /:1$/);
+        const remove = shell.locator(".rv-actions").getByRole("button", { name: "Delete resume" });
+        const dialog = shell.getByRole("dialog", { name: "Delete this resume and all its revisions?" });
+        await remove.press("Enter");
+        await dialog.getByText("Current resume", { exact: true }).waitFor();
+        assert.ok(
+            await dialog.getByRole("button", { name: "Keep resume" }).evaluate((b) => b === document.activeElement),
+        );
+        await shell.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+        assert.ok(await remove.evaluate((b) => b === document.activeElement));
+        assert.equal(await name.inputValue(), "Unsaved resume");
+        await save.click();
+        await picker.getByText("Unsaved resume · v3").waitFor({ state: "attached" });
+        await remove.click();
+        await dialog.getByRole("button", { name: "Delete resume" }).click();
+        await shell.getByText("Resume deleted.").waitFor();
+        assert.ok(await picker.evaluate((element) => element === document.activeElement));
+        assert.equal(await picker.locator("option").count(), 1);
         await open("Career profile");
         await shell.getByLabel("Job title").waitFor();
         assert.equal(await shell.getByLabel("Job title").inputValue(), fields.title);

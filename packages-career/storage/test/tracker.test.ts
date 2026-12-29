@@ -151,7 +151,7 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
     store.tracker.attach(id, new Uint8Array([1, 2, 3]), "Classic", "first");
     store.tracker.run({ action: "confirm", id, pageId: 1 });
     store.tracker.answer(id, { question, answer: "Later" });
-    assert.throws(() => store.tracker.attach(id, new Uint8Array([4]), "Modern"));
+    assert.throws(() => store.tracker.attach(id, new Uint8Array([4]), "Modern"), /frozen PDF/);
     store.tracker.saveReport(id, { ...report, resume: "Later" });
     assert.ok(
         store.update({
@@ -169,7 +169,7 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
         }).ok,
     );
     assert.equal(store.application(source.jobId), undefined);
-    store.removeApplication(source.jobId);
+    assert.equal(store.removeApplication(source.jobId), true);
     store.close();
     const restored = openCareerStore(path);
     t.after(restored.close);
@@ -180,6 +180,9 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
     assert.deepEqual(run({ action: "pdf", id }).bytes, new Uint8Array([1, 2, 3]));
     run({ action: "edit", id, status: "Interview", followUp: "2026-10-01", notes: "Recruiter call" });
     run({ action: "edit", id, status: "Rejected" });
+    const rejected = run({ action: "detail", id }).item!;
+    assert.equal(rejected.status, "Rejected");
+    assert.equal(rejected.notes, "Recruiter call");
     assert.equal(run({ action: "due", day: "2026-10-02" }).due, 1);
     assert.equal(rates(run({ action: "list" }).records!).interviewRate, "100%");
     run({ action: "remove", id });

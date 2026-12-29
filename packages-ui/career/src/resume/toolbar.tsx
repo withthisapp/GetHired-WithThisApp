@@ -5,12 +5,32 @@
  * @description Toolbar
  */
 
+import { useId, useLayoutEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
 import { SudoButton } from "@sudoui-react/button/styled";
 import type { VersionEditor } from "./use-versions.ts";
 
 export function VersionToolbar({ editor }: { editor: VersionEditor }) {
     const { draft, versions, notice, dirty, busy, confirm, ask, save, proceed, selectVersion, change, close } = editor;
+    const { restoredFrom } = editor;
+    const saved = versions.find((item) => item.id === draft.id);
+    const canDelete = saved?.version === draft.version;
+    const picker = useRef<HTMLSelectElement>(null);
+    const dialog = useRef<HTMLDialogElement>(null);
+    const titleId = useId();
+    const descriptionId = useId();
+    useLayoutEffect(() => {
+        const element = dialog.current;
+        if (confirm === "delete" && canDelete) {
+            element?.showModal();
+        } else if (element?.open) {
+            element.close();
+            // A completed deletion removes the original trigger.
+            if (!draft.version) {
+                picker.current?.focus();
+            }
+        }
+    }, [confirm, canDelete, draft.version]);
     const getSavedStatus = () => {
         if (dirty) {
             return "Unsaved changes";
@@ -29,8 +49,9 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                     <label>
                         Saved version
                         <select
+                            ref={picker}
                             disabled={busy}
-                            value={draft.version ? draft.id + ":" + draft.version : ""}
+                            value={draft.version ? draft.id + ":" + (restoredFrom ?? draft.version) : ""}
                             onChange={(e) => void selectVersion(e.target.value)}
                         >
                             <option value="">New resume</option>
@@ -94,10 +115,10 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                             <button
                                 type="button"
                                 className="cp-link"
-                                disabled={busy}
+                                disabled={busy || !canDelete}
                                 onClick={() => void ask("delete")}
                             >
-                                Delete version
+                                Delete resume
                             </button>
                         </>
                     )}
@@ -113,13 +134,20 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                     <ArrowLeft size={14} />
                     Back to profile
                 </button>
-                <small role="status">{notice || getSavedStatus()}</small>
-                {confirm && (
+                <small role="status">
+                    {restoredFrom !== undefined && (
+                        <>
+                            Unsaved draft from v{restoredFrom}. Latest saved version is v{draft.version}.{" "}
+                        </>
+                    )}
+                    {notice || (restoredFrom !== undefined ? "Save to create a new revision." : getSavedStatus())}
+                </small>
+                {confirm && confirm !== "delete" && (
                     <div
                         role="alert"
                         className="cp-actions"
                     >
-                        {confirm === "delete" ? "Delete this version?" : "Discard unsaved changes?"}
+                        Discard unsaved changes?
                         <button
                             className="cp-link"
                             disabled={busy}
@@ -132,11 +160,48 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                             disabled={busy}
                             onClick={() => void proceed()}
                         >
-                            {confirm === "delete" ? "Delete" : "Discard"}
+                            Discard
                         </button>
                     </div>
                 )}
             </div>
+            <dialog
+                ref={dialog}
+                className="cp-panel rv-delete"
+                aria-labelledby={titleId}
+                aria-describedby={descriptionId}
+                onCancel={(event) => {
+                    event.preventDefault();
+                    if (!busy) {
+                        ask(undefined);
+                    }
+                }}
+            >
+                <h2 id={titleId}>Delete this resume and all its revisions?</h2>
+                <p id={descriptionId}>
+                    <strong>{saved?.name}</strong> · v{saved?.version}
+                    <br />
+                    {dirty && "Your unsaved changes will also be lost. "}This cannot be undone.
+                </p>
+                <div className="cp-actions">
+                    <SudoButton
+                        type="button"
+                        variant="outline"
+                        isDisabled={busy}
+                        onClick={() => void ask(undefined)}
+                    >
+                        Keep resume
+                    </SudoButton>
+                    <SudoButton
+                        type="button"
+                        variant="destructive"
+                        isDisabled={busy}
+                        onClick={() => void proceed()}
+                    >
+                        Delete resume
+                    </SudoButton>
+                </div>
+            </dialog>
         </>
     );
 }

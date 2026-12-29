@@ -88,7 +88,7 @@ export function Environment({
                     type="submit"
                     isDisabled={busy || target.kind === "empty"}
                 >
-                    {message ? "Send" : "Open"}{" "}
+                    {message ? "Send to OpenAI" : "Open"}{" "}
                     <ArrowRight
                         size={17}
                         aria-hidden="true"

@@ -363,7 +363,8 @@ test("only the current job version can be edited, attached or reused for a lette
     assert.equal(store.saveVersion(job.report.selection), null);
     const updated = store.application(job.id)!;
     assert.deepEqual(updated.report.selection, saved);
-    assert.equal(store.removeVersion(saved.id, saved.version), false);
+    assert.equal(store.deleteResume(saved.id, job.report.selection.version), "stale");
+    assert.equal(store.deleteResume(saved.id, saved.version), "linked");
     assert.match(updated.report.resume, /Added caching with a teammate/);
     assert.equal(updated.letter, undefined);
     assert.equal(updated.revisions?.[0]?.text, "Edited");
@@ -549,8 +550,13 @@ test("saved versions reject stale writes and cannot restore revoked highlights",
     assert.ok(current);
     assert.deepEqual(current.highlights, []);
     assert.deepEqual(current.rewrites, []);
-    assert.equal(store.removeVersion(saved.id, saved.version), false);
-    assert.equal(store.removeVersion(current.id, current.version), true);
+    const copy = store.saveVersion({ ...current, id: crypto.randomUUID(), version: 0 });
+    assert.ok(copy);
+    assert.equal(store.deleteResume(saved.id, saved.version), "stale");
+    assert.deepEqual(store.versions(), [copy, current, saved]);
+    assert.equal(store.deleteResume(current.id, current.version), "deleted");
+    assert.deepEqual(store.versions(), [copy]);
+    assert.equal(store.deleteResume(current.id, current.version), "stale");
 });
 
 test("invalid dates, missing owners, missing sources and injected approval cannot change the profile", (t) => {

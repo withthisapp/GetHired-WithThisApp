@@ -55,6 +55,7 @@ test("a generated draft defaults to use once and any edit revokes earlier replac
     assert.equal(draft.memory.answer?.lifetime, "always");
     edit().setRemember("job");
     edit().setOptions({ replace: "old answer" });
+    assert.equal(draft.memory.answer?.replace, "old answer");
     edit().setEdit("revised");
     assert.equal(draft.remember.answer, "job");
     assert.equal(draft.memory.answer?.replace, undefined);
@@ -109,16 +110,28 @@ test("quick answers and the panel agree on retention, including skip and use onc
         };
         const quick = quickAnswers(scan, { draft, answers: { items: [] }, details: {} }, undefined, {});
         const expected = scope === "skip" ? undefined : scope;
-        assert.equal(quick.question("q")?.editor?.remember, expected);
+        const editor = quick.question("q")?.editor;
+        assert.ok(editor);
+        assert.equal(editor.remember, expected);
         const panel = reviewFields(scan, { ...draft, edits: { q: "Vim" } }, [], undefined, {}).prepared[0]!;
         assert.equal(panel.plan.save.remember, expected);
         if (expected === "job") {
             assert.equal(panel.plan.save.jobId, "job");
         }
-        const prepare = (remember: boolean) =>
-            quick.prepare([{ key: "key", value: "Vim", remember }], new Map([["key", "q"]]));
-        assert.equal(prepare(false)?.[0]?.plan.save.remember, undefined);
-        assert.equal(prepare(true)?.[0]?.plan.save.remember, expected);
+        for (const remember of [false, true]) {
+            const prepared = quick.prepare([{ key: "key", value: "Vim", remember }], new Map([["key", "q"]]));
+            if (remember && scope === "skip") {
+                assert.equal(prepared, undefined);
+                continue;
+            }
+            assert.ok(prepared);
+            assert.equal(prepared.length, 1);
+            const { field, plan, value } = prepared[0]!;
+            assert.equal(field.id, "q");
+            assert.equal(value, "Vim");
+            assert.equal(plan.blocked, false);
+            assert.equal(plan.save.remember, remember ? scope : undefined);
+        }
     }
 });
 

@@ -10,3 +10,28 @@
     margin: 12px 0;
     box-shadow: 0 3px 16px #17263820;
 }
+.rv-area .rv-proof {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+}
+.rv-area .rv-proof p {
+    margin: 6px 12px 0;
+}
+.rv-area .rv-pages {
+    position: relative;
+    flex: 1;
+    overflow: auto;
+    padding: 12px;
+    overflow-anchor: none;
+}
+.rv-area .rv-pages > div {
+    margin: 0 auto;
+}
+.rv-area .rv-pages canvas {
+    display: block;
+    margin: 0;
+}
+.rv-area .rv-pages canvas + canvas {
+    margin-top: 12px;
+}

@@ -10,10 +10,13 @@ import { classic, type ResumeFormat, type ResumeVersion } from "@get-hired/caree
 import { usage } from "@get-hired/career-profile/layout";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Minus, Plus, Scan } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useProof } from "./measurement.ts";
 import { Proof } from "./proof.tsx";
 import { Suggestions } from "./suggestions.tsx";
+
+const minZoom = 10;
+const maxZoom = 200;
 
 export function Preview({
     career,
@@ -30,7 +33,6 @@ export function Preview({
     locked: boolean;
     change: (patch: Partial<ResumeVersion>) => void;
 }) {
-    const area = useRef<HTMLDivElement>(null);
     const { plan, bytes, status: message } = useProof(career, version, details);
     const [status, setStatus] = useState("");
     const [zoom, setZoom] = useState(0);
@@ -41,21 +43,16 @@ export function Preview({
         setView("live");
         setStatus("");
     }, [profile, version, details]);
-    useLayoutEffect(() => {
-        const observer = new ResizeObserver(([entry]) => {
-            if (entry) {
-                setBounds({ width: entry.contentRect.width, height: entry.contentRect.height });
-            }
-        });
-        observer.observe(area.current!);
-        return () => void observer.disconnect();
-    }, []);
-    useLayoutEffect(() => {
-        area.current?.scrollTo(0, 0);
-    }, [view]);
     const width = plan?.sheet.width ?? 816;
     const height = plan?.sheet.height ?? 1056;
-    const scale = zoom || Math.max(0.1, Math.min((bounds.width - 32) / width, (bounds.height - 26) / height, 1));
+    const fit = Math.floor(100 * Math.min(bounds.width / width, bounds.height / height, 1));
+    const percent = zoom || Math.max(minZoom, fit);
+    function adjustZoom(step: number) {
+        const next = Math.min(maxZoom, Math.max(minZoom, percent + step));
+        if (next !== percent) {
+            setZoom(next);
+        }
+    }
     const overflow = plan && (plan.tooTall || plan.pages.length > (version.pages === "auto" ? 2 : version.pages));
     const design = version.design ?? classic;
     const applied = plan?.sheet.design;
@@ -100,15 +97,17 @@ export function Preview({
                     <button
                         type="button"
                         aria-label="Zoom out"
-                        onClick={() => void setZoom(Math.max(0.25, scale - 0.1))}
+                        aria-disabled={percent === minZoom}
+                        onClick={() => void adjustZoom(-10)}
                     >
                         <Minus size={15} />
                     </button>
-                    <span>{Math.round(scale * 100)}%</span>
+                    <output aria-label="Preview zoom">{percent}%</output>
                     <button
                         type="button"
                         aria-label="Zoom in"
-                        onClick={() => void setZoom(Math.min(2, scale + 0.1))}
+                        aria-disabled={percent === maxZoom}
+                        onClick={() => void adjustZoom(10)}
                     >
                         <Plus size={15} />
                     </button>
@@ -116,6 +115,7 @@ export function Preview({
                         type="button"
                         title="Fit page"
                         aria-label="Fit page"
+                        aria-pressed={zoom === 0}
                         onClick={() => void setZoom(0)}
                     >
                         <Scan size={16} />
@@ -164,15 +164,13 @@ export function Preview({
                     Export PDF
                 </SudoButton>
             </div>
-            <div
-                className="rv-area"
-                ref={area}
-            >
+            <div className="rv-area">
                 {view === "live" && bytes && (
                     <Proof
                         bytes={bytes}
                         plan={plan}
-                        width={width * scale}
+                        width={(width * percent) / 100}
+                        onResize={setBounds}
                     />
                 )}
                 {view === "live" && !bytes && <p className="rv-message">{message}</p>}

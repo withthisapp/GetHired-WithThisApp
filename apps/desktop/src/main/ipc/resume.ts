@@ -85,8 +85,12 @@ export function resumeRoutes(ipc: ShellIPC, win: BrowserWindow, { getCareer, get
                     return null;
                 }
             },
-            "resume:remove": (id, version) =>
-                typeof id === "string" && Number.isSafeInteger(version) && getCareer().removeVersion(id, version),
+            "resume:remove": (id, version) => {
+                if (typeof id !== "string" || !Number.isSafeInteger(version) || version < 1) {
+                    throw new Error("Invalid resume deletion.");
+                }
+                return getCareer().deleteResume(id, version);
+            },
         },
         commands: {
             "resume:cancel-fit": cancelFit,

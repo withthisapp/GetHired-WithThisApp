@@ -18,7 +18,7 @@ import { useEffect, useState } from "react";
 import { editVersion } from "./selection.ts";
 
 interface VersionOptions {
-    career: Pick<ResumeAPI, "versions" | "saveVersion" | "removeVersion">;
+    career: Pick<ResumeAPI, "versions" | "saveVersion" | "deleteResume">;
     preferences: Preferences;
     profile: CareerProfile;
     initial?: ResumeVersion | undefined;
@@ -33,6 +33,8 @@ export function useVersions({ career, preferences, profile, initial, close, save
     const [draft, setDraft] = useState(() =>
         initial ? refreshVersion(initial, profile) : newVersion(profile, preferences),
     );
+    // The picker follows the loaded content. Writes still compare against the saved head.
+    const [restoredFrom, setRestoredFrom] = useState<number>();
     const [notice, notify] = useState(
         initial ? "Changes to resume content require a new letter. Earlier drafts stay available." : "",
     );
@@ -56,12 +58,14 @@ export function useVersions({ career, preferences, profile, initial, close, save
         const latest = versions.find((v) => v.id === next.id);
         if (latest && latest.version > next.version) {
             setDraft({ ...current, version: latest.version });
+            setRestoredFrom(next.version);
             mark(true);
-            notify("Earlier revision loaded. Save to restore as a new version.");
+            notify("");
             ask(undefined);
             return;
         }
         setDraft(current);
+        setRestoredFrom(undefined);
         const tailored = next.id === initial?.id;
         mark(false);
         const getVersionStatus = () => {
@@ -128,13 +132,18 @@ export function useVersions({ career, preferences, profile, initial, close, save
         }
         lock(true);
         try {
-            if (!(await career.removeVersion(draft.id, draft.version))) {
-                throw new Error();
+            const result = await career.deleteResume(draft.id, draft.version);
+            if (result === "linked") {
+                notify("A job still uses this resume. You can save an independent copy.");
+            } else if (result === "stale") {
+                notify("This resume changed or was removed. Save a copy to keep your edits, then reopen Resumes.");
+            } else {
+                setVersions(versions.filter((item) => item.id !== draft.id));
+                load(newVersion(profile, preferences));
+                notify("Resume deleted.");
             }
-            setVersions(versions.filter((item) => item.id !== draft.id));
-            load(newVersion(profile, preferences));
         } catch {
-            notify("Check whether a job still uses this version. Forget that job before deleting its resume.");
+            notify("Could not confirm deletion. Check saved versions before trying again.");
         } finally {
             lock(false);
             ask(undefined);
@@ -158,6 +167,7 @@ export function useVersions({ career, preferences, profile, initial, close, save
     }
     return {
         draft,
+        restoredFrom,
         versions,
         notice,
         dirty,
