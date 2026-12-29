@@ -55,7 +55,7 @@ function indexEvidence(profile: CareerProfile) {
             owner: f.experienceId,
             kind,
             title,
-            organization: organization ?? null,
+            organization,
             start,
             end,
             statement: f.statement,

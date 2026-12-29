@@ -162,7 +162,7 @@ export function resumeContent(selection: ResumeVersion, profile: CareerProfile) 
                 owner,
                 confirmedAt: fact.confirmedAt!,
                 title,
-                organization: organization ?? null,
+                organization,
                 start,
                 end,
                 statement: fact.statement,
