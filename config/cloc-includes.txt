@@ -1,4 +1,5 @@
-.prettierrc.json
+.oxfmtrc.json
+.oxlintrc.json
 Makefile
 apps/desktop/index.html
 apps/desktop/indicator.html

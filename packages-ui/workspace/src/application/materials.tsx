@@ -43,11 +43,7 @@ export default function Resume({
                     Resume · {design?.template} · {design?.paper}
                 </small>
                 <strong>
-                    <ResumeStats
-                        career={career}
-                        version={selection}
-                        details={details}
-                    />
+                    <ResumeStats career={career} version={selection} details={details} />
                 </strong>
                 <small>
                     {selection.highlights.length} {selection.highlights.length === 1 ? "highlight" : "highlights"} ·{" "}
@@ -76,27 +72,16 @@ export default function Resume({
                     <p>No matching highlights. Review your profile before using this draft.</p>
                 )}
                 <div className="ga-row">
-                    <button
-                        type="button"
-                        className="ga-link"
-                        onClick={() => void show(!preview)}
-                    >
+                    <button type="button" className="ga-link" onClick={() => void show(!preview)}>
                         {preview ? "Hide preview" : "Preview"}
                     </button>
-                    <button
-                        type="button"
-                        className="ga-link"
-                        onClick={() => void tailor(report)}
-                    >
+                    <button type="button" className="ga-link" onClick={() => void tailor(report)}>
                         Edit tailored resume
                     </button>
                 </div>
                 {preview && (
                     <div className="ga-preview">
-                        <Proof
-                            career={career}
-                            version={selection}
-                        />
+                        <Proof career={career} version={selection} />
                     </div>
                 )}
                 <SudoButton
@@ -150,13 +135,7 @@ export default function Resume({
             <div className="ga-card">
                 <strong>Cover letter</strong>
                 {job.letter ? (
-                    <LetterEditor
-                        key={job.letter.id}
-                        jobId={job.id}
-                        letter={job.letter}
-                        run={run}
-                        busy={busy}
-                    />
+                    <LetterEditor key={job.letter.id} jobId={job.id} letter={job.letter} run={run} busy={busy} />
                 ) : (
                     <SudoButton
                         type="button"
@@ -241,10 +220,7 @@ export default function Resume({
                 <details>
                     <summary>Profile history ({history.length})</summary>
                     {history.map((e, i) => (
-                        <details
-                            className="ga-entry"
-                            key={i}
-                        >
+                        <details className="ga-entry" key={i}>
                             <summary>
                                 {e.organization || e.title} · {e.kind}
                             </summary>
@@ -291,10 +267,7 @@ export default function Resume({
                         return "Needs evidence";
                     };
                     return (
-                        <div
-                            key={i}
-                            className="ga-card"
-                        >
+                        <div key={i} className="ga-card">
                             <small>
                                 {r.required ? "Required" : "Preferred"} · {getEvidenceLabel()}
                             </small>

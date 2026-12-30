@@ -116,17 +116,10 @@ export function AgentFolder({
         career.cancelImport();
     }
     return (
-        <FolderPanel
-            {...panel}
-            busy={!!status || running}
-            error={error}
-        >
+        <FolderPanel {...panel} busy={!!status || running} error={error}>
             <div>
                 <h2 className="cp-explore-title">
-                    <Sparkles
-                        size={17}
-                        aria-hidden="true"
-                    />
+                    <Sparkles size={17} aria-hidden="true" />
                     Explore with OpenAI
                 </h2>
                 <p>
@@ -139,23 +132,14 @@ export function AgentFolder({
                 <>
                     <div className="cp-row cp-tools">
                         {grant && <strong>{grant.name}</strong>}
-                        <SudoButton
-                            type="button"
-                            variant="outline"
-                            isDisabled={!!status}
-                            onClick={() => void choose()}
-                        >
+                        <SudoButton type="button" variant="outline" isDisabled={!!status} onClick={() => void choose()}>
                             <FolderSearch size={16} />
                             {grant ? "Change folder" : "Choose a folder"}
                         </SudoButton>
                     </div>
                     {grant && (
                         <>
-                            <BuildOption
-                                disabled={!!status}
-                                checked={includeBuild}
-                                onChange={setIncludeBuild}
-                            />
+                            <BuildOption disabled={!!status} checked={includeBuild} onChange={setIncludeBuild} />
                             <div className="cp-consent">
                                 <strong>Share with OpenAI for this exploration</strong>
                                 <p>
@@ -167,11 +151,7 @@ export function AgentFolder({
                                     Up to 12 billable requests. Cancelling stops future requests but cannot recall
                                     shared text.
                                 </p>
-                                <SudoButton
-                                    type="button"
-                                    isDisabled={!!status}
-                                    onClick={() => void start()}
-                                >
+                                <SudoButton type="button" isDisabled={!!status} onClick={() => void start()}>
                                     Allow &amp; start exploration
                                 </SudoButton>
                             </div>
@@ -192,20 +172,13 @@ export function AgentFolder({
             ) : (
                 <div className="cp-row cp-tools">
                     <p role="status">{status}</p>
-                    <SudoButton
-                        type="button"
-                        variant="outline"
-                        onClick={cancel}
-                    >
+                    <SudoButton type="button" variant="outline" onClick={cancel}>
                         Cancel exploration
                     </SudoButton>
                 </div>
             )}
             {!!activity.length && (
-                <details
-                    className="cp-exploration"
-                    open
-                >
+                <details className="cp-exploration" open>
                     <summary>Exploration activity</summary>
                     <ol>
                         {activity.map((line, i) => (

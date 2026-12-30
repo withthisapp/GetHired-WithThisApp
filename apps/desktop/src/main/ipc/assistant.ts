@@ -64,12 +64,7 @@ export function assistantRoutes(
                 return usage.requests ? { ...result, ...usage } : result;
             },
         },
-        commands: {
-            "tasks:command": task,
-            "assistant:cancel": assistant.cancel,
-        },
-        snapshots: {
-            tasks: publishTasks,
-        },
+        commands: { "tasks:command": task, "assistant:cancel": assistant.cancel },
+        snapshots: { tasks: publishTasks },
     } satisfies FeatureRoutes;
 }

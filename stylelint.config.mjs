@@ -10,4 +10,11 @@ export default {
     reportDescriptionlessDisables: true,
     reportInvalidScopeDisables: true,
     reportNeedlessDisables: true,
+    overrides: [
+        {
+            files: ["**/*.astro"],
+            customSyntax: "postcss-html",
+            rules: { "selector-pseudo-class-no-unknown": [true, { ignorePseudoClasses: ["global"] }] },
+        },
+    ],
 };

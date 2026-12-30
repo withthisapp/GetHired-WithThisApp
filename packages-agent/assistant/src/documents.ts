@@ -56,9 +56,7 @@ const resume = z.strictObject({
     bullets: z.array(z.strictObject({ sources: ids.min(1), text: z.string() })),
 });
 type ResumeInput = z.infer<typeof resume> & { order?: Section[] };
-const letter = z.strictObject({
-    passages: z.array(z.strictObject({ text: z.string(), sources: ids })),
-});
+const letter = z.strictObject({ passages: z.array(z.strictObject({ text: z.string(), sources: ids })) });
 type Layout = { heights?: number[]; pages: number[]; error?: string | undefined };
 export type DocumentRenderer = {
     resume(selection: ResumeVersion): Promise<Layout>;
@@ -199,7 +197,8 @@ export function buildLetter(
 }
 
 type Request =
-    { kind: "resume" } | { kind: "letter"; report: Report; target: LetterTarget; previous?: string | undefined };
+    | { kind: "resume" }
+    | { kind: "letter"; report: Report; target: LetterTarget; previous?: string | undefined };
 type Draft = { kind: "resume"; report: Report } | { kind: "letter"; letter: Letter };
 
 // Keep raw edit differences out of the writer, even when they come from a different job.
@@ -307,10 +306,7 @@ export function resumeReview(profile: CareerProfile, report: Report, library: Li
     const outline = lines(compose(report.selection, profile, {})).map((row) =>
         row.id ? indices.get(row.id)! : [row.label, row.text, row.right].filter(Boolean).join(" "),
     );
-    return {
-        outline,
-        ...reviewEvidence(library, claims, report.requirements),
-    };
+    return { outline, ...reviewEvidence(library, claims, report.requirements) };
 }
 
 export async function writeDocument(client: ModelClient, context: Context, request: Request) {

@@ -117,7 +117,8 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
         if (command.action === "pdf") {
             return {
                 bytes: db.prepare("SELECT pdf FROM application_snapshots WHERE record=?").get(command.id)?.pdf as
-                    Uint8Array | undefined,
+                    | Uint8Array
+                    | undefined,
             };
         }
         if (command.action === "check") {

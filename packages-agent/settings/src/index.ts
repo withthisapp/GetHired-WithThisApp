@@ -5,17 +5,22 @@
  * @description Index
  */
 
-export const agentModel = {
-    model: "gpt-6.2-sol",
-    name: "GPT-6.2 Sol",
-    reasoning: { effort: "medium" },
-} as const;
+export const agentModel = { model: "gpt-6.2-sol", name: "GPT-6.2 Sol", reasoning: { effort: "medium" } } as const;
 
 export type SettingsState = { state: "empty" | "locked" | "unavailable" | "configured" | "session" };
 export type SettingsResult = SettingsState | { state: "error"; reason: "invalidKey" | "storage" };
 
 export type Feature =
-    "flow" | "match" | "option" | "analyze" | "fit" | "draft" | "import" | "explore" | "profile" | "chat";
+    | "flow"
+    | "match"
+    | "option"
+    | "analyze"
+    | "fit"
+    | "draft"
+    | "import"
+    | "explore"
+    | "profile"
+    | "chat";
 // Request-scoped only. Slots and choices come from the application's offered
 // codes. Live field IDs join decisions to receipts and never enter the ledger.
 export interface ModelDecision {

@@ -30,15 +30,7 @@ export async function preparationTarget(
     const id = request.action === "refresh" ? request.jobId : identify(source?.host ?? host, description);
     return posting?.id === id
         ? posting
-        : {
-              id,
-              description,
-              host,
-              title: "Application",
-              employer: "",
-              ...source,
-              url: restorableURL(source?.url),
-          };
+        : { id, description, host, title: "Application", employer: "", ...source, url: restorableURL(source?.url) };
 }
 
 export function materials(

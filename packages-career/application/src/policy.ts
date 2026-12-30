@@ -14,14 +14,7 @@ import { dependent, fieldPolicy, savedForField, answerFact, savedValue, type Mem
 // Optional letter controls can coexist with Next. Keep the step open for review.
 export function mayAdvance(
     access: SolPermissions | undefined,
-    step: {
-        next?: string;
-        blocked?: boolean;
-        final?: boolean;
-        frame?: string;
-        platform?: string;
-        fields: Field[];
-    },
+    step: { next?: string; blocked?: boolean; final?: boolean; frame?: string; platform?: string; fields: Field[] },
 ) {
     return (
         !!step.next &&

@@ -177,10 +177,7 @@ export function createInspection(preparation: Preparation, tracker: Pick<ReturnT
             scan.fields.splice(resumeIndex, 1);
         }
         const edits = learn
-            ? scan.learned.map((edit: { field: Field; value: string }) => ({
-                  ...edit,
-                  origin: restore(edit.field),
-              }))
+            ? scan.learned.map((edit: { field: Field; value: string }) => ({ ...edit, origin: restore(edit.field) }))
             : [];
         const learning = learnSiteChanges(store, edits, known, memoryPosting);
         const detected = sources.get(page);

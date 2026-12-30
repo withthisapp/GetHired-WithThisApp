@@ -34,10 +34,7 @@ export function Appearance({
         return (
             <label>
                 {label}
-                <select
-                    value={value[key]}
-                    onChange={(e) => void update({ [key]: e.target.value })}
-                >
+                <select value={value[key]} onChange={(e) => void update({ [key]: e.target.value })}>
                     {options.map((option) => (
                         <option key={option}>{option}</option>
                     ))}
@@ -47,11 +44,7 @@ export function Appearance({
     }
     return (
         <div className="cp-editor rv-design">
-            <div
-                className="rv-templates"
-                role="group"
-                aria-label="Template"
-            >
+            <div className="rv-templates" role="group" aria-label="Template">
                 {(["Classic", "Modern", "Compact"] as const).map((t) => (
                     <button
                         type="button"
@@ -68,11 +61,7 @@ export function Appearance({
                 {select("paper", "Paper", ["Letter", "A4"])}
                 {select("dates", "Dates", ["Short", "Numeric", "Long"])}
             </div>
-            <button
-                type="button"
-                className="cp-link"
-                onClick={() => void saveDesign()}
-            >
+            <button type="button" className="cp-link" onClick={() => void saveDesign()}>
                 Use this template and paper by default
             </button>
             {select("font", "Font", ["XCharter", "Heros", "Termes", "Pagella"])}
@@ -102,21 +91,14 @@ export function Appearance({
             </div>
             {select("density", "Density", ["Roomy", "Standard", "Tight"])}
             <label className="cp-check">
-                <input
-                    type="checkbox"
-                    checked={value.auto}
-                    onChange={(e) => void update({ auto: e.target.checked })}
-                />
+                <input type="checkbox" checked={value.auto} onChange={(e) => void update({ auto: e.target.checked })} />
                 Optimize layout automatically
             </label>
             <small>Reduce spacing, margins and type size only as needed. The preview shows the applied settings.</small>
             <h2>Section order</h2>
             <div>
                 {sections.map((key, i) => (
-                    <div
-                        className="rv-pick"
-                        key={key}
-                    >
+                    <div className="rv-pick" key={key}>
                         <span>{sectionLabel(key)}</span>
                         {[-1, 1].map((step) => (
                             <button

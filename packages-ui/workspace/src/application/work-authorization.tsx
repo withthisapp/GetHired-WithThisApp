@@ -44,10 +44,7 @@ export function WorkAuthorization({
         if (!next || sponsorship(next).conflict) {
             return void warn("Check the combined sponsorship answer against the two time periods.");
         }
-        const data = {
-            ...details,
-            eligibility: [...(details.eligibility ?? []).filter((item) => item !== row), next],
-        };
+        const data = { ...details, eligibility: [...(details.eligibility ?? []).filter((item) => item !== row), next] };
         const updated = countryRecord(data, country, job.employer);
         if (updated.issue || updated.row !== next) {
             return void warn("Check employer, expiry and conflicting rules in My details.");
@@ -76,17 +73,9 @@ export function WorkAuthorization({
                 Check the job country. Leave the combined answer blank if you answered both periods. Enable automatic
                 filling to reuse across jobs.
             </small>
-            <input
-                type="hidden"
-                name="countryName"
-                value={country}
-            />
+            <input type="hidden" name="countryName" value={country} />
             <CountryFields row={row ?? {}} />
-            <SudoButton
-                isDisabled={busy}
-                type="submit"
-                size="small"
-            >
+            <SudoButton isDisabled={busy} type="submit" size="small">
                 {row ? "Update country preferences" : "Save country preferences"}
             </SudoButton>
         </form>

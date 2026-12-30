@@ -32,11 +32,7 @@ export function AnswerFilters({
             </label>
             <label>
                 Memory scope
-                <select
-                    value={scope}
-                    disabled={disabled}
-                    onChange={(e) => void filter(e.target.value)}
-                >
+                <select value={scope} disabled={disabled} onChange={(e) => void filter(e.target.value)}>
                     <option value="all">All answers</option>
                     <option value="shared">Across jobs</option>
                     <option value="company">Company only</option>
@@ -73,16 +69,9 @@ export function Renewal({
         <div className="cp-row">
             <label>
                 Review selected answers again
-                <select
-                    value={lifetime}
-                    disabled={busy}
-                    onChange={(e) => void schedule(e.target.value as Lifetime)}
-                >
+                <select value={lifetime} disabled={busy} onChange={(e) => void schedule(e.target.value as Lifetime)}>
                     {lifetimes.map((t) => (
-                        <option
-                            key={t}
-                            value={t}
-                        >
+                        <option key={t} value={t}>
                             {t === "always" ? "No scheduled review" : "After " + t + " days"}
                         </option>
                     ))}
@@ -97,11 +86,7 @@ export function Renewal({
             >
                 Confirm and renew {count} from today
             </button>
-            <button
-                type="button"
-                className="cp-link"
-                onClick={clear}
-            >
+            <button type="button" className="cp-link" onClick={clear}>
                 Clear selection
             </button>
         </div>

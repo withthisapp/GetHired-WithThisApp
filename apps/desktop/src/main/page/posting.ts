@@ -110,12 +110,7 @@ export function readPosting() {
     )
         ?.innerText.trim()
         .slice(0, 240);
-    return {
-        title,
-        employer,
-        location: city,
-        description: [title, employer, description].filter(Boolean).join("\n"),
-    };
+    return { title, employer, location: city, description: [title, employer, description].filter(Boolean).join("\n") };
 }
 
 export function readJobText() {

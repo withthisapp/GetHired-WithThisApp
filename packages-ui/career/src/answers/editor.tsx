@@ -50,10 +50,7 @@ export function AnswerEditor({
                             onChange={(e) => void edit({ ...editing, lifetime: e.target.value as Lifetime })}
                         >
                             {lifetimes.map((t) => (
-                                <option
-                                    key={t}
-                                    value={t}
-                                >
+                                <option key={t} value={t}>
                                     {t === "always" ? "No scheduled reminder" : "After " + t + " days"}
                                 </option>
                             ))}
@@ -62,19 +59,10 @@ export function AnswerEditor({
                 </>
             )}
             <div className="cp-row">
-                <button
-                    type="button"
-                    className="cp-link"
-                    disabled={busy}
-                    onClick={() => void edit(undefined)}
-                >
+                <button type="button" className="cp-link" disabled={busy} onClick={() => void edit(undefined)}>
                     Cancel
                 </button>
-                <SudoButton
-                    size="small"
-                    type="submit"
-                    isDisabled={busy || (!editing.removing && !editing.text.trim())}
-                >
+                <SudoButton size="small" type="submit" isDisabled={busy || (!editing.removing && !editing.text.trim())}>
                     {editing.removing ? "Confirm removal" : "Save answer"}
                 </SudoButton>
             </div>

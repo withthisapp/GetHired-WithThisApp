@@ -56,10 +56,7 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                         >
                             <option value="">New resume</option>
                             {versions.map((item) => (
-                                <option
-                                    key={item.id + ":" + item.version}
-                                    value={item.id + ":" + item.version}
-                                >
+                                <option key={item.id + ":" + item.version} value={item.id + ":" + item.version}>
                                     {item.name} · v{item.version}
                                 </option>
                             ))}
@@ -95,21 +92,12 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                     </label>
                 </div>
                 <div className="rv-actions">
-                    <SudoButton
-                        type="button"
-                        isDisabled={!draft.name.trim() || busy}
-                        onClick={() => void save(false)}
-                    >
+                    <SudoButton type="button" isDisabled={!draft.name.trim() || busy} onClick={() => void save(false)}>
                         Save version
                     </SudoButton>
                     {!!draft.version && (
                         <>
-                            <button
-                                type="button"
-                                className="cp-link"
-                                disabled={busy}
-                                onClick={() => void save(true)}
-                            >
+                            <button type="button" className="cp-link" disabled={busy} onClick={() => void save(true)}>
                                 Save a copy
                             </button>
                             <button
@@ -143,23 +131,12 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                     {notice || (restoredFrom !== undefined ? "Save to create a new revision." : getSavedStatus())}
                 </small>
                 {confirm && confirm !== "delete" && (
-                    <div
-                        role="alert"
-                        className="cp-actions"
-                    >
+                    <div role="alert" className="cp-actions">
                         Discard unsaved changes?
-                        <button
-                            className="cp-link"
-                            disabled={busy}
-                            onClick={() => void ask(undefined)}
-                        >
+                        <button className="cp-link" disabled={busy} onClick={() => void ask(undefined)}>
                             Cancel
                         </button>
-                        <button
-                            className="cp-link"
-                            disabled={busy}
-                            onClick={() => void proceed()}
-                        >
+                        <button className="cp-link" disabled={busy} onClick={() => void proceed()}>
                             Discard
                         </button>
                     </div>
@@ -184,20 +161,10 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                     {dirty && "Your unsaved changes will also be lost. "}This cannot be undone.
                 </p>
                 <div className="cp-actions">
-                    <SudoButton
-                        type="button"
-                        variant="outline"
-                        isDisabled={busy}
-                        onClick={() => void ask(undefined)}
-                    >
+                    <SudoButton type="button" variant="outline" isDisabled={busy} onClick={() => void ask(undefined)}>
                         Keep resume
                     </SudoButton>
-                    <SudoButton
-                        type="button"
-                        variant="destructive"
-                        isDisabled={busy}
-                        onClick={() => void proceed()}
-                    >
+                    <SudoButton type="button" variant="destructive" isDisabled={busy} onClick={() => void proceed()}>
                         Delete resume
                     </SudoButton>
                 </div>

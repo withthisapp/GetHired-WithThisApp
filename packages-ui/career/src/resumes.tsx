@@ -43,18 +43,10 @@ export default function Resumes({
         <article className="cp rv">
             <VersionToolbar editor={editor} />
             <div className="rv-layout">
-                <fieldset
-                    disabled={busy}
-                    className="cp-panel rv-list"
-                >
+                <fieldset disabled={busy} className="cp-panel rv-list">
                     <div className="rv-tabs">
                         {["Content", "Design"].map((t) => (
-                            <button
-                                type="button"
-                                key={t}
-                                aria-pressed={tab === t}
-                                onClick={() => void setTab(t)}
-                            >
+                            <button type="button" key={t} aria-pressed={tab === t} onClick={() => void setTab(t)}>
                                 {t}
                             </button>
                         ))}
@@ -67,16 +59,8 @@ export default function Resumes({
                             apply={(nextDesign) => void change({ design: nextDesign })}
                         />
                     )}
-                    <div
-                        hidden={tab !== "Content"}
-                        className="rv-content"
-                    >
-                        <ResumeContent
-                            profile={profile}
-                            version={draft}
-                            preferences={preferences}
-                            change={change}
-                        />
+                    <div hidden={tab !== "Content"} className="rv-content">
+                        <ResumeContent profile={profile} version={draft} preferences={preferences} change={change} />
                     </div>
                 </fieldset>
                 {active && (

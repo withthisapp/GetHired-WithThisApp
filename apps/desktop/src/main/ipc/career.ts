@@ -67,10 +67,7 @@ export function careerRoutes(ipc: ShellIPC, { getCareer, getKey, pool, record, i
                 }
                 return "Could not get a reply. Please try again.";
             };
-            return {
-                ok: false,
-                message: getChatMessage(),
-            };
+            return { ok: false, message: getChatMessage() };
         } finally {
             chatting = undefined;
         }
@@ -115,10 +112,7 @@ export function careerRoutes(ipc: ShellIPC, { getCareer, getKey, pool, record, i
                 }
                 return "Could not check this profile. Try again.";
             };
-            return {
-                ok: false,
-                message: getCheckMessage(),
-            };
+            return { ok: false, message: getCheckMessage() };
         } finally {
             if (checking === controller) {
                 checking = undefined;
@@ -163,9 +157,6 @@ export function careerRoutes(ipc: ShellIPC, { getCareer, getKey, pool, record, i
             "career:read": () => accessCareer(),
             "career:update": (update: unknown) => accessCareer(update ?? null),
         },
-        commands: {
-            "career:cancel-chat": cancelChat,
-            "career:cancel-check": cancelCheck,
-        },
+        commands: { "career:cancel-chat": cancelChat, "career:cancel-check": cancelCheck },
     } satisfies FeatureRoutes;
 }

@@ -212,7 +212,7 @@ export async function editDocuments<I, T>(
             "create_document",
             "Create a candidate. deliver measures, independently reviews and returns it on approval. review checks without selecting. draft only saves it.",
             z.strictObject({ mode: modeSchema, content: options.create }),
-            ({ content, mode }) => create(content as I, mode),
+            ({ content, mode }) => create(content, mode),
         ),
         loopTool(
             "read_document",

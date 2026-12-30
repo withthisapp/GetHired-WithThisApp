@@ -21,7 +21,8 @@ export function records(db: DatabaseSync) {
 
     function read(id: string) {
         const item = db.prepare("SELECT " + columns + joined + "WHERE r.id=?").get(id) as unknown as
-            Tracked | undefined;
+            | Tracked
+            | undefined;
         if (!item) {
             throw new Error("Application no longer exists");
         }

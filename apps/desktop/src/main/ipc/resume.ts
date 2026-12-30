@@ -67,9 +67,7 @@ export function resumeRoutes(ipc: ShellIPC, win: BrowserWindow, { getCareer, get
             const data = compose(input, store.read(), store.readDetails());
             return await renderResume(win, data, input.name, format);
         } catch {
-            return {
-                error: "Could not render or save. Check the selection, version name and file permissions.",
-            };
+            return { error: "Could not render or save. Check the selection, version name and file permissions." };
         }
     };
 
@@ -92,8 +90,6 @@ export function resumeRoutes(ipc: ShellIPC, win: BrowserWindow, { getCareer, get
                 return getCareer().deleteResume(id, version);
             },
         },
-        commands: {
-            "resume:cancel-fit": cancelFit,
-        },
+        commands: { "resume:cancel-fit": cancelFit },
     } satisfies FeatureRoutes;
 }

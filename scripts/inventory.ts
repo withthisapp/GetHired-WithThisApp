@@ -24,7 +24,8 @@ export function inventory() {
         "tsconfig.json",
         "Makefile",
         "pnpm-workspace.yaml",
-        ".prettierrc.json",
+        ".oxfmtrc.json",
+        ".oxlintrc.json",
         ...files
             .filter((file) => /\.(?:[cm]?[jt]sx?|astro|css|html|mk|json|svg)$/.test(file))
             .map((file) => file.replaceAll("\\", "/")),

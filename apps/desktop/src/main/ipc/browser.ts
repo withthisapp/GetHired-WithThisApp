@@ -52,8 +52,6 @@ export function browserRoutes(
             navigate: workspace.navigate,
             command: workspace.command,
         },
-        snapshots: {
-            state: workspace.display,
-        },
+        snapshots: { state: workspace.display },
     } satisfies FeatureRoutes;
 }

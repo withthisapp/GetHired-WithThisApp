@@ -82,11 +82,7 @@ export function ProfileAgent({
             return (
                 <div role="alert">
                     {error}{" "}
-                    <button
-                        type="button"
-                        className="cp-link"
-                        onClick={review.retry}
-                    >
+                    <button type="button" className="cp-link" onClick={review.retry}>
                         Retry
                     </button>
                 </div>
@@ -120,12 +116,7 @@ export function ProfileAgent({
                 {!editing && (
                     <div className="cp-row cp-more">
                         {review.hasSkipped && (
-                            <button
-                                className="cp-link"
-                                type="button"
-                                disabled={busy}
-                                onClick={review.revisit}
-                            >
+                            <button className="cp-link" type="button" disabled={busy} onClick={review.revisit}>
                                 Revisit skipped questions
                             </button>
                         )}
@@ -148,10 +139,7 @@ export function ProfileAgent({
     return (
         <section className="cp-panel cp-questions cp-editor">
             <div className="cp-row">
-                <h2
-                    tabIndex={-1}
-                    ref={heading}
-                >
+                <h2 tabIndex={-1} ref={heading}>
                     Profile Agent
                 </h2>
                 <button

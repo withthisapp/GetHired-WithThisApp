@@ -144,11 +144,7 @@ export function Suggestions({
                         </label>
                     </div>
                     {error && <p role="alert">{error}</p>}
-                    <SudoButton
-                        type="button"
-                        isDisabled={busy}
-                        onClick={() => void request()}
-                    >
+                    <SudoButton type="button" isDisabled={busy} onClick={() => void request()}>
                         {busy ? "Reviewing…" : "Send to OpenAI"}
                     </SudoButton>
                     <small>Uses your API key. Charges may apply. Return to live preview to cancel.</small>
@@ -175,10 +171,7 @@ export function Suggestions({
                                     .join(" → "),
                         )}
                     {result.edits.map(({ id, text, reason }) => (
-                        <div
-                            className="rv-edit"
-                            key={id}
-                        >
+                        <div className="rv-edit" key={id}>
                             {option(id, text === null ? "Omit highlight" : "Shorten highlight")}
                             <p>{points.find((p) => p.id === id)?.text}</p>
                             {text && (

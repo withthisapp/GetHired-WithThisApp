@@ -14,12 +14,7 @@ const modes = {
     prepare: "Prepare materials for recognized jobs in the active tab. You decide when to fill the form.",
     apply: "Open supported applications, fill empty fields, attach requested resumes and advance completed steps. Sites may save changes immediately. Only you submit.",
 };
-const memoryModes = {
-    both: "Learn and reuse",
-    learn: "Learn only",
-    reuse: "Reuse only",
-    off: "Off",
-};
+const memoryModes = { both: "Learn and reuse", learn: "Learn only", reuse: "Reuse only", off: "Off" };
 
 export function SolPreferences({ value, save }: { value: Preferences; save: (next: Preferences) => Promise<boolean> }) {
     const [draft, set] = useState(value);
@@ -48,10 +43,7 @@ export function SolPreferences({ value, save }: { value: Preferences; save: (nex
             <summary>
                 Sol preferences <small>{value.autonomy[0]!.toUpperCase() + value.autonomy.slice(1)}</small>
             </summary>
-            <fieldset
-                className="cp-editor"
-                disabled={busy}
-            >
+            <fieldset className="cp-editor" disabled={busy}>
                 <label>
                     Autonomy
                     <select
@@ -144,10 +136,7 @@ export function SolPreferences({ value, save }: { value: Preferences; save: (nex
                         onChange={(e) => void edit({ memory: e.target.value as Preferences["memory"] })}
                     >
                         {Object.entries(memoryModes).map(([key, label]) => (
-                            <option
-                                key={key}
-                                value={key}
-                            >
+                            <option key={key} value={key}>
                                 {label}
                             </option>
                         ))}
@@ -168,12 +157,7 @@ export function SolPreferences({ value, save }: { value: Preferences; save: (nex
                     />
                 </label>
                 <small>Sent to OpenAI with drafts. Leave out private information.</small>
-                <SudoButton
-                    type="button"
-                    size="small"
-                    isDisabled={busy}
-                    onClick={() => void commit()}
-                >
+                <SudoButton type="button" size="small" isDisabled={busy} onClick={() => void commit()}>
                     Save preferences
                 </SudoButton>
                 {status && <small role="status">{status}</small>}

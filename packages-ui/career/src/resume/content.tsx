@@ -128,11 +128,7 @@ export function ResumeContent({
                 Restore defaults
             </button>
             {!!version.rewrites?.length && (
-                <button
-                    className="cp-link"
-                    type="button"
-                    onClick={() => void change({ rewrites: [] })}
-                >
+                <button className="cp-link" type="button" onClick={() => void change({ rewrites: [] })}>
                     Restore original wording
                 </button>
             )}
@@ -226,10 +222,7 @@ export function ResumeContent({
                 );
                 return (
                     !!entries.length && (
-                        <details
-                            key={kind}
-                            open={kind === "work"}
-                        >
+                        <details key={kind} open={kind === "work"}>
                             <summary>
                                 {entryLabels[kind]} · {entries.filter((e) => version.entries.includes(e.id)).length} /{" "}
                                 {entries.length}
@@ -241,10 +234,7 @@ export function ResumeContent({
                                 );
                                 const enabled = version.entries.includes(e.id);
                                 return (
-                                    <div
-                                        key={e.id}
-                                        className="rv-entry"
-                                    >
+                                    <div key={e.id} className="rv-entry">
                                         <SelectionItem
                                             id={e.id}
                                             text={[e.title, e.organization].filter(Boolean).join(" · ")}

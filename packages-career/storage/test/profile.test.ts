@@ -201,10 +201,7 @@ test("only the current confirmed statement enters resume evidence, without priva
     const newSource = commit({
         action: "editFact",
         id,
-        fields: {
-            ...fields,
-            source: { ...fields.source, reference: "Revised notes" },
-        },
+        fields: { ...fields, source: { ...fields.source, reference: "Revised notes" } },
     });
     assert.equal(newSource.facts[0]!.status, "unconfirmed");
     for (const status of ["disputed", "rejected"] as const) {

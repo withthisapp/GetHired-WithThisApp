@@ -178,10 +178,7 @@ const collection = z.strictObject({ sources: z.array(extraction.extend({ documen
 
 export interface DiscoveryTools {
     list(directory: number, offset: number, query?: string): Promise<unknown>;
-    readDocuments(ids: number[]): Promise<{
-        approved: { id: number; doc: ResumeDocument }[];
-        remainingFiles: number;
-    }>;
+    readDocuments(ids: number[]): Promise<{ approved: { id: number; doc: ResumeDocument }[]; remainingFiles: number }>;
 }
 
 export async function discover(client: ModelClient, folder: DiscoveryTools) {

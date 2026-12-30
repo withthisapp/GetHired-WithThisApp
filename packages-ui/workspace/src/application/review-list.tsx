@@ -64,11 +64,7 @@ export function ReviewList({
     }
     if (!shown.length && fields.length) {
         return (
-            <button
-                type="button"
-                className="ga-link"
-                onClick={showAll}
-            >
+            <button type="button" className="ga-link" onClick={showAll}>
                 No more questions in this view. Show all remaining fields
             </button>
         );
@@ -102,10 +98,7 @@ export function ReviewList({
                         >
                             <option value={-1}>Enter manually</option>
                             {entries.map((e, n) => (
-                                <option
-                                    key={n}
-                                    value={n}
-                                >
+                                <option key={n} value={n}>
                                     {e.title} · {e.organization || e.start}
                                 </option>
                             ))}
@@ -118,11 +111,7 @@ export function ReviewList({
                     </small>
                 )}
                 {!compact && contextKind(field) && (
-                    <button
-                        type="button"
-                        className="ga-link"
-                        onClick={openDetails}
-                    >
+                    <button type="button" className="ga-link" onClick={openDetails}>
                         Manage automatic answers
                     </button>
                 )}
@@ -166,12 +155,7 @@ export function ReviewList({
                     </div>
                 )}
                 {prompt && Object.hasOwn(remember, field.id) && (
-                    <button
-                        type="button"
-                        className="ga-link"
-                        disabled={locked}
-                        onClick={changes.createRule}
-                    >
+                    <button type="button" className="ga-link" disabled={locked} onClick={changes.createRule}>
                         Create a reusable rule
                     </button>
                 )}

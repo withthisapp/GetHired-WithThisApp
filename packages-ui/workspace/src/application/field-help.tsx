@@ -96,13 +96,7 @@ export function FieldHelp({
                 </small>
             )}
 
-            {saved && (
-                <PreviousAnswer
-                    saved={saved}
-                    policy={policy}
-                    issue={issue}
-                />
-            )}
+            {saved && <PreviousAnswer saved={saved} policy={policy} issue={issue} />}
             {!saved && staleDate && <small>The start date in My details has passed. When could you start now?</small>}
             {saved && !issue && !value && select && (
                 <small>Choose an available option. The saved value may not match this menu.</small>
@@ -118,11 +112,7 @@ export function FieldHelp({
                 !saved &&
                 !mapping && <p>Review manually or try Match fields.</p>}
             {!compact && contact && !value && (
-                <button
-                    type="button"
-                    className="ga-link"
-                    onClick={openDetails}
-                >
+                <button type="button" className="ga-link" onClick={openDetails}>
                     Add {contacts[contact].toLowerCase()} to My details <ChevronRight size={14} />
                 </button>
             )}

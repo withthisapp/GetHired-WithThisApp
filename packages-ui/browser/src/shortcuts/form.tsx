@@ -79,19 +79,11 @@ export function ShortcutForm({
             </label>
             <div className="gh-site-actions">
                 {cancel && (
-                    <SudoButton
-                        type="button"
-                        variant="ghost"
-                        isDisabled={busy}
-                        onClick={cancel}
-                    >
+                    <SudoButton type="button" variant="ghost" isDisabled={busy} onClick={cancel}>
                         Cancel
                     </SudoButton>
                 )}
-                <SudoButton
-                    type="submit"
-                    isDisabled={busy}
-                >
+                <SudoButton type="submit" isDisabled={busy}>
                     {site ? (
                         <>
                             <Check size={16} />
@@ -106,10 +98,7 @@ export function ShortcutForm({
                 </SudoButton>
             </div>
             {invalid && (
-                <p
-                    id={errorId}
-                    role="alert"
-                >
+                <p id={errorId} role="alert">
                     {invalid}
                 </p>
             )}

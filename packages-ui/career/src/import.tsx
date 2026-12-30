@@ -63,15 +63,9 @@ export default function ResumeImport({
             return (
                 <ImportPanel close={close}>
                     {error ? (
-                        <div
-                            role="alert"
-                            className="cp-alert"
-                        >
+                        <div role="alert" className="cp-alert">
                             {error}
-                            <button
-                                type="button"
-                                onClick={reload}
-                            >
+                            <button type="button" onClick={reload}>
                                 Retry
                             </button>
                         </div>
@@ -106,13 +100,7 @@ export default function ResumeImport({
                 />
             );
         }
-        return (
-            <ResumeFile
-                career={career}
-                done={setReview}
-                close={close}
-            />
-        );
+        return <ResumeFile career={career} done={setReview} close={close} />;
     }
     return <div ref={top}>{content()}</div>;
 }

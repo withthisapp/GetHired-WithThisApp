@@ -10,7 +10,8 @@ import { AssistantError } from "@get-hired/agent-assistant/service";
 import { folderSchema, reviewLimit, reviewSources, type ImportResult } from "@get-hired/career-profile/import";
 import { localDraft } from "@get-hired/career-profile/local";
 import type { openUsageStore } from "@get-hired/agent-settings/usage";
-import { BrowserWindow, dialog } from "electron";
+import type { BrowserWindow } from "electron";
+import { dialog } from "electron";
 import { realpath } from "node:fs/promises";
 import { basename } from "node:path";
 import { createDiscovery, fingerprint } from "../discovery.ts";
@@ -68,10 +69,7 @@ export function discoveryRoutes(
                 }
                 return "Could not prepare a review. Check the resume text and try again.";
             };
-            return {
-                ok: false,
-                message: getImportMessage(),
-            };
+            return { ok: false, message: getImportMessage() };
         } finally {
             importing = undefined;
         }
@@ -133,10 +131,7 @@ export function discoveryRoutes(
             );
             signal.throwIfAborted();
             if (!drafts.length) {
-                return {
-                    ok: false,
-                    message: "No verifiable details found. Your previous review is unchanged.",
-                };
+                return { ok: false, message: "No verifiable details found. Your previous review is unchanged." };
             }
             const hashes = new Map(documents.map((doc) => [doc.file, fingerprint(doc)]));
             for (const draft of drafts) {
@@ -153,10 +148,7 @@ export function discoveryRoutes(
                 }
                 return "Discovery stopped. Your previous review is unchanged.";
             };
-            return {
-                ok: false,
-                message: getDiscoveryMessage(),
-            };
+            return { ok: false, message: getDiscoveryMessage() };
         } finally {
             discovery = undefined;
             importing = undefined;
@@ -176,10 +168,7 @@ export function discoveryRoutes(
             const pending = getCareer().pendingImport()?.draft;
             const sources = pending ? reviewSources(pending) : [];
             if ((pending?.id ?? null) !== previous || sources.length + documents.length > reviewLimit) {
-                return {
-                    ok: false,
-                    message: "The review changed or is full. Reopen the review before adding files.",
-                };
+                return { ok: false, message: "The review changed or is full. Reopen the review before adding files." };
             }
             const hashes = new Map(documents.map((doc) => [doc.file, fingerprint(doc)]));
             if (
@@ -259,8 +248,6 @@ export function discoveryRoutes(
             },
             "resume:confirm": confirm,
         },
-        commands: {
-            "resume:cancel": cancelImport,
-        },
+        commands: { "resume:cancel": cancelImport },
     } satisfies FeatureRoutes;
 }

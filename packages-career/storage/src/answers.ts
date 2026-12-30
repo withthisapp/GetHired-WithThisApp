@@ -81,13 +81,7 @@ export function answerStore(db: DatabaseSync, transaction: Transaction) {
         }
         if (
             expected !== undefined &&
-            expected !==
-                (old
-                    ? memoryVersion({
-                          id: String(old.id),
-                          updated: Number(old.updated),
-                      })
-                    : "")
+            expected !== (old ? memoryVersion({ id: String(old.id), updated: Number(old.updated) }) : "")
         ) {
             throw new Error("Saved answer changed");
         }

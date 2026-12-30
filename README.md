@@ -1339,6 +1339,11 @@ Alt/Option + Up or Down to reorder, and Delete to close the tab.
 
 ## Workspace and checks
 
+Run `pnpm format` to format maintained source files with Oxfmt.
+Validation runs `pnpm format:check` with four spaces, a 120-column print width
+and `objectWrap: "collapse"`. Oxlint runs type-aware JavaScript and TypeScript
+checks. Stylelint checks CSS. ESLint checks Astro templates and their scripts.
+
 [Desktop](apps/desktop/src) assembles the browser packages in `main/`, exposes
 the IPC bridge in `preload/` and renders the React interface in `renderer/`.
 Vite builds the UI and esbuild bundles the main and preload scripts.
@@ -1581,7 +1586,7 @@ The browser, career and UI packages ship with the desktop version.
   require no TeX installation or runtime downloads. The first compilation
   builds a local format cache. Only generated templates run in untrusted
   mode in temporary directories. There is no raw LaTeX input.
-- `make lint` checks Prettier formatting, ESLint (including React hooks and
+- `make lint` checks Astro ESLint, Oxlint (including React hooks and
   type-aware rules for production and tooling), Stylelint, workspace
   boundaries and workflow pins. Run `make format` to format sources or
   `make lint-fix` for automatic lint fixes and formatting.
@@ -1589,7 +1594,7 @@ The browser, career and UI packages ship with the desktop version.
   source imports, including type-only imports. Use declared dependencies
   and public package exports for cross-package references.
   `make check-workflows` requires full commit SHAs for external actions.
-- `make validate` runs compilation, lint, release preview, tests and both builds,
+- `make validate` checks Oxfmt formatting and runs compilation, lint, release preview, tests and both builds,
   then checks the inventory, dependency ordering and headers without
   rewriting sources. Desktop CI runs the same checks before smoke testing.
 - `make smoke` builds and runs Playwright against Electron with a temporary

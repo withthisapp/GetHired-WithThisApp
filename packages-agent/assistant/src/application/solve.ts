@@ -255,11 +255,9 @@ export async function solveForm(client: ModelClient, form: Form): Promise<Receip
             meaning: item.meaning,
             scope: item.jobId ? "job" : "company",
         })),
-        evidence: snapshot.evidence.catalog.slice(0, 100).map(({ title, statement, id }) => ({
-            id,
-            title: redact(title),
-            statement: redact(statement),
-        })),
+        evidence: snapshot.evidence.catalog
+            .slice(0, 100)
+            .map(({ title, statement, id }) => ({ id, title: redact(title), statement: redact(statement) })),
     });
     const { apply, receipt, fields, keys, describe, closed, memory, evidenceCount } = formSession(
         client,

@@ -9,7 +9,15 @@ import type { CareerAPI, CareerChange, CareerFact, CareerProfile, EntryKind } fr
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 type View =
-    "home" | "facts" | "addExperience" | "editExperience" | "addFact" | "preview" | "library" | "details" | CareerFact;
+    | "home"
+    | "facts"
+    | "addExperience"
+    | "editExperience"
+    | "addFact"
+    | "preview"
+    | "library"
+    | "details"
+    | CareerFact;
 const errors = {
     invalid: "Check the form fields and dates, then try again.",
     duplicateTag:

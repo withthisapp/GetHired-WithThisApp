@@ -32,12 +32,7 @@ function question(label: string, current = job): Field {
         ...field,
         decision: {
             confidence: 1,
-            context: {
-                job: current.id,
-                kind: contextKind(field)!,
-                approved: true,
-                country: "India",
-            },
+            context: { job: current.id, kind: contextKind(field)!, approved: true, country: "India" },
         },
     };
 }
@@ -124,10 +119,7 @@ test("Workday questionnaire rules bind the fact, place and live menu instead of 
     const next = {
         ...field,
         label: "English proficiency level",
-        decision: {
-            ...field.decision!,
-            context: { ...field.decision!.context!, job: changed.id },
-        },
+        decision: { ...field.decision!, context: { ...field.decision!.context!, job: changed.id } },
     };
     assert.equal(profileSuggestion(next, details, changed)?.value, "C1");
     for (const target of [

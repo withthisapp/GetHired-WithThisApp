@@ -255,10 +255,7 @@ test("country answers never cross jobs, expiry, polarity or sponsorship periods 
             {
                 ...field,
                 label,
-                decision: {
-                    confidence: 1,
-                    context: kind && { job: id, country, approved: true, kind },
-                },
+                decision: { confidence: 1, context: kind && { job: id, country, approved: true, kind } },
             },
             { eligibility: [{ ...row, ...changes }] },
             job,
@@ -298,10 +295,7 @@ test("preference reuse isolates salary terms, employer groups, location requirem
             {
                 ...field,
                 label,
-                decision: {
-                    confidence: 1,
-                    context: kind && { job: job.id, country: "India", approved: true, kind },
-                },
+                decision: { confidence: 1, context: kind && { job: job.id, country: "India", approved: true, kind } },
             },
             {
                 compensation: [
@@ -342,10 +336,7 @@ test("preference reuse isolates salary terms, employer groups, location requirem
     const agency = {
         ...field,
         label: "Current Example agency (if applicable)",
-        decision: {
-            confidence: 1,
-            context: { job: job.id, approved: true, kind: "employment" as const },
-        },
+        decision: { confidence: 1, context: { job: job.id, approved: true, kind: "employment" as const } },
     };
     const details = {
         employment: [

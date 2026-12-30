@@ -63,10 +63,7 @@ export function Environment({
                     })().catch(reportError);
                 }}
             >
-                <Icon
-                    size={20}
-                    aria-hidden="true"
-                />
+                <Icon size={20} aria-hidden="true" />
                 <input
                     id="job-link"
                     ref={address}
@@ -84,22 +81,12 @@ export function Environment({
                         setError("");
                     }}
                 />
-                <SudoButton
-                    type="submit"
-                    isDisabled={busy || target.kind === "empty"}
-                >
-                    {message ? "Send to OpenAI" : "Open"}{" "}
-                    <ArrowRight
-                        size={17}
-                        aria-hidden="true"
-                    />
+                <SudoButton type="submit" isDisabled={busy || target.kind === "empty"}>
+                    {message ? "Send to OpenAI" : "Open"} <ArrowRight size={17} aria-hidden="true" />
                 </SudoButton>
             </form>
             {error && (
-                <p
-                    id="job-link-error"
-                    role="alert"
-                >
+                <p id="job-link-error" role="alert">
                     {error}
                 </p>
             )}

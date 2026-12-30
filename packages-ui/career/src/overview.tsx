@@ -50,11 +50,7 @@ export function Sections({
                         ? profile.tags.length
                         : profile.experiences.filter((e) => e.kind === kind).length;
                 return (
-                    <button
-                        type="button"
-                        key={kind}
-                        onClick={() => void visit(kind)}
-                    >
+                    <button type="button" key={kind} onClick={() => void visit(kind)}>
                         <Icon size={19} />
                         <span>
                             <strong>{title}</strong>
@@ -75,11 +71,7 @@ export function PersonalInfo({ info, pending, edit }: { info: ContactInfo; pendi
         return d === null ? (
             <p role="alert">
                 Could not load contact details.{" "}
-                <button
-                    type="button"
-                    className="cp-link"
-                    onClick={() => void info.load()}
-                >
+                <button type="button" className="cp-link" onClick={() => void info.load()}>
                     Retry
                 </button>
             </p>
@@ -100,14 +92,8 @@ export function PersonalInfo({ info, pending, edit }: { info: ContactInfo; pendi
         return !!value;
     });
     return (
-        <section
-            className="cp-panel cp-person"
-            aria-label="Personal information"
-        >
-            <div
-                className="cp-avatar"
-                aria-hidden="true"
-            >
+        <section className="cp-panel cp-person" aria-label="Personal information">
+            <div className="cp-avatar" aria-hidden="true">
                 {name ? (
                     name
                         .split(/\s+/)
@@ -150,11 +136,7 @@ export function PersonalInfo({ info, pending, edit }: { info: ContactInfo; pendi
                     )}
                 </div>
             </div>
-            <button
-                type="button"
-                className="cp-link"
-                onClick={edit}
-            >
+            <button type="button" className="cp-link" onClick={edit}>
                 <Pencil size={14} />
                 {empty ? "Add details" : "Edit details"}
             </button>
@@ -197,10 +179,7 @@ export function DetailsEditor({ info, close }: { info: ContactInfo; close: (save
                 device without extra encryption. Clear a field and save to remove it.
             </p>
             <div className="ap-editor">
-                <ContactFields
-                    details={original ?? {}}
-                    disabled={busy}
-                />
+                <ContactFields details={original ?? {}} disabled={busy} />
             </div>
             {stale && (
                 <p role="alert">
@@ -209,18 +188,10 @@ export function DetailsEditor({ info, close }: { info: ContactInfo; close: (save
             )}
             {error && <p role="alert">{error}</p>}
             <div className="cp-actions">
-                <SudoButton
-                    type="button"
-                    variant="ghost"
-                    isDisabled={busy}
-                    onClick={() => void close(false)}
-                >
+                <SudoButton type="button" variant="ghost" isDisabled={busy} onClick={() => void close(false)}>
                     Cancel
                 </SudoButton>
-                <SudoButton
-                    type="submit"
-                    isDisabled={busy || stale}
-                >
+                <SudoButton type="submit" isDisabled={busy || stale}>
                     Save details
                 </SudoButton>
             </div>

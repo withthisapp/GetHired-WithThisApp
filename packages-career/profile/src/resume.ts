@@ -12,7 +12,10 @@ export * from "./document.ts";
 export type Plan = ReturnType<typeof import("./layout.ts").paginate>;
 export type ResumeFormat = "preview" | "pdf" | "docx" | "tex" | "zip";
 export type ResumeOutput =
-    { bytes: Uint8Array; plan: Plan } | { saved: true } | { cancelled: true } | { error: string; plan?: Plan };
+    | { bytes: Uint8Array; plan: Plan }
+    | { saved: true }
+    | { cancelled: true }
+    | { error: string; plan?: Plan };
 export const fitSchema = z.strictObject({
     version: versionSchema,
     job: z.string().trim().max(12000),

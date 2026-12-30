@@ -122,12 +122,7 @@ export function RuleAnswer({
             return (
                 <>
                     {field.kind === "select" ? (
-                        <select
-                            id={id}
-                            value={value}
-                            disabled={busy}
-                            onChange={(e) => void edit(e.target.value)}
-                        >
+                        <select id={id} value={value} disabled={busy} onChange={(e) => void edit(e.target.value)}>
                             <option value="">Choose an answer</option>
                             {field.decision?.choices?.map((choice, i) => (
                                 <option key={i}>{choice}</option>
@@ -166,12 +161,7 @@ export function RuleAnswer({
             );
         }
         return (
-            <select
-                id={id}
-                disabled={busy}
-                value={value}
-                onChange={(e) => void edit(e.target.value)}
-            >
+            <select id={id} disabled={busy} value={value} onChange={(e) => void edit(e.target.value)}>
                 <option value="">Choose an answer</option>
                 {["Yes", "No"]
                     .map((choice) => suggestedValue(field, choice))

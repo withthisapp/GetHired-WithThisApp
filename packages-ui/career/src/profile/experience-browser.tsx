@@ -90,11 +90,7 @@ export function ExperienceBrowser({
                     </SudoButton>
                 </div>
                 {related && (
-                    <button
-                        type="button"
-                        className="cp-link cp-related"
-                        onClick={() => void show("work", related.id)}
-                    >
+                    <button type="button" className="cp-link cp-related" onClick={() => void show("work", related.id)}>
                         Related work · {related.title} · {related.organization}
                         <ArrowRight size={14} />
                     </button>
@@ -114,10 +110,7 @@ export function ExperienceBrowser({
     return (
         <div className={item ? "cp-grid" : "cp-grid cp-create"}>
             {item && (
-                <div
-                    className="cp-list"
-                    ref={list}
-                >
+                <div className="cp-list" ref={list}>
                     <div className="cp-row">
                         <h2>
                             {entries.length} {entries.length === 1 ? "entry" : "entries"}
@@ -154,11 +147,7 @@ export function ExperienceBrowser({
                     ))}
                 </div>
             )}
-            <section
-                ref={detail}
-                className="cp-panel cp-detail"
-                aria-label="Entry details"
-            >
+            <section ref={detail} className="cp-panel cp-detail" aria-label="Entry details">
                 {renderDetail()}
             </section>
         </div>

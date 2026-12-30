@@ -97,11 +97,7 @@ function inspect(profile: CareerProfile): ProfileQuestion[] {
 const followups = z.strictObject({
     questions: z
         .array(
-            z.strictObject({
-                kind: z.enum(["ownership", "outcome", "conflict"]),
-                bullet: z.int(),
-                related: z.int(),
-            }),
+            z.strictObject({ kind: z.enum(["ownership", "outcome", "conflict"]), bullet: z.int(), related: z.int() }),
         )
         .max(6),
 });
@@ -214,13 +210,7 @@ const chatReply = z
             )
             .max(20),
         bullets: z
-            .array(
-                z.strictObject({
-                    entry: z.int().positive(),
-                    bullet: z.int().nonnegative(),
-                    statement: z.string(),
-                }),
-            )
+            .array(z.strictObject({ entry: z.int().positive(), bullet: z.int().nonnegative(), statement: z.string() }))
             .max(20),
     })
     .refine((value) => value.entries.length + value.bullets.length <= 20);
@@ -404,12 +394,7 @@ export async function chatWithProfile(
         propose(conversationBullet(profile, entry.id, item.statement, current));
     }
     const reviewed = reviewState.started
-        ? {
-              entries: seenRoles.size,
-              totalEntries: roles.length,
-              bullets: seenFacts.size,
-              totalBullets: facts.length,
-          }
+        ? { entries: seenRoles.size, totalEntries: roles.length, bullets: seenFacts.size, totalBullets: facts.length }
         : undefined;
     return { ok: true, reply, changes, reviewed };
 }

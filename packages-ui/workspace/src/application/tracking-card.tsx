@@ -26,18 +26,12 @@ export function TrackingCard({
     return (
         <>
             {tracking.error && (
-                <p
-                    role="alert"
-                    className="ga-error"
-                >
+                <p role="alert" className="ga-error">
                     {tracking.error}
                 </p>
             )}
             {match && (
-                <details
-                    className="ga-tracking"
-                    open={tracking.duplicate || !!tracking.similar}
-                >
+                <details className="ga-tracking" open={tracking.duplicate || !!tracking.similar}>
                     <summary>
                         {getMatchLabel()} · {match.status}
                     </summary>
@@ -46,11 +40,7 @@ export function TrackingCard({
                     </small>
                     {match.resume && <small>{match.resume}</small>}
                     <div className="ga-row">
-                        <button
-                            type="button"
-                            className="ga-link"
-                            onClick={() => void viewRecord(match.id)}
-                        >
+                        <button type="button" className="ga-link" onClick={() => void viewRecord(match.id)}>
                             View application
                         </button>
                         {!tracking.similar && ["Saved", "Applying"].includes(match.status) && (
@@ -73,12 +63,7 @@ export function TrackingCard({
                 </details>
             )}
             {tracking.available && (!match || tracking.similar) && (
-                <button
-                    type="button"
-                    className="ga-link"
-                    disabled={busy || !tracking.ready}
-                    onClick={tracking.save}
-                >
+                <button type="button" className="ga-link" disabled={busy || !tracking.ready} onClick={tracking.save}>
                     Save job
                 </button>
             )}

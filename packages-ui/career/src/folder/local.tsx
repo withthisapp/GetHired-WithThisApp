@@ -100,10 +100,7 @@ export function LocalFolder({
         setError("");
         setStatus("Preparing local suggestions…");
         try {
-            const result = await career.reviewLocalFolder({
-                previous: previousId,
-                documents: selectedDocuments,
-            });
+            const result = await career.reviewLocalFolder({ previous: previousId, documents: selectedDocuments });
             if (result.ok && result.review) {
                 done(result.review);
                 return true;
@@ -119,17 +116,10 @@ export function LocalFolder({
     }
 
     return (
-        <FolderPanel
-            {...panel}
-            busy={!!status}
-            error={error}
-        >
+        <FolderPanel {...panel} busy={!!status} error={error}>
             <h2>Explore on this device</h2>
             <label className="cp-file">
-                <FolderSearch
-                    size={26}
-                    aria-hidden="true"
-                />
+                <FolderSearch size={26} aria-hidden="true" />
                 Choose a folder
                 <small>Local scan · PDF, DOCX, Markdown, TXT, JSON and YAML · Includes subfolders</small>
                 <input
@@ -160,12 +150,7 @@ export function LocalFolder({
                     resetScan();
                 }}
             />
-            <button
-                className="cp-link"
-                type="button"
-                disabled={!!status}
-                onClick={onAgent}
-            >
+            <button className="cp-link" type="button" disabled={!!status} onClick={onAgent}>
                 <Sparkles size={15} />
                 Explore with OpenAI instead
             </button>
@@ -173,11 +158,7 @@ export function LocalFolder({
                 <div className="cp-row">
                     <p role="status">{status}</p>
                     {reading && (
-                        <SudoButton
-                            type="button"
-                            variant="outline"
-                            onClick={() => scanning.current?.abort()}
-                        >
+                        <SudoButton type="button" variant="outline" onClick={() => scanning.current?.abort()}>
                             Cancel scan
                         </SudoButton>
                     )}

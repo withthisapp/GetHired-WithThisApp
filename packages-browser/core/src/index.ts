@@ -113,7 +113,9 @@ export interface TaskState {
     tabs: Record<number, TaskStatus>;
 }
 export type TaskCommand =
-    { action: "cancel" | "retry"; id: string } | { action: "pause" | "resume" } | { action: "limit"; limit: number };
+    | { action: "cancel" | "retry"; id: string }
+    | { action: "pause" | "resume" }
+    | { action: "limit"; limit: number };
 
 export type Shortcut = "focus-address";
 
@@ -128,7 +130,15 @@ export interface UpdateState {
     channel: UpdateChannel;
     automatic: boolean;
     phase:
-        "disabled" | "idle" | "checking" | "current" | "available" | "downloading" | "ready" | "installing" | "error";
+        | "disabled"
+        | "idle"
+        | "checking"
+        | "current"
+        | "available"
+        | "downloading"
+        | "ready"
+        | "installing"
+        | "error";
     checked?: number;
     target?: string | undefined;
     notes?: string | undefined;

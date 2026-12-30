@@ -112,26 +112,23 @@ const factFields = z.strictObject({
 
 const status = z.enum(["unconfirmed", "confirmed", "disputed", "rejected"]);
 const experience = entry.safeExtend({ id: idSchema }).refine(validEntry);
-const recordSchema = factFields.omit({ tags: true }).extend({
-    id: idSchema,
-    experienceId: idSchema,
-    starred: z.literal(true).optional(),
-    status,
-    confirmedAt: timestamp.nullable(),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-});
+const recordSchema = factFields
+    .omit({ tags: true })
+    .extend({
+        id: idSchema,
+        experienceId: idSchema,
+        starred: z.literal(true).optional(),
+        status,
+        confirmedAt: timestamp.nullable(),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+    });
 const factSchema = recordSchema
     .extend({ tags: z.array(linkSchema) })
     .refine((f) => (f.status === "confirmed") === (f.confirmedAt !== null));
 
 export const profileSchema = z
-    .strictObject({
-        revision,
-        experiences: z.array(experience),
-        facts: z.array(factSchema),
-        tags: z.array(tagSchema),
-    })
+    .strictObject({ revision, experiences: z.array(experience), facts: z.array(factSchema), tags: z.array(tagSchema) })
     .refine((profile) => {
         const owners = new Map(profile.experiences.map((e) => [e.id, e]));
         const ids = new Set(profile.tags.map((t) => t.id));
@@ -241,11 +238,7 @@ export function conversationBullet(
         return {
             action: "addFact",
             experienceId,
-            fields: {
-                statement,
-                tags: [],
-                source: { type: "conversation", reference: "Profile Agent" },
-            },
+            fields: { statement, tags: [], source: { type: "conversation", reference: "Profile Agent" } },
         };
     }
     const tags = profile.tags.flatMap(({ id, name, type }) =>
@@ -258,15 +251,7 @@ const chatText = z.string().trim().min(1).max(4000);
 export const profileChatSchema = z.strictObject({
     revision,
     message: chatText,
-    history: z
-        .array(
-            z.strictObject({
-                message: chatText,
-                reply: chatText,
-                suggestions: z.string().max(5000),
-            }),
-        )
-        .max(5),
+    history: z.array(z.strictObject({ message: chatText, reply: chatText, suggestions: z.string().max(5000) })).max(5),
 });
 export type ProfileChat = z.infer<typeof profileChatSchema>;
 export type ProfileReply =

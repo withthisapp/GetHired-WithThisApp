@@ -239,12 +239,7 @@ export function compose(version: ResumeVersion, profile: CareerProfile, details:
         const tag = profile.tags.find((t) => t.id === id)!;
         const category = v.compactSkills
             ? ""
-            : tag.category ||
-              {
-                  technology: "Technologies",
-                  skill: "Skills",
-                  competency: "Competencies",
-              }[tag.type];
+            : tag.category || { technology: "Technologies", skill: "Skills", competency: "Competencies" }[tag.type];
         skills.set(category, [...(skills.get(category) ?? []), tag.name]);
     }
     return {

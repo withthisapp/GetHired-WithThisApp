@@ -98,10 +98,7 @@ export function SettingsPage({
         <article className="gh-settings">
             <h1>Settings</h1>
             {children}
-            <section
-                aria-labelledby="ai-heading"
-                aria-busy={busy}
-            >
+            <section aria-labelledby="ai-heading" aria-busy={busy}>
                 <header>
                     <KeyRound size={21} />
                     <h2 id="ai-heading">OpenAI</h2>
@@ -189,10 +186,7 @@ export function SettingsPage({
                                     Use until quit
                                 </SudoButton>
                             )}
-                            <SudoButton
-                                type="submit"
-                                isDisabled={busy}
-                            >
+                            <SudoButton type="submit" isDisabled={busy}>
                                 {canSave ? getKeyLabel() : "Use until quit"}
                             </SudoButton>
                         </div>
@@ -261,18 +255,12 @@ export function SettingsPage({
                     </div>
                 )}
                 {error && (
-                    <p
-                        role="alert"
-                        className="gh-settings-error"
-                    >
+                    <p role="alert" className="gh-settings-error">
                         {error}
                     </p>
                 )}
                 {notice && (
-                    <p
-                        role="status"
-                        className="gh-settings-notice"
-                    >
+                    <p role="status" className="gh-settings-notice">
                         {notice}
                     </p>
                 )}
@@ -290,15 +278,9 @@ export function SettingsPage({
                 </header>
                 <label className="gh-concurrency">
                     Maximum concurrent AI tasks across all tabs
-                    <select
-                        value={limit}
-                        onChange={(event) => void changeLimit(Number(event.target.value))}
-                    >
+                    <select value={limit} onChange={(event) => void changeLimit(Number(event.target.value))}>
                         {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                            <option
-                                key={n}
-                                value={n}
-                            >
+                            <option key={n} value={n}>
                                 {n === 3 ? "3 (default)" : n}
                             </option>
                         ))}

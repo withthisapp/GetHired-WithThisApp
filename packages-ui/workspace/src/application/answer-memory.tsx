@@ -66,10 +66,7 @@ export function PreviousAnswer({
             )}
             {saved.condition && <small>Applies to {saved.condition}</small>}
             {issue && (
-                <div
-                    className="ga-memory-alert"
-                    role="status"
-                >
+                <div className="ga-memory-alert" role="status">
                     <strong>{issue === "expired" ? "Has this changed?" : "Two different answers"}</strong>
                     <p>Previously saved · {saved.answer}</p>
                     {saved.proposed && <p>Entered on site · {saved.proposed}</p>}
@@ -186,10 +183,7 @@ export function AnswerMemory({
                             onChange={(e) => void setOptions({ lifetime: e.target.value as Lifetime })}
                         >
                             {lifetimes.map((t) => (
-                                <option
-                                    key={t}
-                                    value={t}
-                                >
+                                <option key={t} value={t}>
                                     {t === "always" ? "No scheduled reminder" : "After " + t + " days"}
                                 </option>
                             ))}

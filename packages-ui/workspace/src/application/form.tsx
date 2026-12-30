@@ -91,10 +91,7 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
                         const { total, count } = missingRows(button, job.history);
                         return (
                             count > 0 && (
-                                <div
-                                    className="ga-match"
-                                    key={button.id}
-                                >
+                                <div className="ga-match" key={button.id}>
                                     <p>
                                         {button.count} {button.section} rows on page · {total} in profile
                                     </p>
@@ -174,15 +171,9 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
                 profileReady={answers.ready && !!details && !answers.error}
                 profileError={answers.error || (details === null ? "Could not load contact details." : "")}
             />
-            <div
-                className={compact ? "ga-compact" : undefined}
-                aria-busy={autofilling || status.advancing}
-            >
+            <div className={compact ? "ga-compact" : undefined} aria-busy={autofilling || status.advancing}>
                 {letter && showLetter && (
-                    <details
-                        className={slot ? "ga-card" : "ga-document"}
-                        open={!!slot}
-                    >
+                    <details className={slot ? "ga-card" : "ga-document"} open={!!slot}>
                         <summary>{slot ? "Review cover letter" : "View cover letter"}</summary>
                         <LetterEditor
                             key={letter.id}
@@ -227,10 +218,7 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
                     <>
                         {!!priority.length && list(priority)}
                         {!!optional.length && (
-                            <details
-                                className="ga-document"
-                                key={scan.step}
-                            >
+                            <details className="ga-document" key={scan.step}>
                                 <summary>Optional ({optional.length})</summary>
                                 {list(optional)}
                             </details>

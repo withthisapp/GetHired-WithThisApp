@@ -176,11 +176,13 @@ export async function checkProfile({ app, shell, open }: Session, reopen: boolea
         await shell.getByRole("button", { name: "Import resume" }).click();
         const quote = fields.title + " | " + fields.organization;
         const text = quote + "\n- " + imported;
-        await shell.locator("input[type=file]").setInputFiles({
-            name: "private.md",
-            mimeType: "text/markdown",
-            buffer: Buffer.from(text + "\nprivate@example.com"),
-        });
+        await shell
+            .locator("input[type=file]")
+            .setInputFiles({
+                name: "private.md",
+                mimeType: "text/markdown",
+                buffer: Buffer.from(text + "\nprivate@example.com"),
+            });
         const consent = shell.getByRole("checkbox", { name: /I agree to send/ });
         const send = shell.getByRole("button", { name: "Send to OpenAI for review" });
         await consent.check();

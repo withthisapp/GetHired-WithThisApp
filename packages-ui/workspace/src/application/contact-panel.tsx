@@ -34,10 +34,7 @@ export function ContactPanel({
             {active && details === null && (
                 <>
                     <p role="alert">Could not read contact details.</p>
-                    <SudoButton
-                        type="button"
-                        onClick={() => void contactInfo.load()}
-                    >
+                    <SudoButton type="button" onClick={() => void contactInfo.load()}>
                         Retry
                     </SudoButton>
                 </>
@@ -59,15 +56,8 @@ export function ContactPanel({
                         Stored locally without extra encryption. Shared with Career profile. Only selected contacts
                         appear on resumes. Clear a field and save to remove it.
                     </p>
-                    <ContactFields
-                        key={JSON.stringify(details)}
-                        details={details}
-                        disabled={busy}
-                    />
-                    <SudoButton
-                        type="submit"
-                        isDisabled={busy}
-                    >
+                    <ContactFields key={JSON.stringify(details)} details={details} disabled={busy} />
+                    <SudoButton type="submit" isDisabled={busy}>
                         Save details
                     </SudoButton>
                 </form>

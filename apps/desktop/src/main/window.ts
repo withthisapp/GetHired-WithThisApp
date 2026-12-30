@@ -54,6 +54,7 @@ export function createDesktopWindow(profile: Session, devURL?: string, beforeMod
     shell.setWindowOpenHandler(() => ({ action: "deny" }));
 
     const ipc = bindShell(win);
+    // oxlint-disable-next-line prefer-const -- Workspace callbacks may run before preparation is initialized.
     let preparation: Preparation | undefined;
     const workspace = createBrowserWorkspace(
         profile,

@@ -181,10 +181,7 @@ export function Proof({
     return (
         <div className="rv-proof">
             <p role="status">{status}</p>
-            <div
-                className="rv-pages"
-                ref={scroller}
-            >
+            <div className="rv-pages" ref={scroller}>
                 <div ref={holder} />
             </div>
         </div>

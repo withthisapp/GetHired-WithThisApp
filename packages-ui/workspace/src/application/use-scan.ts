@@ -11,7 +11,8 @@ import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
 import type { Scan } from "./state.ts";
 
 type Snapshot =
-    { scan?: Scan | undefined; version?: number | undefined; invalidated?: boolean; error?: boolean } | undefined;
+    | { scan?: Scan | undefined; version?: number | undefined; invalidated?: boolean; error?: boolean }
+    | undefined;
 
 // Keep the preview mounted during a rescan, but never act on the previous page version.
 export function scanStatus(snapshot: Snapshot, version: number | undefined, paused: boolean) {

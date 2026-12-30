@@ -128,15 +128,7 @@ export async function inspectGroups(
                 return group.isConnected && visible(group) && selectedOption.isConnected && selectedOption.checked;
             }
             if (fields.length < 100) {
-                fields.push({
-                    id,
-                    label: clean(raw),
-                    ...meta,
-                    kind: "select",
-                    siteOnly,
-                    options,
-                    autocomplete: "",
-                });
+                fields.push({ id, label: clean(raw), ...meta, kind: "select", siteOnly, options, autocomplete: "" });
             }
         }
     }

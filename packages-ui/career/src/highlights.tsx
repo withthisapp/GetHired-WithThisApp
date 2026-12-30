@@ -71,25 +71,16 @@ export function Preview({
                 {options.length > 0 && (
                     <label>
                         Filter by tag
-                        <SudoNativeSelect
-                            value={tagId}
-                            onChange={(e) => void setTagId(e.currentTarget.value)}
-                        >
+                        <SudoNativeSelect value={tagId} onChange={(e) => void setTagId(e.currentTarget.value)}>
                             <option value="">All bullets</option>
                             {tagTypes.map(
                                 (type) =>
                                     options.some((t) => t.type === type) && (
-                                        <optgroup
-                                            key={type}
-                                            label={labels[type]}
-                                        >
+                                        <optgroup key={type} label={labels[type]}>
                                             {options
                                                 .filter((t) => t.type === type)
                                                 .map((t) => (
-                                                    <option
-                                                        key={t.id}
-                                                        value={t.id}
-                                                    >
+                                                    <option key={t.id} value={t.id}>
                                                         {t.name}
                                                         {t.aliases.length ? " · " + t.aliases.join(", ") : ""}
                                                     </option>
@@ -106,12 +97,7 @@ export function Preview({
                 <article key={item.id}>
                     <div className="cp-row">
                         <Role item={item} />
-                        <SudoButton
-                            type="button"
-                            variant="ghost"
-                            size="small"
-                            onClick={() => void show(item.id)}
-                        >
+                        <SudoButton type="button" variant="ghost" size="small" onClick={() => void show(item.id)}>
                             Review sources
                         </SudoButton>
                     </div>
@@ -132,21 +118,11 @@ function Highlight({
     edit,
     save,
     busy,
-}: Controls & {
-    fact: CareerFact;
-    library: CareerTag[];
-    edit: () => void;
-}) {
+}: Controls & { fact: CareerFact; library: CareerTag[]; edit: () => void }) {
     return (
-        <li
-            className="cp-fact"
-            data-fact={fact.id}
-        >
+        <li className="cp-fact" data-fact={fact.id}>
             <div className="cp-row cp-point">
-                <p
-                    id={"point-" + fact.id}
-                    className="cp-statement"
-                >
+                <p id={"point-" + fact.id} className="cp-statement">
                     {fact.statement}
                 </p>
                 <button
@@ -159,19 +135,10 @@ function Highlight({
                     aria-disabled={busy}
                     onClick={() => !busy && void save({ action: "starFact", id: fact.id, starred: !fact.starred })}
                 >
-                    <Star
-                        size={17}
-                        aria-hidden="true"
-                        fill={fact.starred ? "currentColor" : "none"}
-                    />
+                    <Star size={17} aria-hidden="true" fill={fact.starred ? "currentColor" : "none"} />
                 </button>
             </div>
-            <BulletTags
-                save={save}
-                busy={busy}
-                library={library}
-                fact={fact}
-            />
+            <BulletTags save={save} busy={busy} library={library} fact={fact} />
             {!!fact.keywords?.length && <small className="cp-keywords">{fact.keywords.join(" · ")}</small>}
             <div className="cp-row cp-fact-actions">
                 <details open={fact.status === "unconfirmed" || fact.status === "disputed"}>
@@ -195,10 +162,7 @@ function Highlight({
                                 }
                             >
                                 {Object.entries(states).map(([key, name]) => (
-                                    <option
-                                        value={key}
-                                        key={key}
-                                    >
+                                    <option value={key} key={key}>
                                         {name}
                                     </option>
                                 ))}
@@ -219,12 +183,7 @@ function Highlight({
                         )}
                     </div>
                 </details>
-                <button
-                    type="button"
-                    className="cp-link"
-                    disabled={busy}
-                    onClick={edit}
-                >
+                <button type="button" className="cp-link" disabled={busy} onClick={edit}>
                     <Pencil size={14} />
                     Edit bullet
                 </button>
@@ -238,11 +197,7 @@ export function Highlights({
     library,
     edit,
     ...controls
-}: Controls & {
-    facts: CareerFact[];
-    library: CareerTag[];
-    edit: (fact?: CareerFact) => void;
-}) {
+}: Controls & { facts: CareerFact[]; library: CareerTag[]; edit: (fact?: CareerFact) => void }) {
     const [group, choose] = useState<"All" | "Needs review">("All");
     const [query, search] = useState("");
     const [skill, filter] = useState("");
@@ -275,11 +230,7 @@ export function Highlights({
                         {facts.filter((f) => f.status === "confirmed").length} of {facts.length} confirmed
                     </span>
                 </div>
-                <SudoButton
-                    type="button"
-                    isDisabled={controls.busy}
-                    onClick={() => void edit()}
-                >
+                <SudoButton type="button" isDisabled={controls.busy} onClick={() => void edit()}>
                     <Plus size={16} />
                     Add bullet
                 </SudoButton>
@@ -288,18 +239,9 @@ export function Highlights({
                 <p>Describe a contribution or result, then confirm it to use it in resumes.</p>
             ) : (
                 <>
-                    <div
-                        className="cp-filters"
-                        role="group"
-                        aria-label="Highlight review status"
-                    >
+                    <div className="cp-filters" role="group" aria-label="Highlight review status">
                         {(Object.keys(groups) as (keyof typeof groups)[]).map((g) => (
-                            <button
-                                key={g}
-                                type="button"
-                                aria-pressed={group === g}
-                                onClick={() => void choose(g)}
-                            >
+                            <button key={g} type="button" aria-pressed={group === g} onClick={() => void choose(g)}>
                                 {g} <span>{groups[g].length}</span>
                             </button>
                         ))}
@@ -320,10 +262,7 @@ export function Highlights({
                             >
                                 <option value="">All skills & keywords</option>
                                 {terms.map((t) => (
-                                    <option
-                                        key={t}
-                                        value={t}
-                                    >
+                                    <option key={t} value={t}>
                                         {t}
                                     </option>
                                 ))}
@@ -333,13 +272,7 @@ export function Highlights({
                     {!shown.length && <p role="status">No matching highlights in this group.</p>}
                     <ul className="cp-bullets">
                         {shown.map((f) => (
-                            <Highlight
-                                {...controls}
-                                key={f.id}
-                                fact={f}
-                                library={library}
-                                edit={() => void edit(f)}
-                            />
+                            <Highlight {...controls} key={f.id} fact={f} library={library} edit={() => void edit(f)} />
                         ))}
                     </ul>
                 </>

@@ -31,18 +31,10 @@ function FieldControl({
     const { field, value } = item;
     if (field.kind === "select" && !field.custom) {
         return (
-            <select
-                id={field.id}
-                disabled={busy}
-                value={value}
-                onChange={(e) => void setEdit(e.target.value)}
-            >
+            <select id={field.id} disabled={busy} value={value} onChange={(e) => void setEdit(e.target.value)}>
                 <option value="">Choose an option</option>
                 {field.options.map((o, i) => (
-                    <option
-                        key={i}
-                        value={o.text}
-                    >
+                    <option key={i} value={o.text}>
                         {o.text}
                     </option>
                 ))}
@@ -117,15 +109,7 @@ export function Suggestion({
             Show on site
         </button>
     );
-    const memory = (
-        <AnswerMemory
-            item={item}
-            employer={employer}
-            busy={busy}
-            edited={edited}
-            edits={edits}
-        />
-    );
+    const memory = <AnswerMemory item={item} employer={employer} busy={busy} edited={edited} edits={edits} />;
     const getFillLabel = () => {
         if (scope) {
             return "Save & fill";
@@ -155,20 +139,12 @@ export function Suggestion({
     }
     return (
         <div className="ga-card">
-            <FieldLabel
-                item={item}
-                compact={compact}
-            />
+            <FieldLabel item={item} compact={compact} />
             {manual ? (
                 showOnSite
             ) : (
                 <>
-                    <FieldHelp
-                        compact={compact}
-                        item={item}
-                        hasDraft={!!draft}
-                        openDetails={openDetails}
-                    />
+                    <FieldHelp compact={compact} item={item} hasDraft={!!draft} openDetails={openDetails} />
                     {item.choices.map((choice) => (
                         <button
                             key={choice.label}
@@ -180,12 +156,7 @@ export function Suggestion({
                             {choice.label}
                         </button>
                     ))}
-                    <FieldControl
-                        item={item}
-                        busy={busy}
-                        setEdit={setEdit}
-                        hasDraft={!!draft}
-                    />
+                    <FieldControl item={item} busy={busy} setEdit={setEdit} hasDraft={!!draft} />
                     {(!compact || blocked || plan.previousContact || plan.target?.previous) && memory}
                     {compact &&
                         !blocked &&

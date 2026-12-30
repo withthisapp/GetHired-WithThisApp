@@ -158,13 +158,7 @@ test("a submitted snapshot survives cache invalidation, deletion and restart wit
             revision: 0,
             change: {
                 action: "addExperience",
-                fields: {
-                    kind: "work",
-                    title: "Other",
-                    organization: "Employer",
-                    start: "",
-                    end: "",
-                },
+                fields: { kind: "work", title: "Other", organization: "Employer", start: "", end: "" },
             },
         }).ok,
     );

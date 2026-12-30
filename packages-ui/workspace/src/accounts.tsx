@@ -45,10 +45,7 @@ function useAccounts(browser: BrowserAPI) {
         void run({ action: "list" });
     }, [run]);
     const notice = result.error ? (
-        <p
-            role="alert"
-            className="ga-error"
-        >
+        <p role="alert" className="ga-error">
             {result.error}
         </p>
     ) : (
@@ -123,13 +120,7 @@ function AccountEditor({
         >
             <label>
                 Account email
-                <input
-                    name="emailAddress"
-                    type="email"
-                    required
-                    maxLength={254}
-                    defaultValue={email}
-                />
+                <input name="emailAddress" type="email" required maxLength={254} defaultValue={email} />
             </label>
             {method === "password" && (
                 <>
@@ -144,11 +135,7 @@ function AccountEditor({
                         />
                     </label>
                     <div className="ga-row">
-                        <button
-                            type="button"
-                            className="ga-link"
-                            onClick={() => void setReveal(!reveal)}
-                        >
+                        <button type="button" className="ga-link" onClick={() => void setReveal(!reveal)}>
                             {reveal ? "Hide" : "Show"}
                         </button>
                         {registration && (
@@ -169,19 +156,10 @@ function AccountEditor({
             )}
             <p>Save locally only. This does not create or change an account on the website.</p>
             <div className="ga-row">
-                <button
-                    type="button"
-                    className="ga-link"
-                    disabled={busy}
-                    onClick={done}
-                >
+                <button type="button" className="ga-link" disabled={busy} onClick={done}>
                     Cancel
                 </button>
-                <SudoButton
-                    size="small"
-                    type="submit"
-                    isDisabled={busy}
-                >
+                <SudoButton size="small" type="submit" isDisabled={busy}>
                     Save account
                 </SudoButton>
             </div>
@@ -193,10 +171,7 @@ export function Accounts({ browser }: { browser: BrowserAPI }) {
     const { accounts, busy, notice, run, sites } = useAccounts(browser);
     const [selected, set] = useState<{ id: string; action: "clear" | "remove" | "edit" }>();
     return (
-        <section
-            aria-labelledby="accounts-heading"
-            className="gh-accounts"
-        >
+        <section aria-labelledby="accounts-heading" className="gh-accounts">
             <header>
                 <KeyRound />
                 <div>
@@ -236,14 +211,7 @@ export function Accounts({ browser }: { browser: BrowserAPI }) {
                         );
                     }
                     if (selected.action === "edit") {
-                        return (
-                            <AccountEditor
-                                {...a}
-                                run={run}
-                                busy={busy}
-                                done={() => void set(undefined)}
-                            />
-                        );
+                        return <AccountEditor {...a} run={run} busy={busy} done={() => void set(undefined)} />;
                     }
                     return (
                         <div>
@@ -253,11 +221,7 @@ export function Accounts({ browser }: { browser: BrowserAPI }) {
                                     : "Remove saved credentials from this device? This will not close the website account."}
                             </p>
                             <div className="gh-settings-actions">
-                                <button
-                                    type="button"
-                                    className="ga-link"
-                                    onClick={() => void set(undefined)}
-                                >
+                                <button type="button" className="ga-link" onClick={() => void set(undefined)}>
                                     Cancel
                                 </button>
                                 <button
@@ -419,10 +383,7 @@ export function LoginPanel({
                         return "Fill your email and password on this site.";
                     };
                     return (
-                        <div
-                            key={a.id}
-                            className="ga-card"
-                        >
+                        <div key={a.id} className="ga-card">
                             <strong>{a.email}</strong>
                             <p>{getPasswordHint()}</p>
                             <SudoButton
@@ -457,11 +418,7 @@ export function LoginPanel({
                         </div>
                     );
                 })}
-                <button
-                    type="button"
-                    className="ga-link"
-                    onClick={() => void edit(true)}
-                >
+                <button type="button" className="ga-link" onClick={() => void edit(true)}>
                     {register ? "Enter credentials manually" : "Add account"}
                 </button>
                 {!register && matches.some((a) => a.method === "password") && (
@@ -471,20 +428,13 @@ export function LoginPanel({
         );
     };
     return (
-        <section
-            className="ga"
-            aria-label="Sign-in assistant"
-        >
+        <section className="ga" aria-label="Sign-in assistant">
             <div className="ga-row ga-header">
                 <h2>
                     <KeyRound size={17} />
                     {getLoginHeading()}
                 </h2>
-                <button
-                    type="button"
-                    aria-label="Close assistant"
-                    onClick={close}
-                >
+                <button type="button" aria-label="Close assistant" onClick={close}>
                     <X size={18} />
                 </button>
             </div>

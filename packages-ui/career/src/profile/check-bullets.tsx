@@ -62,16 +62,10 @@ export function CheckBullets({
                 in up to 3 requests. Check for personal or confidential information before sending. Your source notes
                 and My details stay local.
             </p>
-            <fieldset
-                className="cp-pair"
-                disabled={pending}
-            >
+            <fieldset className="cp-pair" disabled={pending}>
                 <legend>Choose the exact text to send</legend>
                 {bullets.map((f) => (
-                    <label
-                        key={f.id}
-                        className="cp-check"
-                    >
+                    <label key={f.id} className="cp-check">
                         <input
                             type="checkbox"
                             checked={ids.includes(f.id)}
@@ -85,26 +79,15 @@ export function CheckBullets({
                 ))}
             </fieldset>
             {error && (
-                <p
-                    role="alert"
-                    className="cp-error"
-                >
+                <p role="alert" className="cp-error">
                     {error}
                 </p>
             )}
             <div className="cp-actions">
-                <SudoButton
-                    type="button"
-                    variant="ghost"
-                    onClick={() => void done()}
-                >
+                <SudoButton type="button" variant="ghost" onClick={() => void done()}>
                     {pending ? "Cancel check" : "Back"}
                 </SudoButton>
-                <SudoButton
-                    type="button"
-                    isDisabled={!ids.length || pending}
-                    onClick={() => void send()}
-                >
+                <SudoButton type="button" isDisabled={!ids.length || pending} onClick={() => void send()}>
                     {pending ? "Checking…" : "Send selected to OpenAI (" + ids.length + ")"}
                 </SudoButton>
             </div>

@@ -98,10 +98,7 @@ export function StepSummary({
     return (
         <>
             <div className="ga-activity">
-                <div
-                    role={profileError ? "alert" : "status"}
-                    aria-atomic="true"
-                >
+                <div role={profileError ? "alert" : "status"} aria-atomic="true">
                     <strong>{title}</strong>
                     {(profileError || detail) && <small>{profileError || detail}</small>}
                 </div>
@@ -154,10 +151,7 @@ export function StepSummary({
                             </>
                         )}
                     {(requiredMeter || !!total) && (
-                        <div
-                            className="ga-meter"
-                            aria-busy={working}
-                        >
+                        <div className="ga-meter" aria-busy={working}>
                             <progress
                                 aria-label={requiredMeter ? "Required fields complete" : "Fields complete"}
                                 max={requiredMeter ? expected : total}
@@ -173,40 +167,22 @@ export function StepSummary({
                     {issue && !!required && <small role="alert">{issue}</small>}
                     {status.local && <small>Local autofill only. Unlock your OpenAI key to use AI.</small>}
                     {session && status.retryable && !working && (
-                        <button
-                            type="button"
-                            className="ga-link"
-                            disabled={blocked}
-                            onClick={status.retry}
-                        >
+                        <button type="button" className="ga-link" disabled={blocked} onClick={status.retry}>
                             Retry failed tasks
                         </button>
                     )}
                     {scan?.frame && <small>{[scan.platform, scan.frame].filter(Boolean).join(" · ")}</small>}
-                    <div
-                        className="ga-files"
-                        aria-busy={working}
-                    >
+                    <div className="ga-files" aria-busy={working}>
                         {(resume || scan?.resumeStatus) && (
                             <span>
-                                {scan.resumeStatus === "confirmed" && (
-                                    <Check
-                                        size={15}
-                                        aria-hidden="true"
-                                    />
-                                )}
+                                {scan.resumeStatus === "confirmed" && <Check size={15} aria-hidden="true" />}
                                 {getResumeStatus()}
                             </span>
                         )}
                         {(scan?.letterStatus ||
                             fields.some((field) => field.purpose === "letter" && (!skipLetter || field.required))) && (
                             <span>
-                                {scan?.letterStatus === "confirmed" && (
-                                    <Check
-                                        size={15}
-                                        aria-hidden="true"
-                                    />
-                                )}
+                                {scan?.letterStatus === "confirmed" && <Check size={15} aria-hidden="true" />}
                                 {scan?.letterStatus
                                     ? receiptLabel("Cover letter", scan.letterStatus)
                                     : "Cover letter pending"}

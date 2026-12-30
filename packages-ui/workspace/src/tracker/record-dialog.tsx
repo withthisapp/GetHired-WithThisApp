@@ -34,29 +34,17 @@ export function RecordDialog({ state, openJob }: { state: RecordDialogState; ope
         >
             <div className="at-row">
                 <h2 id="at-title">{item?.title ?? "Add application"}</h2>
-                <button
-                    aria-label="Close application"
-                    disabled={busy}
-                    onClick={close}
-                >
+                <button aria-label="Close application" disabled={busy} onClick={close}>
                     <X size={18} />
                 </button>
             </div>
             {error && (
-                <p
-                    className="at-error"
-                    role="alert"
-                >
+                <p className="at-error" role="alert">
                     {error}
                 </p>
             )}
             {notice && <p role="status">{notice}</p>}
-            {!item && (
-                <NewRecord
-                    busy={busy}
-                    change={change}
-                />
-            )}
+            {!item && <NewRecord busy={busy} change={change} />}
             {item && (
                 <>
                     <div className="at-row">
@@ -75,18 +63,8 @@ export function RecordDialog({ state, openJob }: { state: RecordDialogState; ope
                         <p>{item.step} · Check the site and mark Applied if you already submitted.</p>
                     )}
 
-                    <EditRecord
-                        item={item}
-                        busy={busy}
-                        change={change}
-                    />
-                    <Snapshot
-                        item={item}
-                        busy={busy}
-                        change={change}
-                        bytes={bytes}
-                        togglePDF={togglePDF}
-                    />
+                    <EditRecord item={item} busy={busy} change={change} />
+                    <Snapshot item={item} busy={busy} change={change} bytes={bytes} togglePDF={togglePDF} />
                     <div className="at-row">
                         {deleting ? (
                             <>
@@ -100,10 +78,7 @@ export function RecordDialog({ state, openJob }: { state: RecordDialogState; ope
                                 </button>
                             </>
                         ) : (
-                            <button
-                                className="at-error"
-                                onClick={() => void setDeleting(true)}
-                            >
+                            <button className="at-error" onClick={() => void setDeleting(true)}>
                                 Delete application
                             </button>
                         )}

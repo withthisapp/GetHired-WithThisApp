@@ -59,10 +59,7 @@ export default function ApplicationDetails({
         clearMessages();
     }
     return (
-        <section
-            className="ga"
-            aria-label="Application assistant"
-        >
+        <section className="ga" aria-label="Application assistant">
             <AssistantHeader
                 application={application}
                 tab={tab}
@@ -71,16 +68,8 @@ export default function ApplicationDetails({
                 close={close}
                 changeTab={changeTab}
             />
-            <RequestStatus
-                application={application}
-                error={error}
-                note={note}
-                requestPending={requestPending}
-            />
-            <div
-                className="ga-scroll"
-                ref={scroll}
-            >
+            <RequestStatus application={application} error={error} note={note} requestPending={requestPending} />
+            <div className="ga-scroll" ref={scroll}>
                 {tab === "Form" && (
                     <ApplicationForm
                         {...form}
@@ -98,10 +87,7 @@ export default function ApplicationDetails({
                     !application.preparing &&
                     !application.error &&
                     !error && (
-                        <div
-                            className="ga-activity"
-                            role="status"
-                        >
+                        <div className="ga-activity" role="status">
                             <div>
                                 <strong>
                                     {application.autoOpen ? "Opening application…" : "Open the form on the site"}

@@ -48,11 +48,7 @@ export function ProfileHome({
         <>
             {!asking && (
                 <>
-                    <PersonalInfo
-                        info={contactInfo}
-                        pending={pending}
-                        edit={() => void navigate("details")}
-                    />
+                    <PersonalInfo info={contactInfo} pending={pending} edit={() => void navigate("details")} />
                 </>
             )}
             <div className={asking ? undefined : "cp-overview"}>
@@ -69,12 +65,7 @@ export function ProfileHome({
                     />
                 )}
                 <div>
-                    {!asking && preferences && (
-                        <SolPreferences
-                            value={preferences}
-                            save={savePreferences}
-                        />
-                    )}
+                    {!asking && preferences && <SolPreferences value={preferences} save={savePreferences} />}
                     {!asking && <ApplicationPreferences answers={answers} />}
                     <ProfileAgent
                         profile={profile}
@@ -99,11 +90,7 @@ export function ProfileHome({
                                         {confirmed.filter((f) => f.starred).length} starred · AI prefers starred bullets
                                         when relevant.
                                     </p>
-                                    <button
-                                        type="button"
-                                        className="cp-link"
-                                        onClick={() => void preview()}
-                                    >
+                                    <button type="button" className="cp-link" onClick={() => void preview()}>
                                         View confirmed highlights <ArrowRight size={15} />
                                     </button>
                                 </>

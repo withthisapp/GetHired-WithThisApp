@@ -7,11 +7,7 @@
 
 import type { Session } from "electron";
 
-export const isolatedPreferences = {
-    sandbox: true,
-    contextIsolation: true,
-    nodeIntegration: false,
-} as const;
+export const isolatedPreferences = { sandbox: true, contextIsolation: true, nodeIntegration: false } as const;
 
 export function configureBrowserPermissions(profile: Session) {
     profile.setPermissionCheckHandler(() => false);

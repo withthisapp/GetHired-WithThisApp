@@ -9,14 +9,7 @@ import type { Contact } from "../model.ts";
 import { draftSchema, type ResumeDraft } from "../import.ts";
 
 export function createDraft(file: string) {
-    const draft: ResumeDraft = {
-        id: crypto.randomUUID(),
-        file,
-        skipped: 0,
-        contacts: [],
-        experiences: [],
-        skills: [],
-    };
+    const draft: ResumeDraft = { id: crypto.randomUUID(), file, skipped: 0, contacts: [], experiences: [], skills: [] };
     const schema = draftSchema.shape;
     function contact(field: Contact, value: string | undefined, page: number) {
         if (!value || draft.contacts.some((c) => c.field === field)) {

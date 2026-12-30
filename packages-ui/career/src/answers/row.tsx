@@ -59,12 +59,7 @@ export function AnswerRow({
                     : " · No scheduled reminder"}
             </small>
             {editing?.id === answer.id ? (
-                <AnswerEditor
-                    editing={editing}
-                    busy={busy}
-                    edit={edit}
-                    save={save}
-                />
+                <AnswerEditor editing={editing} busy={busy} edit={edit} save={save} />
             ) : (
                 <>
                     <p>{answer.answer}</p>

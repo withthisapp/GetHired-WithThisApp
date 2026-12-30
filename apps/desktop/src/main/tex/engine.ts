@@ -111,10 +111,7 @@ export async function typesetLetter(engine: Engine, text: string, name: string) 
     if (name) {
         rows.unshift({ style: "title", text: name, keep: true });
     }
-    return typeset(engine, rows, {
-        design: { ...classic, size: 12, density: "Roomy", margin: 0.9 },
-        pages: 1,
-    });
+    return typeset(engine, rows, { design: { ...classic, size: 12, density: "Roomy", margin: 0.9 }, pages: 1 });
 }
 
 export async function letter(engine: Engine, text: string, name: string) {

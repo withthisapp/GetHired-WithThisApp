@@ -14,11 +14,7 @@ import { SudoNativeSelect } from "@sudoui-react/native-select/styled";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
-export type Controls = {
-    save: (change: CareerChange) => void;
-    cancel?: () => void;
-    busy: boolean;
-};
+export type Controls = { save: (change: CareerChange) => void; cancel?: () => void; busy: boolean };
 
 export const sources = {
     personal: "My recollection",
@@ -27,11 +23,7 @@ export const sources = {
     conversation: "Conversation",
 };
 
-export const labels = {
-    technology: "Technology",
-    skill: "Skill",
-    competency: "Competency",
-};
+export const labels = { technology: "Technology", skill: "Skill", competency: "Competency" };
 const examples = { technology: "Redis, PostgreSQL", skill: "Performance optimization", competency: "Teamwork" };
 
 export function Actions({
@@ -55,19 +47,10 @@ export function Actions({
         return (
             <div className="cp-delete">
                 <p role="alert">{getDeletionMessage()}</p>
-                <SudoButton
-                    type="button"
-                    variant="ghost"
-                    onClick={() => void setDeleting(false)}
-                >
+                <SudoButton type="button" variant="ghost" onClick={() => void setDeleting(false)}>
                     Keep
                 </SudoButton>
-                <SudoButton
-                    type="button"
-                    variant="destructive"
-                    isDisabled={busy}
-                    onClick={() => void save(remove)}
-                >
+                <SudoButton type="button" variant="destructive" isDisabled={busy} onClick={() => void save(remove)}>
                     Delete permanently
                 </SudoButton>
             </div>
@@ -88,19 +71,11 @@ export function Actions({
                 </SudoButton>
             )}
             {cancel && (
-                <SudoButton
-                    type="button"
-                    variant="ghost"
-                    isDisabled={busy}
-                    onClick={cancel}
-                >
+                <SudoButton type="button" variant="ghost" isDisabled={busy} onClick={cancel}>
                     Cancel
                 </SudoButton>
             )}
-            <SudoButton
-                type="submit"
-                isDisabled={busy}
-            >
+            <SudoButton type="submit" isDisabled={busy}>
                 {label}
             </SudoButton>
         </div>
@@ -206,11 +181,7 @@ export function ExperienceEditor({
                     onChange={(e) => void setKind(e.currentTarget.value as EntryKind)}
                 >
                     {entryKinds.map((k) => (
-                        <option
-                            key={k}
-                            value={k}
-                            disabled={hasBullets && (k === "education" || k === "certification")}
-                        >
+                        <option key={k} value={k} disabled={hasBullets && (k === "education" || k === "certification")}>
                             {entryLabels[k]}
                         </option>
                     ))}
@@ -220,13 +191,7 @@ export function ExperienceEditor({
             {hasBullets && <small>Only work and projects support bullets.</small>}
             <label>
                 {getTitleLabel()}
-                <input
-                    name="title"
-                    required
-                    maxLength={150}
-                    pattern=".*\S.*"
-                    defaultValue={item?.title}
-                />
+                <input name="title" required maxLength={150} pattern=".*\S.*" defaultValue={item?.title} />
             </label>
             <label>
                 {getOrganizationLabel()}
@@ -241,36 +206,22 @@ export function ExperienceEditor({
             {(kind === "work" || school) && (
                 <label>
                     Location
-                    <input
-                        name="location"
-                        maxLength={150}
-                        defaultValue={item?.location}
-                    />
+                    <input name="location" maxLength={150} defaultValue={item?.location} />
                 </label>
             )}
             {project && (
                 <>
                     <label>
                         Project role
-                        <input
-                            name="role"
-                            maxLength={150}
-                            defaultValue={item?.role}
-                        />
+                        <input name="role" maxLength={150} defaultValue={item?.role} />
                     </label>
                     {!!work.length && (
                         <label>
                             Related work experience
-                            <SudoNativeSelect
-                                name="workId"
-                                defaultValue={item?.workId ?? ""}
-                            >
+                            <SudoNativeSelect name="workId" defaultValue={item?.workId ?? ""}>
                                 <option value="">None</option>
                                 {work.map((e) => (
-                                    <option
-                                        key={e.id}
-                                        value={e.id}
-                                    >
+                                    <option key={e.id} value={e.id}>
                                         {e.organization} · {e.title}
                                     </option>
                                 ))}
@@ -279,10 +230,7 @@ export function ExperienceEditor({
                     )}
                     <label>
                         Technologies
-                        <input
-                            name="keywords"
-                            defaultValue={item?.keywords?.join(", ")}
-                        />
+                        <input name="keywords" defaultValue={item?.keywords?.join(", ")} />
                     </label>
                 </>
             )}
@@ -290,49 +238,28 @@ export function ExperienceEditor({
                 <>
                     <label>
                         Field of study
-                        <input
-                            name="area"
-                            maxLength={150}
-                            defaultValue={item?.area}
-                        />
+                        <input name="area" maxLength={150} defaultValue={item?.area} />
                     </label>
                     <label>
                         GPA or score
-                        <input
-                            name="score"
-                            maxLength={150}
-                            defaultValue={item?.score}
-                        />
+                        <input name="score" maxLength={150} defaultValue={item?.score} />
                     </label>
                     <label>
                         Courses (one per line)
-                        <textarea
-                            name="courses"
-                            defaultValue={item?.courses?.join("\n")}
-                        />
+                        <textarea name="courses" defaultValue={item?.courses?.join("\n")} />
                     </label>
                 </>
             )}
             {(project || certificate) && (
                 <label>
                     URL
-                    <input
-                        name="url"
-                        type="url"
-                        pattern="https?://.+"
-                        maxLength={1000}
-                        defaultValue={item?.url}
-                    />
+                    <input name="url" type="url" pattern="https?://.+" maxLength={1000} defaultValue={item?.url} />
                 </label>
             )}
             {(project || kind === "work") && (
                 <label>
                     Summary
-                    <textarea
-                        name="summary"
-                        maxLength={2000}
-                        defaultValue={item?.summary}
-                    />
+                    <textarea name="summary" maxLength={2000} defaultValue={item?.summary} />
                 </label>
             )}
             <div className="cp-fields">
@@ -361,11 +288,7 @@ export function ExperienceEditor({
             </div>
             {!certificate && (
                 <label className="cp-check">
-                    <input
-                        type="checkbox"
-                        checked={current}
-                        onChange={(e) => void setCurrent(e.target.checked)}
-                    />
+                    <input type="checkbox" checked={current} onChange={(e) => void setCurrent(e.target.checked)} />
                     Current
                 </label>
             )}
@@ -462,10 +385,7 @@ export function FactEditor({
                     Separate tags with commas. Commas inside parentheses stay in the same tag.
                 </small>
                 {tagTypes.map((type) => (
-                    <label
-                        key={type}
-                        data-kind={type}
-                    >
+                    <label key={type} data-kind={type}>
                         <span>{labels[type]}</span>
                         <input
                             id={"cp-" + type}
@@ -495,20 +415,13 @@ export function FactEditor({
                             {library
                                 .filter((t) => t.type === type)
                                 .map((t) => (
-                                    <option
-                                        key={t.id}
-                                        value={t.name}
-                                    />
+                                    <option key={t.id} value={t.name} />
                                 ))}
                         </datalist>
                     </label>
                 ))}
                 {problem && (
-                    <small
-                        id="cp-tags-error"
-                        className="cp-error"
-                        role="alert"
-                    >
+                    <small id="cp-tags-error" className="cp-error" role="alert">
                         {problem}
                     </small>
                 )}
@@ -522,10 +435,7 @@ export function FactEditor({
                         onChange={(e) => void setSource(e.currentTarget.value as CareerFact["source"]["type"])}
                     >
                         {Object.entries(sources).map(([key, name]) => (
-                            <option
-                                key={key}
-                                value={key}
-                            >
+                            <option key={key} value={key}>
                                 {name}
                             </option>
                         ))}

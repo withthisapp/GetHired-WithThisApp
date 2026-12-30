@@ -34,16 +34,9 @@ function Insights({ records }: { records: Tracked[] }) {
                     ["Offers", total.offered],
                 ] as const
             ).map(([name, count]) => (
-                <div
-                    key={name}
-                    className="at-bar"
-                >
+                <div key={name} className="at-bar">
                     <span>{name}</span>
-                    <progress
-                        aria-label={name}
-                        value={count}
-                        max={total.sent || 1}
-                    />
+                    <progress aria-label={name} value={count} max={total.sent || 1} />
                     <b>{count}</b>
                 </div>
             ))}
@@ -105,10 +98,7 @@ export function RecordViews({
     move(id: string, status: Stage): void;
 }) {
     const status = (row: Tracked) => (
-        <span
-            className="at-stage"
-            data-stage={row.status}
-        >
+        <span className="at-stage" data-stage={row.status}>
             {row.status}
         </span>
     );
@@ -116,10 +106,7 @@ export function RecordViews({
         row.followUp && <span className={due(row, today) ? "at-due" : ""}>{row.followUp}</span>;
     if (!rows.length) {
         return (
-            <div
-                className="at-empty"
-                role="status"
-            >
+            <div className="at-empty" role="status">
                 <h2>{hasRecords ? "No matches" : "No applications yet"}</h2>
                 {!hasRecords && <p>Save a job in the assistant, start autofill or add an application here.</p>}
             </div>
@@ -145,10 +132,7 @@ export function RecordViews({
                         {rows.map((row) => (
                             <tr key={row.id}>
                                 <td>
-                                    <button
-                                        disabled={busy}
-                                        onClick={() => void open(row.id)}
-                                    >
+                                    <button disabled={busy} onClick={() => void open(row.id)}>
                                         {row.title}
                                     </button>
                                     <small>{[company(row), row.location].filter(Boolean).join(" · ")}</small>
@@ -177,10 +161,7 @@ export function RecordViews({
                             </h2>
                             {lane.map((row) => (
                                 <article key={row.id}>
-                                    <button
-                                        onClick={() => void open(row.id)}
-                                        disabled={busy}
-                                    >
+                                    <button onClick={() => void open(row.id)} disabled={busy}>
                                         {row.title}
                                     </button>
                                     <small>{company(row)}</small>

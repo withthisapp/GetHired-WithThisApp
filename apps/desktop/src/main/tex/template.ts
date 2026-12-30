@@ -9,12 +9,7 @@ import type { Line, Sheet } from "@get-hired/career-profile/layout";
 import type { Design } from "@get-hired/career-profile/resume";
 
 const raw = String.raw;
-const families = {
-    XCharter: "XCharter",
-    Heros: "texgyreheros",
-    Termes: "texgyretermes",
-    Pagella: "texgyrepagella",
-};
+const families = { XCharter: "XCharter", Heros: "texgyreheros", Termes: "texgyretermes", Pagella: "texgyrepagella" };
 export function fonts(design: Design) {
     const face = families[design.font];
     const file = (style: string) => face + "-" + style + ".otf";

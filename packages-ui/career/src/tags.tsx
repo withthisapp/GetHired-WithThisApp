@@ -21,18 +21,12 @@ export function BulletTags({ fact, library, save, busy }: Controls & { fact: Car
     return (
         <>
             {!!accepted.length && (
-                <ul
-                    className="cp-tags"
-                    aria-label="Tags"
-                >
+                <ul className="cp-tags" aria-label="Tags">
                     {tagTypes.map((type) => {
                         const group = accepted.filter((tag) => tag.type === type);
                         return (
                             group.length > 0 && (
-                                <li
-                                    data-kind={type}
-                                    key={type}
-                                >
+                                <li data-kind={type} key={type}>
                                     <span>{labels[type]}</span>
                                     {group.map((t) => t.name).join(", ")}
                                 </li>
@@ -42,10 +36,7 @@ export function BulletTags({ fact, library, save, busy }: Controls & { fact: Car
                 </ul>
             )}
             {tags("suggested").map((t) => (
-                <div
-                    key={t.id}
-                    className="cp-row cp-suggestion"
-                >
+                <div key={t.id} className="cp-row cp-suggestion">
                     <span>
                         Suggested {labels[t.type].toLowerCase()} · {t.name}
                     </span>
@@ -72,11 +63,7 @@ export function TagLibrary({
     facts,
     preview,
     ...controls
-}: Controls & {
-    library: CareerTag[];
-    facts: CareerFact[];
-    preview: (id: string) => void;
-}) {
+}: Controls & { library: CareerTag[]; facts: CareerFact[]; preview: (id: string) => void }) {
     const [item, setItem] = useState<CareerTag | "new">();
     const [query, search] = useState("");
     const form = useRef<HTMLFormElement>(null);
@@ -128,16 +115,9 @@ export function TagLibrary({
                     </label>
                     <label>
                         Type
-                        <SudoNativeSelect
-                            name="type"
-                            required
-                            defaultValue={tag?.type ?? "skill"}
-                        >
+                        <SudoNativeSelect name="type" required defaultValue={tag?.type ?? "skill"}>
                             {tagTypes.map((type) => (
-                                <option
-                                    key={type}
-                                    value={type}
-                                >
+                                <option key={type} value={type}>
                                     {labels[type]}
                                 </option>
                             ))}
@@ -146,18 +126,10 @@ export function TagLibrary({
                 </div>
                 <label>
                     Resume group (optional)
-                    <input
-                        name="category"
-                        maxLength={150}
-                        list="cp-groups"
-                        defaultValue={tag?.category}
-                    />
+                    <input name="category" maxLength={150} list="cp-groups" defaultValue={tag?.category} />
                     <datalist id="cp-groups">
                         {Array.from(new Set(library.map((t) => t.category).filter(Boolean))).map((g) => (
-                            <option
-                                key={g}
-                                value={g}
-                            />
+                            <option key={g} value={g} />
                         ))}
                     </datalist>
                 </label>
@@ -179,12 +151,7 @@ export function TagLibrary({
                 </label>
                 <label>
                     Description (optional)
-                    <textarea
-                        name="description"
-                        rows={2}
-                        maxLength={500}
-                        defaultValue={tag?.description}
-                    />
+                    <textarea name="description" rows={2} maxLength={500} defaultValue={tag?.description} />
                 </label>
                 <Actions
                     {...controls}
@@ -222,10 +189,7 @@ export function TagLibrary({
                     value={query}
                     onChange={(e) => void search(e.target.value)}
                 />
-                <SudoButton
-                    type="button"
-                    onClick={() => void setItem("new")}
-                >
+                <SudoButton type="button" onClick={() => void setItem("new")}>
                     <Plus size={15} />
                     Add skill
                 </SudoButton>
@@ -236,10 +200,7 @@ export function TagLibrary({
             {Array.from(groups, ([name, group]) => {
                 group.sort((a, b) => a.name.localeCompare(b.name));
                 return (
-                    <section
-                        key={name}
-                        data-kind={group[0]!.type}
-                    >
+                    <section key={name} data-kind={group[0]!.type}>
                         <h2>
                             {name} · {group.length}
                         </h2>
@@ -250,10 +211,7 @@ export function TagLibrary({
                                     f.tags.some((l) => l.tagId === t.id && l.status === "accepted"),
                             ).length;
                             return (
-                                <div
-                                    className="cp-row"
-                                    key={t.id}
-                                >
+                                <div className="cp-row" key={t.id}>
                                     <div>
                                         <strong>{t.name}</strong>
                                         {t.category && <small> · {labels[t.type]}</small>}
@@ -261,11 +219,7 @@ export function TagLibrary({
                                         {t.description && <p>{t.description}</p>}
                                     </div>
                                     {count > 0 && (
-                                        <button
-                                            type="button"
-                                            className="cp-link"
-                                            onClick={() => void preview(t.id)}
-                                        >
+                                        <button type="button" className="cp-link" onClick={() => void preview(t.id)}>
                                             {count} confirmed
                                         </button>
                                     )}

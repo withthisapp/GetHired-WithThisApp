@@ -157,10 +157,7 @@ function BulletAnswer({
                         )}
                     </>
                 )}
-                <SudoButton
-                    type="submit"
-                    isDisabled={!statement || statement === fact?.statement}
-                >
+                <SudoButton type="submit" isDisabled={!statement || statement === fact?.statement}>
                     Review answer
                 </SudoButton>
             </div>
@@ -205,11 +202,7 @@ function DateAnswer({ role, propose }: { role: Experience; propose: (change: Car
                 </label>
             </div>
             <label className="cp-check">
-                <input
-                    type="checkbox"
-                    checked={current}
-                    onChange={(e) => void setCurrent(e.target.checked)}
-                />
+                <input type="checkbox" checked={current} onChange={(e) => void setCurrent(e.target.checked)} />
                 Current
             </label>
             <div className="cp-actions">
@@ -261,13 +254,7 @@ export function Question({
     }
     const getQuestionEditor = () => {
         if (dates && role) {
-            return (
-                <DateAnswer
-                    key={target}
-                    role={role}
-                    propose={propose}
-                />
-            );
+            return <DateAnswer key={target} role={role} propose={propose} />;
         }
         if (question.kind === "first") {
             return (
@@ -280,22 +267,11 @@ export function Question({
                 />
             );
         }
-        return (
-            <BulletAnswer
-                key={target}
-                profile={profile}
-                role={role!}
-                fact={fact}
-                propose={propose}
-            />
-        );
+        return <BulletAnswer key={target} profile={profile} role={role!} fact={fact} propose={propose} />;
     };
     return (
         <div className="cp-editor">
-            <h2
-                tabIndex={-1}
-                ref={heading}
-            >
+            <h2 tabIndex={-1} ref={heading}>
                 {proposal ? "Review this update" : prompts[question.kind]}
             </h2>
             {proposal && (
@@ -321,11 +297,7 @@ export function Question({
                         >
                             Back to answer
                         </SudoButton>
-                        <SudoButton
-                            type="button"
-                            isDisabled={busy}
-                            onClick={() => void confirm(proposal.change)}
-                        >
+                        <SudoButton type="button" isDisabled={busy} onClick={() => void confirm(proposal.change)}>
                             <Check size={16} />
                             Confirm update
                         </SudoButton>
@@ -340,10 +312,7 @@ export function Question({
                             const item = profile.facts.find((f) => f.id === id);
                             const owner = profile.experiences.find((e) => e.id === (item?.experienceId ?? id))!;
                             return (
-                                <label
-                                    key={id}
-                                    className="cp-check"
-                                >
+                                <label key={id} className="cp-check">
                                     <input
                                         type="radio"
                                         name="record"
@@ -369,19 +338,12 @@ export function Question({
                     role && <p className="cp-context">{describe(role)}</p>
                 )}
                 {warning && (
-                    <p
-                        role="alert"
-                        className="cp-error"
-                    >
+                    <p role="alert" className="cp-error">
                         {warning}
                     </p>
                 )}
                 {getQuestionEditor()}
-                <button
-                    className="cp-link"
-                    type="button"
-                    onClick={skip}
-                >
+                <button className="cp-link" type="button" onClick={skip}>
                     Skip for now
                 </button>
             </div>

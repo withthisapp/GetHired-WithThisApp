@@ -29,25 +29,12 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
         <>
             <header className="gh-launch">
                 <h1>Profile Agent</h1>
-                <SudoButton
-                    type="button"
-                    variant="ghost"
-                    isDisabled={!!busy}
-                    onClick={chat.close}
-                >
-                    <ArrowLeft
-                        size={16}
-                        aria-hidden="true"
-                    />
+                <SudoButton type="button" variant="ghost" isDisabled={!!busy} onClick={chat.close}>
+                    <ArrowLeft size={16} aria-hidden="true" />
                     {history.length ? "End chat" : "Back to links"}
                 </SudoButton>
             </header>
-            <div
-                className="cp-chat-log"
-                ref={log}
-                role="log"
-                aria-label="Conversation"
-            >
+            <div className="cp-chat-log" ref={log} role="log" aria-label="Conversation">
                 {!history.length && (
                     <p>
                         Describe what you want to change. Mention a company, project or accomplishment to help identify
@@ -105,10 +92,7 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
                     );
                 })}
                 {review && batch && (
-                    <section
-                        className="cp-chat-review"
-                        ref={card}
-                    >
+                    <section className="cp-chat-review" ref={card}>
                         {batch.items.length > 1 && (
                             <div className="cp-chat-progress">
                                 Suggestion {batch.items.indexOf(item) + 1} of {batch.items.length}
@@ -132,23 +116,11 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
                         </p>
                         {review.note && <p>{review.note}</p>}
                         <div className="cp-chat-actions">
-                            <SudoButton
-                                type="button"
-                                variant="ghost"
-                                isDisabled={!!busy}
-                                onClick={chat.skip}
-                            >
+                            <SudoButton type="button" variant="ghost" isDisabled={!!busy} onClick={chat.skip}>
                                 Skip
                             </SudoButton>
-                            <SudoButton
-                                type="button"
-                                isDisabled={!!busy}
-                                onClick={() => void confirm()}
-                            >
-                                <Check
-                                    size={16}
-                                    aria-hidden="true"
-                                />
+                            <SudoButton type="button" isDisabled={!!busy} onClick={() => void confirm()}>
+                                <Check size={16} aria-hidden="true" />
                                 Confirm update
                             </SudoButton>
                         </div>
@@ -162,11 +134,7 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
                     ) : (
                         <>
                             Waiting for Profile Agent…
-                            <SudoButton
-                                type="button"
-                                variant="ghost"
-                                onClick={chat.cancel}
-                            >
+                            <SudoButton type="button" variant="ghost" onClick={chat.cancel}>
                                 Cancel
                             </SudoButton>
                         </>

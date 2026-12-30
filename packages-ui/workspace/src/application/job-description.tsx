@@ -80,18 +80,13 @@ export function JobDescription({
                             type="button"
                             className="ga-link"
                             disabled={busy}
-                            onClick={() => void run({ action: "forget", jobId: jobId })}
+                            onClick={() => void run({ action: "forget", jobId })}
                         >
                             Confirm deletion
                         </button>
                     </div>
                 ) : (
-                    <button
-                        type="button"
-                        className="ga-link"
-                        disabled={busy}
-                        onClick={() => void setDeleting(true)}
-                    >
+                    <button type="button" className="ga-link" disabled={busy} onClick={() => void setDeleting(true)}>
                         Delete job materials
                     </button>
                 ))}

@@ -91,10 +91,7 @@ export function ApplicationView({
     }
     if (!view) {
         return (
-            <p
-                className="gh-loading"
-                role="status"
-            >
+            <p className="gh-loading" role="status">
                 {page.error || application.error || "Checking page…"}
             </p>
         );

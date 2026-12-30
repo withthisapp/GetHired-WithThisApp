@@ -118,16 +118,10 @@ function ReviewGroup({
         fields && [fields.start, fields.end === "present" ? "Present" : fields.end].filter(Boolean).join(" – ");
     const title = fields?.title ?? (first.kind === "contact" ? "My details" : "Tag library");
     return (
-        <section
-            className="cp-import-group"
-            aria-label={title}
-        >
+        <section className="cp-import-group" aria-label={title}>
             <header className="cp-row">
                 <span className="cp-import-icon">
-                    <Icon
-                        size={18}
-                        aria-hidden="true"
-                    />
+                    <Icon size={18} aria-hidden="true" />
                 </span>
                 <div>
                     <h2>{title}</h2>
@@ -149,15 +143,9 @@ function ReviewGroup({
                     aria-expanded={sources}
                     onClick={() => void showSources(!sources)}
                 >
-                    <Files
-                        size={14}
-                        aria-hidden="true"
-                    />
+                    <Files size={14} aria-hidden="true" />
                     {sources ? "Hide sources" : files + (files === 1 ? " source" : " sources")}
-                    <ChevronDown
-                        size={14}
-                        aria-hidden="true"
-                    />
+                    <ChevronDown size={14} aria-hidden="true" />
                 </button>
             </header>
             {first.kind === "experience" && first.conflict && <p className="cp-conflict">{first.conflict}</p>}
@@ -183,10 +171,7 @@ function ReviewGroup({
                         .filter(Boolean)
                         .join(" · ");
                 return (
-                    <div
-                        key={i}
-                        className="cp-import-item"
-                    >
+                    <div key={i} className="cp-import-item">
                         {metadata && <small>{metadata}</small>}
                         <div className="cp-row">
                             <label className="cp-proposal">
@@ -197,10 +182,7 @@ function ReviewGroup({
                                     onChange={() => void toggle(i)}
                                 />
                                 <span id={"proposal-" + i}>
-                                    <Suggestion
-                                        row={row}
-                                        sources={sources}
-                                    />
+                                    <Suggestion row={row} sources={sources} />
                                     {row.duplicate && <small>Already saved or repeated</small>}
                                 </span>
                             </label>
@@ -215,11 +197,7 @@ function ReviewGroup({
                                     disabled={busy}
                                     onClick={() => void star(i)}
                                 >
-                                    <Star
-                                        size={17}
-                                        aria-hidden="true"
-                                        fill={stars.has(i) ? "currentColor" : "none"}
-                                    />
+                                    <Star size={17} aria-hidden="true" fill={stars.has(i) ? "currentColor" : "none"} />
                                 </button>
                             )}
                         </div>
@@ -338,12 +316,7 @@ export function ProfileReview({
                             Add folder
                         </SudoButton>
                     )}
-                    <SudoButton
-                        type="button"
-                        variant="outline"
-                        isDisabled={busy}
-                        onClick={close}
-                    >
+                    <SudoButton type="button" variant="outline" isDisabled={busy} onClick={close}>
                         Review later
                     </SudoButton>
                 </div>
@@ -380,11 +353,8 @@ export function ProfileReview({
             </div>
             <div className="cp-row cp-review-note">
                 <small>
-                    <Star
-                        size={14}
-                        aria-hidden="true"
-                    />{" "}
-                    AI favors starred bullets when relevant. Only selected bullets keep their stars.
+                    <Star size={14} aria-hidden="true" /> AI favors starred bullets when relevant. Only selected bullets
+                    keep their stars.
                 </small>
                 <SudoButton
                     type="button"
@@ -399,15 +369,9 @@ export function ProfileReview({
             </div>
             <div className="cp-review-footer">
                 {error && (
-                    <div
-                        role="alert"
-                        className="cp-alert"
-                    >
+                    <div role="alert" className="cp-alert">
                         {error}
-                        <button
-                            type="button"
-                            onClick={reload}
-                        >
+                        <button type="button" onClick={reload}>
                             Reload review
                         </button>
                     </div>

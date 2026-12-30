@@ -44,8 +44,6 @@ export function updatesRoutes(ipc: ShellIPC, win: BrowserWindow, pool: Pool) {
                 void service.run(command);
             },
         },
-        snapshots: {
-            "updates:state": service.publish,
-        },
+        snapshots: { "updates:state": service.publish },
     } satisfies FeatureRoutes;
 }

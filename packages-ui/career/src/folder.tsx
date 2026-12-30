@@ -30,13 +30,7 @@ export function FolderDiscovery({
     const panel = { close, previousId: previous?.draft.id ?? null, sourceCount: sources.length, limit };
     useEffect(() => () => void career.cancelImport(), [career]);
     if (!limit) {
-        return (
-            <FolderPanel
-                {...panel}
-                busy={false}
-                error=""
-            />
-        );
+        return <FolderPanel {...panel} busy={false} error="" />;
     }
     if (offline) {
         return (
@@ -49,12 +43,5 @@ export function FolderDiscovery({
             />
         );
     }
-    return (
-        <AgentFolder
-            {...panel}
-            career={career}
-            done={done}
-            onLocal={() => void setOffline(true)}
-        />
-    );
+    return <AgentFolder {...panel} career={career} done={done} onLocal={() => void setOffline(true)} />;
 }

@@ -61,10 +61,7 @@ const filename = z
         );
     });
 export const extractedDocumentSchema = z
-    .strictObject({
-        file: filename,
-        pages: z.array(z.string()).min(1).max(maxPages),
-    })
+    .strictObject({ file: filename, pages: z.array(z.string()).min(1).max(maxPages) })
     .refine((doc) => doc.pages.some((page) => page.trim().length > 0));
 export const documentSchema = extractedDocumentSchema.refine(
     (doc) => doc.pages.join("").length <= documentLimit(doc.file),
@@ -72,10 +69,7 @@ export const documentSchema = extractedDocumentSchema.refine(
 export type ResumeDocument = z.infer<typeof documentSchema>;
 
 export const folderSchema = z
-    .strictObject({
-        previous: z.uuid().nullable(),
-        documents: z.array(documentSchema).min(1).max(folderLimit),
-    })
+    .strictObject({ previous: z.uuid().nullable(), documents: z.array(documentSchema).min(1).max(folderLimit) })
     .refine(({ documents }) => documents.reduce((sum, doc) => sum + doc.pages.join("").length, 0) <= folderCharacters);
 export type FolderInput = z.infer<typeof folderSchema>;
 
@@ -150,7 +144,8 @@ export interface Review {
 }
 export type ImportResult = { ok: true; review: Review | null } | { ok: false; message: string };
 export type ReviewResult =
-    { ok: true; profile: CareerProfile; details: Details } | { ok: false; reason: "conflict" | "unavailable" };
+    | { ok: true; profile: CareerProfile; details: Details }
+    | { ok: false; reason: "conflict" | "unavailable" };
 export type FolderGrant = { token: string; name: string };
 export type DiscoveryEvent =
     | { kind: "activity"; message: string }

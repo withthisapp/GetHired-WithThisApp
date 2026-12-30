@@ -51,7 +51,7 @@ export async function checkSignIn({ app, shell, current, action, replace, storag
         );
         const accounts = await shell.evaluate(() => window.browser.accounts({ action: "list" }));
         assert.equal(accounts.accounts?.length, 1);
-        assert.ok(!("sealed" in accounts.accounts![0]!) && !("password" in accounts.accounts![0]!));
+        assert.ok(!("sealed" in accounts.accounts[0]!) && !("password" in accounts.accounts[0]!));
         await replace(login);
         await current(
             'window.signIns = 0; document.querySelector("form").onsubmit = e => { e.preventDefault(); window.signIns++; }; void 0',

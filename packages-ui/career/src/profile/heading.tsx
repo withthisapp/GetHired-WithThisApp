@@ -45,10 +45,7 @@ export function ProfileHeading({
 
     return (
         <div className="cp-row cp-heading">
-            <h1
-                tabIndex={-1}
-                ref={heading}
-            >
+            <h1 tabIndex={-1} ref={heading}>
                 {title}
             </h1>
             {view === "home" && !asking && (
@@ -73,12 +70,7 @@ export function ProfileHeading({
                 </div>
             )}
             {canGoBack && (
-                <button
-                    type="button"
-                    className="cp-link"
-                    disabled={busy}
-                    onClick={home}
-                >
+                <button type="button" className="cp-link" disabled={busy} onClick={home}>
                     <ArrowLeft size={15} />
                     Back to profile
                 </button>

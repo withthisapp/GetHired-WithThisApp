@@ -37,10 +37,7 @@ export function Updates({
     const getUpdateActions = () => {
         if (phase === "available") {
             return (
-                <SudoButton
-                    type="button"
-                    onClick={() => void browser.update({ action: "download" })}
-                >
+                <SudoButton type="button" onClick={() => void browser.update({ action: "download" })}>
                     Download update
                 </SudoButton>
             );
@@ -49,11 +46,7 @@ export function Updates({
             return (
                 <>
                     {confirm && (
-                        <SudoButton
-                            variant="outline"
-                            type="button"
-                            onClick={() => void setConfirm(false)}
-                        >
+                        <SudoButton variant="outline" type="button" onClick={() => void setConfirm(false)}>
                             Later
                         </SudoButton>
                     )}
@@ -73,10 +66,7 @@ export function Updates({
             );
         }
         return (
-            <SudoButton
-                type="button"
-                onClick={() => void browser.update({ action: "check" })}
-            >
+            <SudoButton type="button" onClick={() => void browser.update({ action: "check" })}>
                 Check for updates
             </SudoButton>
         );
@@ -148,10 +138,7 @@ export function Updates({
                             )
                         ))}
                     {error && (
-                        <p
-                            role="alert"
-                            className="gh-settings-error"
-                        >
+                        <p role="alert" className="gh-settings-error">
                             {error}
                         </p>
                     )}

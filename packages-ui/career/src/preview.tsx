@@ -85,15 +85,9 @@ export function Preview({
         }
     }
     return (
-        <section
-            className="rv-preview"
-            aria-label="Print preview"
-        >
+        <section className="rv-preview" aria-label="Print preview">
             <div className="rv-toolbar">
-                <div
-                    className="rv-zoom"
-                    hidden={view !== "live"}
-                >
+                <div className="rv-zoom" hidden={view !== "live"}>
                     <button
                         type="button"
                         aria-label="Zoom out"
@@ -122,28 +116,14 @@ export function Preview({
                     </button>
                 </div>
                 {view === "suggest" && (
-                    <button
-                        type="button"
-                        className="cp-link"
-                        onClick={() => void setView("live")}
-                    >
+                    <button type="button" className="cp-link" onClick={() => void setView("live")}>
                         Live preview
                     </button>
                 )}
-                <button
-                    type="button"
-                    className="cp-link"
-                    disabled={disabled}
-                    onClick={() => void download("tex")}
-                >
+                <button type="button" className="cp-link" disabled={disabled} onClick={() => void download("tex")}>
                     Export .tex
                 </button>
-                <button
-                    type="button"
-                    className="cp-link"
-                    disabled={disabled}
-                    onClick={() => void download("zip")}
-                >
+                <button type="button" className="cp-link" disabled={disabled} onClick={() => void download("zip")}>
                     LaTeX project (.zip)
                 </button>
                 <SudoButton
@@ -155,23 +135,13 @@ export function Preview({
                 >
                     Export DOCX
                 </SudoButton>
-                <SudoButton
-                    type="button"
-                    size="small"
-                    isDisabled={disabled}
-                    onClick={() => void download("pdf")}
-                >
+                <SudoButton type="button" size="small" isDisabled={disabled} onClick={() => void download("pdf")}>
                     Export PDF
                 </SudoButton>
             </div>
             <div className="rv-area">
                 {view === "live" && bytes && (
-                    <Proof
-                        bytes={bytes}
-                        plan={plan}
-                        width={(width * percent) / 100}
-                        onResize={setBounds}
-                    />
+                    <Proof bytes={bytes} plan={plan} width={(width * percent) / 100} onResize={setBounds} />
                 )}
                 {view === "live" && !bytes && <p className="rv-message">{message}</p>}
                 {view === "suggest" && details && plan && (
@@ -186,10 +156,7 @@ export function Preview({
                     />
                 )}
             </div>
-            <div
-                className="rv-status"
-                role="status"
-            >
+            <div className="rv-status" role="status">
                 {stats && applied && (
                     <>
                         <span>
@@ -234,11 +201,7 @@ export function Preview({
                             </button>
                         )}
                         {view === "live" && !!plan.highlights.length && (
-                            <button
-                                type="button"
-                                className="cp-link"
-                                onClick={() => void setView("suggest")}
-                            >
+                            <button type="button" className="cp-link" onClick={() => void setView("suggest")}>
                                 Suggest shorter content
                             </button>
                         )}

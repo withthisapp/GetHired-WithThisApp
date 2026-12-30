@@ -47,10 +47,7 @@ function TabIcon({ icon }: { icon?: string | undefined }) {
             onError={() => void setFailed(icon)}
         />
     ) : (
-        <Globe2
-            size={18}
-            aria-hidden="true"
-        />
+        <Globe2 size={18} aria-hidden="true" />
     );
 }
 
@@ -114,11 +111,7 @@ export function Sidebar({
                     <kbd aria-hidden="true">{browser.modifier}T</kbd>
                 </button>
             </div>
-            <nav
-                className="gh-tabs"
-                ref={list}
-                aria-label="Open tabs"
-            >
+            <nav className="gh-tabs" ref={list} aria-label="Open tabs">
                 {tabs.map(({ id, title, host, icon }, index) => {
                     const label = title || host || "New tab";
                     const status = tasks.tabs[id];
@@ -202,11 +195,7 @@ export function Sidebar({
                                 }}
                             >
                                 {status && status !== "cancelled" ? (
-                                    <Marker
-                                        size={16}
-                                        data-task={status}
-                                        aria-label={"Job preparation " + status}
-                                    />
+                                    <Marker size={16} data-task={status} aria-label={"Job preparation " + status} />
                                 ) : (
                                     <TabIcon icon={icon} />
                                 )}
@@ -341,10 +330,7 @@ export function BrowserToolbar({
         }
         if (error) {
             return (
-                <small
-                    role="status"
-                    title={error}
-                >
+                <small role="status" title={error}>
                     {error}
                 </small>
             );
@@ -366,10 +352,7 @@ export function BrowserToolbar({
             }}
         >
             {controls.map(([label, Icon, command, disabled]) => (
-                <span
-                    key={label}
-                    title={label}
-                >
+                <span key={label} title={label}>
                     <SudoButton
                         type="button"
                         variant="ghost"

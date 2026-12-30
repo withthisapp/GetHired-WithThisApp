@@ -30,10 +30,7 @@ async function check() {
     configureBrowserEnvironment(app);
     const profile = session.fromPartition("live-autofill");
     configureBrowserPermissions(profile);
-    const window = new BrowserWindow({
-        show: false,
-        webPreferences: { ...isolatedPreferences, session: profile },
-    });
+    const window = new BrowserWindow({ show: false, webPreferences: { ...isolatedPreferences, session: profile } });
     const page = window.webContents;
     page.setWindowOpenHandler(() => ({ action: "deny" }));
     page.on("will-navigate", (event) => void event.preventDefault());

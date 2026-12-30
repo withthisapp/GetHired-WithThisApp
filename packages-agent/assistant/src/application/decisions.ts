@@ -22,10 +22,7 @@ const plan = factMeaning.extend({
     equivalent: z.array(z.int()),
 });
 export type Interpretation = z.infer<typeof plan>;
-const match = plan.extend({
-    column: z.string(),
-    confidence: z.number().min(0).max(1),
-});
+const match = plan.extend({ column: z.string(), confidence: z.number().min(0).max(1) });
 export type Match = z.infer<typeof match>;
 
 export function meaningOf(item: Interpretation): FactMeaning | undefined {

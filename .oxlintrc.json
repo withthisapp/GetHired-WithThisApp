@@ -1,0 +1,151 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true
+  },
+  "plugins": [
+    "typescript",
+    "react"
+  ],
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    "curly": [
+      "error",
+      "all"
+    ],
+    "eqeqeq": [
+      "error",
+      "always"
+    ],
+    "no-var": "error",
+    "object-shorthand": "error",
+    "prefer-const": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "separate-type-imports",
+        "disallowTypeAnnotations": false
+      }
+    ],
+    "typescript/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "no-shadow": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "no-constant-condition": [
+      "error",
+      {
+        "checkLoops": "allExceptWhileTrue"
+      }
+    ],
+    "no-debugger": "error",
+    "no-unreachable": "error",
+    "no-dupe-else-if": "error",
+    "no-duplicate-case": "error",
+    "no-fallthrough": "error",
+    "no-unsafe-finally": "error",
+    "no-nested-ternary": "error",
+    "no-unused-expressions": "error",
+    "no-dupe-keys": "error",
+    "no-const-assign": "error",
+    "no-self-assign": "error",
+    "no-async-promise-executor": "error",
+    "no-cond-assign": "error",
+    "no-func-assign": "error",
+    "no-import-assign": "error",
+    "no-invalid-regexp": "error",
+    "no-loss-of-precision": "error",
+    "no-unsafe-optional-chaining": "error",
+    "use-isnan": "error",
+    "valid-typeof": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/*.{ts,tsx,mts,cts}"
+      ],
+      "excludeFiles": [
+        "**/test/**",
+        "**/*.test.ts",
+        "/*.{ts,mts,cts,tsx}"
+      ],
+      "rules": {
+        "typescript/await-thenable": "error",
+        "typescript/consistent-type-exports": "error",
+        "typescript/no-base-to-string": "error",
+        "typescript/no-confusing-void-expression": [
+          "error",
+          {
+            "ignoreVoidOperator": true
+          }
+        ],
+        "typescript/no-deprecated": "error",
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": "error",
+        "typescript/no-unnecessary-condition": [
+          "error",
+          {
+            "allowConstantLoopConditions": "only-allowed-literals"
+          }
+        ],
+        "typescript/no-unnecessary-type-assertion": "error",
+        "typescript/no-unsafe-enum-comparison": "error",
+        "typescript/only-throw-error": "error",
+        "typescript/switch-exhaustiveness-check": "error"
+      }
+    },
+    {
+      "files": [
+        "**/*.tsx"
+      ],
+      "rules": {
+        "typescript/no-unused-vars": [
+          "error",
+          {
+            "argsIgnorePattern": "^_|^props$"
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "**/*.{js,mjs,cjs,jsx}"
+      ],
+      "env": {
+        "node": true,
+        "browser": true
+      },
+      "rules": {
+        "no-undef": "error",
+        "no-unexpected-multiline": "error"
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.turbo/**",
+    "**/.astro/**",
+    "**/.wrangler/**",
+    "**/.cloudflare/**",
+    "**/build/**",
+    "**/build-dev/**",
+    "/artifacts/**",
+    "/working/**",
+    "/specs/**",
+    "/test-results/**",
+    "**/*.astro",
+    "**/*.d.ts",
+    "**/*.d.cts",
+    "**/*.d.mts"
+  ]
+}

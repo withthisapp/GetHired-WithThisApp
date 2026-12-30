@@ -70,47 +70,22 @@ function changeTheme() {
 }
 
 function Wordmark() {
-    return (
-        <span
-            className="wordmark"
-            role="img"
-            aria-label="Get Hired with this app"
-        />
-    );
+    return <span className="wordmark" role="img" aria-label="Get Hired with this app" />;
 }
 
 function Header() {
     return (
         <FrameHeader padding={0}>
-            <Row
-                className="masthead"
-                align="center"
-                wrap={false}
-                gap={8}
-            >
+            <Row className="masthead" align="center" wrap={false} gap={8}>
                 <Wordmark />
-                <nav
-                    aria-label="Main"
-                    className="ms-auto flex gap-gridui-12 sm:gap-gridui-24 lg:gap-gridui-32"
-                >
+                <nav aria-label="Main" className="ms-auto flex gap-gridui-12 sm:gap-gridui-24 lg:gap-gridui-32">
                     <a href="#features">How it works</a>
                     <a href="#privacy">Privacy</a>
                     <a href="#faq">FAQ</a>
                 </nav>
-                <Button
-                    variant="quiet"
-                    layout="icon"
-                    aria-label="Toggle light and dark mode"
-                    onClick={changeTheme}
-                >
-                    <Moon
-                        className="moon"
-                        aria-hidden="true"
-                    />
-                    <Sun
-                        className="sun"
-                        aria-hidden="true"
-                    />
+                <Button variant="quiet" layout="icon" aria-label="Toggle light and dark mode" onClick={changeTheme}>
+                    <Moon className="moon" aria-hidden="true" />
+                    <Sun className="sun" aria-hidden="true" />
                 </Button>
             </Row>
         </FrameHeader>
@@ -119,29 +94,13 @@ function Header() {
 
 function Features() {
     return (
-        <FrameSection
-            id="features"
-            aria-label="How it works"
-            decoration="nodes"
-        >
-            <Grid
-                columns={{ base: 1, md: 3 }}
-                frame="internal"
-            >
+        <FrameSection id="features" aria-label="How it works" decoration="nodes">
+            <Grid columns={{ base: 1, md: 3 }} frame="internal">
                 {features.map(({ icon: Icon, title, copy }) => (
-                    <GridItem
-                        key={title}
-                        padding={{ base: 24, lg: 32 }}
-                        className="feature"
-                    >
+                    <GridItem key={title} padding={{ base: 24, lg: 32 }} className="feature">
                         <MotionReveal>
                             <Stack gap={{ base: 12, md: 16 }}>
-                                <Icon
-                                    className="text-link"
-                                    aria-hidden="true"
-                                    size={30}
-                                    strokeWidth={1.65}
-                                />
+                                <Icon className="text-link" aria-hidden="true" size={30} strokeWidth={1.65} />
                                 <Stack gap={8}>
                                     <h2 className="type-heading">{title}</h2>
                                     <p className="type-body text-muted">{copy}</p>
@@ -165,16 +124,9 @@ function DetailsSection({ id, heading, children }: { id: string; heading: ReactN
             paddingBlock={{ base: 32, md: 48, lg: 64 }}
         >
             <MotionReveal>
-                <Grid
-                    columns={{ base: 1, md: 12 }}
-                    frame="none"
-                    gap={{ base: 16, md: 32, lg: 48 }}
-                >
+                <Grid columns={{ base: 1, md: 12 }} frame="none" gap={{ base: 16, md: 32, lg: 48 }}>
                     <GridItem span={{ base: 1, md: 5 }}>
-                        <h2
-                            className="type-title"
-                            id={id + "-title"}
-                        >
+                        <h2 className="type-title" id={id + "-title"}>
                             {heading}
                         </h2>
                     </GridItem>
@@ -191,11 +143,7 @@ function Privacy() {
             id="privacy"
             heading={
                 <>
-                    <ShieldCheck
-                        className="mb-gridui-16 text-link"
-                        size={32}
-                        aria-hidden="true"
-                    />
+                    <ShieldCheck className="mb-gridui-16 text-link" size={32} aria-hidden="true" />
                     You decide when to submit.
                 </>
             }
@@ -210,14 +158,8 @@ function Privacy() {
 
 function FAQ() {
     return (
-        <DetailsSection
-            id="faq"
-            heading="FAQ"
-        >
-            <Grid
-                columns={1}
-                frame="internal"
-            >
+        <DetailsSection id="faq" heading="FAQ">
+            <Grid columns={1} frame="internal">
                 {questions.map(({ title, answer }) => (
                     <GridItem key={title}>
                         <Disclosure
@@ -248,21 +190,10 @@ function FAQ() {
 
 function Footer() {
     return (
-        <FrameFooter
-            padding={0}
-            decoration="nodes"
-        >
-            <Row
-                className="masthead"
-                align="center"
-                justify="between"
-            >
+        <FrameFooter padding={0} decoration="nodes">
+            <Row className="masthead" align="center" justify="between">
                 <Wordmark />
-                <ButtonLink
-                    href="#top"
-                    variant="quiet"
-                    endIcon={<ArrowUp />}
-                >
+                <ButtonLink href="#top" variant="quiet" endIcon={<ArrowUp />}>
                     Back to top
                 </ButtonLink>
             </Row>
@@ -272,10 +203,7 @@ function Footer() {
 
 export function Landing() {
     return (
-        <PageFrame
-            header={<Header />}
-            footer={<Footer />}
-        >
+        <PageFrame header={<Header />} footer={<Footer />}>
             <Hero repository={repository} />
             <Features />
             <Privacy />

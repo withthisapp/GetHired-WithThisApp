@@ -282,13 +282,7 @@ export function useAutofill({
                     return;
                 }
                 const result = await run(
-                    {
-                        action: "fill",
-                        id: field.id,
-                        value,
-                        confirmed: policy.review ? true : undefined,
-                        ...plan.save,
-                    },
+                    { action: "fill", id: field.id, value, confirmed: policy.review ? true : undefined, ...plan.save },
                     signal,
                 );
                 if (signal.aborted) {

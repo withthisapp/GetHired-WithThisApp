@@ -145,11 +145,7 @@ function readExperiences(data: StructuredResume, draft: DraftTarget["draft"]) {
         }
         const bullets = [
             ...source.highlights.map((statement, i) => ({ statement, sourceId: source.highlightIds[i] })),
-            ...(source.optionalHighlights ?? []).map((h) => ({
-                statement: h.text,
-                sourceId: h.id,
-                keywords: h.tags,
-            })),
+            ...(source.optionalHighlights ?? []).map((h) => ({ statement: h.text, sourceId: h.id, keywords: h.tags })),
         ];
         for (const b of bullets) {
             const result = schema.experiences.element.shape.bullets.element.safeParse({
@@ -166,17 +162,7 @@ function readExperiences(data: StructuredResume, draft: DraftTarget["draft"]) {
         }
     };
     for (const w of data.work ?? []) {
-        add(
-            {
-                kind: "work",
-                title: w.position,
-                organization: w.name,
-                summary: w.summary,
-                location: w.location,
-            },
-            w,
-            w,
-        );
+        add({ kind: "work", title: w.position, organization: w.name, summary: w.summary, location: w.location }, w, w);
     }
     for (const s of data.education ?? []) {
         add(

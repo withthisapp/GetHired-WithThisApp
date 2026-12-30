@@ -61,10 +61,7 @@ export function mayApply(access: SolPermissions | undefined, recognized: boolean
 
 // A user can grant document access for one job without enabling unattended applications.
 export function documentAccess(access: SolPermissions | undefined, documents: boolean) {
-    return {
-        resume: documents && !!access,
-        letter: documents && access ? access.letter : ("skip" as const),
-    };
+    return { resume: documents && !!access, letter: documents && access ? access.letter : ("skip" as const) };
 }
 
 // Review authorizes the displayed revision only. A new draft needs a new decision.

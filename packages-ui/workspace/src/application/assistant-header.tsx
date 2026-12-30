@@ -40,11 +40,7 @@ export function AssistantHeader({
                     <Sparkles size={17} />
                     <span title={tab === "Form" ? title : tab}>{tab === "Form" ? title : tab}</span>
                 </h2>
-                <button
-                    type="button"
-                    aria-label="Close assistant"
-                    onClick={close}
-                >
+                <button type="button" aria-label="Close assistant" onClick={close}>
                     <X size={18} />
                 </button>
             </div>
@@ -78,10 +74,7 @@ export function AssistantHeader({
                         >
                             <option value="">Choose prepared job</option>
                             {application.jobs.map((j) => (
-                                <option
-                                    key={j.id}
-                                    value={j.id}
-                                >
+                                <option key={j.id} value={j.id}>
                                     {j.title || "Application"} · {j.employer || j.host}
                                     {j.stale ? " · Update" : ""}
                                 </option>
@@ -93,29 +86,17 @@ export function AssistantHeader({
             {kind !== "submitted" && (
                 <div className="ga-actions">
                     {tab !== "Form" && (
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void changeTab("Form")}
-                        >
+                        <button type="button" disabled={busy} onClick={() => void changeTab("Form")}>
                             Review form
                         </button>
                     )}
                     {tab !== "Job & resume" && (
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void changeTab("Job & resume")}
-                        >
+                        <button type="button" disabled={busy} onClick={() => void changeTab("Job & resume")}>
                             Job &amp; resume
                         </button>
                     )}
                     {tab !== "My details" && (
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void changeTab("My details")}
-                        >
+                        <button type="button" disabled={busy} onClick={() => void changeTab("My details")}>
                             My details
                         </button>
                     )}
@@ -139,37 +120,24 @@ export function RequestStatus({
     return (
         <>
             {error && (
-                <p
-                    className="ga-error"
-                    role="alert"
-                >
+                <p className="ga-error" role="alert">
                     {error}
                 </p>
             )}
             {note && (
-                <p
-                    className="ga-note"
-                    role="status"
-                >
+                <p className="ga-note" role="status">
                     {note}
                 </p>
             )}
             {application.error && (
-                <p
-                    role="alert"
-                    className="ga-error"
-                >
+                <p role="alert" className="ga-error">
                     {application.error}
                 </p>
             )}
             {application.preparing ? (
                 <p role="status">
                     Generating resume…
-                    <button
-                        type="button"
-                        className="ga-link"
-                        onClick={application.cancel}
-                    >
+                    <button type="button" className="ga-link" onClick={application.cancel}>
                         Cancel
                     </button>
                 </p>

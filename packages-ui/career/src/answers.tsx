@@ -24,26 +24,14 @@ export function ApplicationPreferences({ answers }: { answers: SavedAnswers }) {
                 eligible shared question labels are used for AI matching.
             </p>
             {!!answers.items.length && (
-                <AnswerFilters
-                    items={answers.items}
-                    disabled={busy || !!editing}
-                    filters={state.filters}
-                />
+                <AnswerFilters items={answers.items} disabled={busy || !!editing} filters={state.filters} />
             )}
-            <Renewal
-                renewal={state.renewal}
-                busy={busy}
-                editing={!!editing}
-            />
+            <Renewal renewal={state.renewal} busy={busy} editing={!!editing} />
             {!items.length && !!answers.items.length && <p>No answers match this view.</p>}
             {answers.error && (
                 <p role="alert">
                     {answers.error}{" "}
-                    <button
-                        type="button"
-                        className="cp-link"
-                        onClick={() => void answers.refresh()}
-                    >
+                    <button type="button" className="cp-link" onClick={() => void answers.refresh()}>
                         Retry
                     </button>
                 </p>
@@ -51,11 +39,7 @@ export function ApplicationPreferences({ answers }: { answers: SavedAnswers }) {
             {message && <small role="status">{message}</small>}
 
             {items.map((answer) => (
-                <AnswerRow
-                    key={answer.id}
-                    answer={answer}
-                    state={state}
-                />
+                <AnswerRow key={answer.id} answer={answer} state={state} />
             ))}
         </details>
     );

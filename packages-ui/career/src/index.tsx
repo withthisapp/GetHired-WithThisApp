@@ -67,16 +67,10 @@ export default function CareerWorkspace({
     const { profile, busy, asking, save, navigation, message, error } = session;
     const { view, browsing, filter, preview, show } = navigation;
     const failure = error && (
-        <div
-            className="cp-alert"
-            role="alert"
-        >
+        <div className="cp-alert" role="alert">
             {session.errorMessage}
             {(!profile || error === "conflict") && (
-                <button
-                    type="button"
-                    onClick={session.reload}
-                >
+                <button type="button" onClick={session.reload}>
                     Reload profile
                 </button>
             )}
@@ -89,10 +83,7 @@ export default function CareerWorkspace({
     }
 
     const openingEditor = (
-        <p
-            className="cp"
-            role="status"
-        >
+        <p className="cp" role="status">
             Opening resume editor…
         </p>
     );
@@ -119,10 +110,7 @@ export default function CareerWorkspace({
             <div hidden={resumes}>
                 <Suspense
                     fallback={
-                        <p
-                            className="cp"
-                            role="status"
-                        >
+                        <p className="cp" role="status">
                             Opening import…
                         </p>
                     }
@@ -140,11 +128,7 @@ export default function CareerWorkspace({
                         />
                     )}
                 </Suspense>
-                <article
-                    hidden={!!importing}
-                    className={browsing ? "cp cp-browse" : "cp"}
-                    aria-busy={busy}
-                >
+                <article hidden={!!importing} className={browsing ? "cp cp-browse" : "cp"} aria-busy={busy}>
                     <ProfileHeading
                         navigation={navigation}
                         heading={session.heading}
@@ -158,10 +142,7 @@ export default function CareerWorkspace({
                     />
                     {failure}
                     {message && (
-                        <div
-                            role="status"
-                            className="cp-imported"
-                        >
+                        <div role="status" className="cp-imported">
                             <Check size={16} />
                             {message}
                         </div>
@@ -182,12 +163,7 @@ export default function CareerWorkspace({
                             busy={busy}
                         />
                     </div>
-                    {view === "details" && (
-                        <DetailsEditor
-                            info={contactInfo}
-                            close={session.closeDetails}
-                        />
-                    )}
+                    {view === "details" && <DetailsEditor info={contactInfo} close={session.closeDetails} />}
                     {view === "library" && (
                         <TagLibrary
                             key={profile.revision}
@@ -212,12 +188,7 @@ export default function CareerWorkspace({
                         />
                     )}
                     {browsing && (
-                        <ExperienceBrowser
-                            profile={profile}
-                            navigation={navigation}
-                            busy={busy}
-                            save={save}
-                        />
+                        <ExperienceBrowser profile={profile} navigation={navigation} busy={busy} save={save} />
                     )}
                 </article>
             </div>

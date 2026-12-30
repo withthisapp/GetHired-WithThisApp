@@ -41,19 +41,13 @@ export default function Tracker({
                 <h1>Applications</h1>
                 {error ? (
                     <div className="at-row">
-                        <p
-                            className="at-error"
-                            role="alert"
-                        >
+                        <p className="at-error" role="alert">
                             {error}
                         </p>
                         <button onClick={retry}>Retry</button>
                     </div>
                 ) : (
-                    <p
-                        className="at-empty"
-                        role="status"
-                    >
+                    <p className="at-empty" role="status">
                         Loading…
                     </p>
                 )}
@@ -83,11 +77,7 @@ export default function Tracker({
         <div className="at">
             <header className="at-row">
                 <h1>Applications</h1>
-                <button
-                    className="at-primary"
-                    disabled={busy}
-                    onClick={create}
-                >
+                <button className="at-primary" disabled={busy} onClick={create}>
                     <Plus size={16} />
                     Add application
                 </button>
@@ -108,18 +98,11 @@ export default function Tracker({
                 ))}
             </div>
             <div className="at-row at-modes">
-                <div
-                    role="group"
-                    aria-label="Application view"
-                >
+                <div role="group" aria-label="Application view">
                     {(Object.keys(views) as (keyof typeof views)[]).map((name) => {
                         const Icon = views[name];
                         return (
-                            <button
-                                key={name}
-                                aria-pressed={name === view}
-                                onClick={() => void switchView(name)}
-                            >
+                            <button key={name} aria-pressed={name === view} onClick={() => void switchView(name)}>
                                 <Icon size={16} />
                                 {name}
                             </button>
@@ -152,11 +135,7 @@ export default function Tracker({
                         onChange={(e) => void find(e.target.value)}
                     />
                 </label>
-                <select
-                    aria-label="Filter by status"
-                    value={stage}
-                    onChange={(e) => void filter(e.target.value)}
-                >
+                <select aria-label="Filter by status" value={stage} onChange={(e) => void filter(e.target.value)}>
                     <option value="">All statuses</option>
                     {stages.map((name) => (
                         <option key={name}>{name}</option>
@@ -174,10 +153,7 @@ export default function Tracker({
                 {(search || stage || reminders || since) && <button onClick={clear}>Clear</button>}
             </div>
             {!dialog && error && (
-                <p
-                    className="at-error"
-                    role="alert"
-                >
+                <p className="at-error" role="alert">
                     {error}
                 </p>
             )}

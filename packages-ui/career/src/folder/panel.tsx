@@ -52,12 +52,7 @@ export function FolderPanel({
                     <h1 tabIndex={-1}>Explore folder</h1>
                     <p>Review suggested changes before adding them to your profile.</p>
                 </div>
-                <SudoButton
-                    type="button"
-                    variant="outline"
-                    isDisabled={busy}
-                    onClick={close}
-                >
+                <SudoButton type="button" variant="outline" isDisabled={busy} onClick={close}>
                     {previousId ? "Back to review" : "Back to profile"}
                 </SudoButton>
             </div>
@@ -66,10 +61,7 @@ export function FolderPanel({
 
                 {limit === 0 ? <p role="status">This review is full. Finish it before adding more files.</p> : children}
                 {error && (
-                    <div
-                        className="cp-alert"
-                        role="alert"
-                    >
+                    <div className="cp-alert" role="alert">
                         {error}
                     </div>
                 )}

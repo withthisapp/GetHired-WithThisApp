@@ -42,10 +42,7 @@ const metering = z
     }))
     .refine((t) => t.cached + t.written <= t.input && t.reasoning <= t.output);
 
-export const editorLimits = {
-    analyze: { turns: 10, checks: 8 },
-    fit: { turns: 7, checks: 5 },
-} as const;
+export const editorLimits = { analyze: { turns: 10, checks: 8 }, fit: { turns: 7, checks: 5 } } as const;
 
 const policies = {
     chat: { agent: "profile", tools: ["loop"] },
@@ -80,7 +77,8 @@ const assessments = z.strictObject({
     ),
 });
 type Question = { name: string; instructions: string } & (
-    { type: "choice"; choices: { value: string; description?: string | undefined }[] } | { type: "predicate" }
+    | { type: "choice"; choices: { value: string; description?: string | undefined }[] }
+    | { type: "predicate" }
 );
 
 function parametersFor(schema: z.ZodType) {
@@ -228,13 +226,7 @@ export function startTask(client: ModelClient, feature: Feature) {
         if (!key) {
             throw new AssistantError("Save or unlock your OpenAI API key in Settings first.");
         }
-        return {
-            key,
-            signal,
-            record,
-            beforeRequest: client.beforeRequest,
-            rateLimited: client.rateLimited,
-        };
+        return { key, signal, record, beforeRequest: client.beforeRequest, rateLimited: client.rateLimited };
     }
 
     // A task may enter Pi once. Local checks and the loop share a

@@ -81,14 +81,7 @@ export function Workspace({
                         modifier={browser.modifier}
                     />
                     {browsing ? (
-                        page && (
-                            <BrowserToolbar
-                                key={page.pageId}
-                                browser={browser}
-                                page={page}
-                                address={address}
-                            />
-                        )
+                        page && <BrowserToolbar key={page.pageId} browser={browser} page={page} address={address} />
                     ) : (
                         <>
                             <span className="gh-crumb">
@@ -123,18 +116,10 @@ export function Workspace({
                         </button>
                     )}
                 </header>
-                <div
-                    className="gh-viewport"
-                    ref={viewport}
-                >
+                <div className="gh-viewport" ref={viewport}>
                     {(screen === "Environment" || chat.active) && (
                         <div hidden={screen !== "Environment"}>
-                            <Environment
-                                browser={browser}
-                                address={launcher}
-                                send={chat.send}
-                                busy={!!chat.busy}
-                            >
+                            <Environment browser={browser} address={launcher} send={chat.send} busy={!!chat.busy}>
                                 {chat.active && (
                                     <Suspense fallback={<p role="status">Opening Profile Agent…</p>}>
                                         <ProfileChat chat={chat} />
@@ -145,10 +130,7 @@ export function Workspace({
                     )}
                     <Suspense
                         fallback={
-                            <p
-                                role="status"
-                                className="gh-loading"
-                            >
+                            <p role="status" className="gh-loading">
                                 Opening {screen}…
                             </p>
                         }
@@ -163,26 +145,13 @@ export function Workspace({
                             />
                         )}
                         {screen === "Settings" && (
-                            <Settings
-                                browser={browser}
-                                settings={settings}
-                                tasks={tasks}
-                                update={update}
-                            />
+                            <Settings browser={browser} settings={settings} tasks={tasks} update={update} />
                         )}
-                        {screen === "Background tasks" && (
-                            <Tasks
-                                browser={browser}
-                                tasks={tasks}
-                            />
-                        )}
+                        {screen === "Background tasks" && <Tasks browser={browser} tasks={tasks} />}
                     </Suspense>
                     <Suspense
                         fallback={
-                            <p
-                                role="status"
-                                className="gh-loading"
-                            >
+                            <p role="status" className="gh-loading">
                                 Opening {screen}…
                             </p>
                         }

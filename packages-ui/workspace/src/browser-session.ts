@@ -78,16 +78,5 @@ export function useBrowserSession(
         return () => void observer.disconnect();
     }, [browser, ready]);
 
-    return {
-        state,
-        tasks,
-        update,
-        visitedProfile,
-        editorOpen,
-        setEditorOpen,
-        drafts,
-        launcher,
-        address,
-        viewport,
-    };
+    return { state, tasks, update, visitedProfile, editorOpen, setEditorOpen, drafts, launcher, address, viewport };
 }

@@ -33,53 +33,29 @@ export function NewRecord({ busy, change }: EditorProps) {
         >
             <label>
                 Company
-                <input
-                    required
-                    name="company"
-                    maxLength={300}
-                />
+                <input required name="company" maxLength={300} />
             </label>
             <label>
                 Position
-                <input
-                    required
-                    name="title"
-                    maxLength={300}
-                />
+                <input required name="title" maxLength={300} />
             </label>
             <label>
                 Location
-                <input
-                    name="location"
-                    maxLength={240}
-                />
+                <input name="location" maxLength={240} />
             </label>
             <label>
                 Job link
-                <input
-                    type="url"
-                    placeholder="https://"
-                    pattern="https://.+"
-                    name="url"
-                    maxLength={4096}
-                />
+                <input type="url" placeholder="https://" pattern="https://.+" name="url" maxLength={4096} />
             </label>
             <label>
                 Job description
-                <textarea
-                    name="description"
-                    rows={6}
-                    maxLength={16000}
-                />
+                <textarea name="description" rows={6} maxLength={16000} />
             </label>
             <small>
                 Existing matching job links open their most recent application. Files and notes stay in your local
                 database.
             </small>
-            <button
-                className="at-primary"
-                disabled={busy}
-            >
+            <button className="at-primary" disabled={busy}>
                 Save application
             </button>
         </form>
@@ -105,10 +81,7 @@ export function EditRecord({ item, busy, change }: EditorProps & { item: RecordD
             <div className="at-row">
                 <label>
                     Status
-                    <select
-                        name="status"
-                        defaultValue={item.status}
-                    >
+                    <select name="status" defaultValue={item.status}>
                         {stages.map((option) => (
                             <option key={option}>{option}</option>
                         ))}
@@ -116,11 +89,7 @@ export function EditRecord({ item, busy, change }: EditorProps & { item: RecordD
                 </label>
                 <label>
                     Follow up on
-                    <input
-                        type="date"
-                        name="followUp"
-                        defaultValue={item.followUp}
-                    />
+                    <input type="date" name="followUp" defaultValue={item.followUp} />
                 </label>
             </div>
             {!item.hasPDF && (
@@ -136,17 +105,9 @@ export function EditRecord({ item, busy, change }: EditorProps & { item: RecordD
             )}
             <label>
                 Notes
-                <textarea
-                    rows={3}
-                    name="notes"
-                    maxLength={10000}
-                    defaultValue={item.notes}
-                />
+                <textarea rows={3} name="notes" maxLength={10000} defaultValue={item.notes} />
             </label>
-            <button
-                className="at-primary"
-                disabled={busy}
-            >
+            <button className="at-primary" disabled={busy}>
                 Save changes
             </button>
         </form>

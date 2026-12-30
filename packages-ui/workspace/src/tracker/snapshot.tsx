@@ -23,18 +23,12 @@ export function Snapshot({
             </small>
             <div className="at-row">
                 {item.hasPDF && (
-                    <button
-                        disabled={busy}
-                        onClick={togglePDF}
-                    >
+                    <button disabled={busy} onClick={togglePDF}>
                         {bytes ? "Hide PDF" : "View saved PDF"}
                     </button>
                 )}
                 {(!item.hasPDF || !item.applied) && (
-                    <button
-                        disabled={busy}
-                        onClick={() => void change({ action: "attach", id: item.id })}
-                    >
+                    <button disabled={busy} onClick={() => void change({ action: "attach", id: item.id })}>
                         {item.hasPDF ? "Replace saved PDF" : "Add submitted PDF"}
                     </button>
                 )}

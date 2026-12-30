@@ -110,12 +110,7 @@ export async function inspectChild(contents: WebContents, parent: string, url: s
     }
     const { result, exceptionDetails } = await client.sendCommand(
         "Runtime.evaluate",
-        {
-            expression,
-            contextId: executionContextId,
-            returnByValue: true,
-            awaitPromise: true,
-        },
+        { expression, contextId: executionContextId, returnByValue: true, awaitPromise: true },
         session,
     );
     return exceptionDetails ? null : result.value;

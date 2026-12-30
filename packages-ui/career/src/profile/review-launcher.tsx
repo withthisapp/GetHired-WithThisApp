@@ -101,10 +101,7 @@ export function ReviewLauncher({
         return "Open profile check";
     };
     return (
-        <section
-            ref={launcher}
-            className="cp-agent"
-        >
+        <section ref={launcher} className="cp-agent">
             <h2>
                 <MessagesSquare size={18} />
                 Profile Agent

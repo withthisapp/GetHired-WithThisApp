@@ -36,12 +36,7 @@ function SiteIcon({ url }: { url: string }) {
     } else {
         Icon = Globe2;
     }
-    return (
-        <Icon
-            size={19}
-            aria-hidden="true"
-        />
-    );
+    return <Icon size={19} aria-hidden="true" />;
 }
 
 export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts" | "saveShortcuts" | "tab"> }) {
@@ -52,10 +47,7 @@ export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts
         return <p role="status">Loading shortcuts…</p>;
     }
     return (
-        <section
-            aria-labelledby="site-heading"
-            aria-busy={busy}
-        >
+        <section aria-labelledby="site-heading" aria-busy={busy}>
             <header className="gh-site-heading">
                 <h2 id="site-heading">Job sites</h2>
                 {saved && (
@@ -84,28 +76,15 @@ export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts
             {error && <p role="alert">{error}</p>}
             {managing ? (
                 <>
-                    <div
-                        ref={add}
-                        hidden={!!editing}
-                    >
-                        <ShortcutForm
-                            sites={sites}
-                            busy={busy}
-                            submit={actions.append}
-                        />
+                    <div ref={add} hidden={!!editing}>
+                        <ShortcutForm sites={sites} busy={busy} submit={actions.append} />
                     </div>
-                    <ol
-                        className="gh-site-list"
-                        ref={list}
-                    >
+                    <ol className="gh-site-list" ref={list}>
                         {sites.map((site, index) => {
                             const { name, url } = site;
                             if (editing === url) {
                                 return (
-                                    <li
-                                        key={url}
-                                        tabIndex={-1}
-                                    >
+                                    <li key={url} tabIndex={-1}>
                                         <ShortcutForm
                                             sites={sites}
                                             site={site}
@@ -117,11 +96,7 @@ export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts
                                 );
                             }
                             return (
-                                <li
-                                    key={url}
-                                    tabIndex={-1}
-                                    {...dragProps(index)}
-                                >
+                                <li key={url} tabIndex={-1} {...dragProps(index)}>
                                     <SiteIcon url={url} />
                                     <span>
                                         <strong>{name}</strong>
@@ -180,10 +155,7 @@ export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts
                         >
                             <SiteIcon url={url} />
                             <span>{name}</span>
-                            <ArrowUpRight
-                                size={15}
-                                aria-hidden="true"
-                            />
+                            <ArrowUpRight size={15} aria-hidden="true" />
                         </button>
                     ))}
                 </div>

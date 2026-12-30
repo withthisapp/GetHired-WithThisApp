@@ -20,7 +20,6 @@ import {
     solveForm,
     stale,
     menuRecovery,
-    type MenuDecision,
 } from "@get-hired/agent-assistant/service";
 import type { Pool, Ticket } from "../pool.ts";
 import type { Preparation } from "../preparation.ts";
@@ -81,7 +80,7 @@ export async function runFieldRequest(
             );
         } catch {
             check();
-            return { action: "request_review" } as MenuDecision;
+            return { action: "request_review" };
         } finally {
             clearTimeout(timeout);
             controller.signal.removeEventListener("abort", cancel);

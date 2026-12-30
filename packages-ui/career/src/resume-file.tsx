@@ -28,12 +28,7 @@ export function ImportPanel({
                     <h1 tabIndex={-1}>Import resume</h1>
                     <p>Preview the text, then review suggested changes.</p>
                 </div>
-                <SudoButton
-                    type="button"
-                    variant="outline"
-                    isDisabled={busy}
-                    onClick={close}
-                >
+                <SudoButton type="button" variant="outline" isDisabled={busy} onClick={close}>
                     Back to profile
                 </SudoButton>
             </div>
@@ -102,16 +97,10 @@ export function ResumeFile({
     }
 
     return (
-        <ImportPanel
-            close={close}
-            busy={busy}
-        >
+        <ImportPanel close={close} busy={busy}>
             <section className="cp-panel cp-editor">
                 <label className="cp-file">
-                    <FileUp
-                        size={26}
-                        aria-hidden="true"
-                    />
+                    <FileUp size={26} aria-hidden="true" />
                     Choose a resume
                     <small>PDF, DOCX, Markdown, TXT, JSON or YAML · Up to 10 MB and 20 PDF pages</small>
                     <input
@@ -200,10 +189,7 @@ export function ResumeFile({
                     </>
                 )}
                 {error && (
-                    <div
-                        className="cp-alert"
-                        role="alert"
-                    >
+                    <div className="cp-alert" role="alert">
                         {error}
                     </div>
                 )}
@@ -211,11 +197,7 @@ export function ResumeFile({
                     <div className="cp-row">
                         <p role="status">{progress[phase]}</p>
                         {phase === "send-preview-to-openai" && (
-                            <SudoButton
-                                type="button"
-                                variant="outline"
-                                onClick={career.cancelImport}
-                            >
+                            <SudoButton type="button" variant="outline" onClick={career.cancelImport}>
                                 Cancel request
                             </SudoButton>
                         )}

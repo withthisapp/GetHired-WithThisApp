@@ -135,10 +135,7 @@ export function Usage({ settings }: { settings: SettingsAPI }) {
             return (
                 <p role="alert">
                     Could not read usage.{" "}
-                    <button
-                        type="button"
-                        onClick={() => void setRetry((n) => n + 1)}
-                    >
+                    <button type="button" onClick={() => void setRetry((n) => n + 1)}>
                         Retry
                     </button>
                 </p>
@@ -150,24 +147,14 @@ export function Usage({ settings }: { settings: SettingsAPI }) {
         return <p role="status">No AI requests recorded for this period.</p>;
     };
     return (
-        <section
-            className="gh-usage"
-            aria-labelledby="usage-heading"
-        >
+        <section className="gh-usage" aria-labelledby="usage-heading">
             <header>
-                <ChartNoAxesColumn
-                    size={21}
-                    aria-hidden="true"
-                />
+                <ChartNoAxesColumn size={21} aria-hidden="true" />
                 <div>
                     <h2 id="usage-heading">AI usage</h2>
                     <p>All keys on this device</p>
                 </div>
-                <select
-                    aria-label="Usage period"
-                    value={days}
-                    onChange={(e) => void setDays(Number(e.target.value))}
-                >
+                <select aria-label="Usage period" value={days} onChange={(e) => void setDays(Number(e.target.value))}>
                     <option value={1}>Today</option>
                     <option value={7}>Last 7 days</option>
                     <option value={30}>Last 30 days</option>

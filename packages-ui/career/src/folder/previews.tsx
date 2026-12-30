@@ -63,19 +63,11 @@ export function DocumentPreviews({
                         >
                             Select suggested
                         </button>
-                        <button
-                            type="button"
-                            disabled={busy}
-                            className="cp-link"
-                            onClick={() => void select([])}
-                        >
+                        <button type="button" disabled={busy} className="cp-link" onClick={() => void select([])}>
                             Clear
                         </button>
                     </div>
-                    <fieldset
-                        className="cp-documents"
-                        disabled={busy}
-                    >
+                    <fieldset className="cp-documents" disabled={busy}>
                         <legend>Document previews</legend>
                         {scan.candidates.map(({ doc, score, reviewed }, i) => {
                             const getCandidateStatus = () => {
@@ -125,10 +117,7 @@ export function DocumentPreviews({
                         })}
                     </fieldset>
                     {!!selected.length && !valid && (
-                        <p
-                            role="alert"
-                            className="cp-error"
-                        >
+                        <p role="alert" className="cp-error">
                             Check the selection limit and remove empty previews. JSON and YAML allow 80,000 characters
                             each, other files 40,000.
                         </p>
