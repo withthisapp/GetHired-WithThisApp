@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.0.0
+
+- Simplify Settings and clarify that the AI task limit applies across tabs.
+
+- Keep applications and confirmations separate for different job paths and recognize the same job when its form reopens.
+
+- Choose Manual, Prepare or Apply in Sol preferences. Control background preparation, memory and document delivery in one place. This release requires a new career database and leaves older databases unchanged.
+
+- Let Sol plan application actions, match evidence and reuse applicant-confirmed facts across wording and languages. Recheck the job, permissions and live field before writing. Track model costs and manage the source, conditions and review interval of each saved fact.
+
+  Prepare job-specific resumes and cover letters from confirmed evidence. Review sources, revise against actual layout or field limits, and attach the current saved version.
+
+  Career storage now requires a new v16 database. Earlier databases remain untouched and cannot be opened by this version.
+
+- Share research across job materials and answers. Let Sol search by meaning, track remaining turns and costs, and deliver a measured draft as soon as it passes independent review. Sol can highlight distinct contributions, check numeric bounds and address several review findings in one revision.
+
+  Choose whether Sol arranges resume sections for each job or keeps Experience first.
+
+- Keep the current resume page in view when zooming, fit the available space, keep controls reachable at high zoom, label messages sent to OpenAI and prevent held Delete from closing multiple tabs.
+
+- Complete missing application answers in the floating indicator. Remember verified answers locally and continue eligible steps automatically.
+
+- Let Sol plan how to remember verified answers and search for them by question.
+  Show the same scope across the form and quick answers, preserve it when controls
+  reload, and flag corrections on the original saved answer for review.
+
+- Open only career database version 16 and operations database version 4. Keep a backup of older profiles and start with a new career database. Use current draft, font and preference formats. Re-enter contacts and credentials stored only in older formats. Review fields when the assistant omits a source decision.
+
+- Show which resume revision a draft came from, confirm deletion of the entire resume, and distinguish a linked job from a changed resume.
+
+- Let Sol inspect application questions, search confirmed experience, complete supported answers and check the site response before answering follow-ups.
+
+- Explain how a resume can fill contact details and hide the hint while an import awaits review.
+
+- Read the matching job overview in the background when you open an application directly. Continue autofill without replacing your form or losing drafts.
+
+- Show Add shortcut when no job sites are saved. Distinguish loading, errors, empty history and unmatched filters in Applications. Retry a failed initial load.
+
+- Start autofill directly on recognized applications and replace the right sidebar with a compact progress indicator. Prepare resumes and cover letters as their fields appear, including dedicated letter text areas. Honor explicit skip and review choices. Recheck replacement fields and recover matching Ashby job postings. Use an OpenAI key until quit without saving it. Skip unnecessary keychain access during local filling and settings checks.
+
 ## 0.2.0
 
 - Autofill skips the Luna step request on clearly identified application forms and reuses decisions for repeated fields and dependent address steps. Supported dropdowns can recover from a missing exact match with a limited Luna decision. Autofill details now shows AI requests, active time, verified writes and fields left for review.
