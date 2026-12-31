@@ -47,7 +47,7 @@ async function checkTracker({ shell, open }: Session) {
         (id) => window.assistant.track({ action: "edit", id, status: "Applied", resume: "Local CV" }),
         saved.match.id,
     );
-    assert.ok(!applied.error);
+    assert.ok("item" in applied);
     await open("Applications");
     const tracker = shell.locator(".at");
     const dialog = tracker.getByRole("dialog");

@@ -138,6 +138,9 @@ export async function publish(options: Options, assets: Asset[]) {
         throw new Error("Release target mismatch");
     }
 
+    if (release) {
+        checkDraft(release);
+    }
     if (!oldTag) {
         await read("/git/refs", "POST", { ref: "refs/tags/" + tag, sha });
     }
@@ -150,22 +153,30 @@ export async function publish(options: Options, assets: Asset[]) {
             draft: true,
             body: notes + "\n\n" + marker,
         });
+        checkDraft(draft);
         release = draft;
     }
     const path = "/releases/" + release.id;
     function checkDraft(draft: Release) {
         if (
-            !draft.draft ||
+            draft.draft !== true ||
+            !Number.isSafeInteger(draft.id) ||
+            draft.id <= 0 ||
             draft.tag_name !== tag ||
             draft.target_commitish !== target ||
             draft.prerelease !== prerelease ||
             !draft.body?.trimEnd().endsWith(marker) ||
-            draft.assets.some((a) => !assets.some((file) => file.name === a.name))
+            !Array.isArray(draft.assets) ||
+            draft.assets.some(
+                (a: Uploaded | null) =>
+                    !a || !Number.isSafeInteger(a.id) || a.id <= 0 || !assets.some((file) => file.name === a.name),
+            ) ||
+            new Set(draft.assets.map((asset) => asset.id)).size !== draft.assets.length ||
+            new Set(draft.assets.map((asset) => asset.name)).size !== draft.assets.length
         ) {
             throw new Error("Unexpected draft or assets");
         }
     }
-    checkDraft(release);
     for (const file of assets) {
         const old = release.assets.find((a) => a.name === file.name);
         if (old && matches(old, file)) {

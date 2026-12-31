@@ -61,13 +61,39 @@ function outdated(includeActions: boolean, compatible = false) {
     if (compatible) {
         args.push("--compatible");
     }
-    const result: unknown = JSON.parse(pnpm(args, true));
+    return outdatedEntries(JSON.parse(pnpm(args, true)), includeActions);
+}
+
+function isCandidate(value: unknown): value is Candidate {
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value) &&
+        "dependencyType" in value &&
+        typeof value.dependencyType === "string" &&
+        !!value.dependencyType.trim() &&
+        "latest" in value &&
+        typeof value.latest === "string" &&
+        !!value.latest.trim() &&
+        (!("current" in value) || (typeof value.current === "string" && !!value.current.trim())) &&
+        (!("wanted" in value) || (typeof value.wanted === "string" && !!value.wanted.trim()))
+    );
+}
+
+export function outdatedEntries(result: unknown, includeActions: boolean) {
     if (!result || Array.isArray(result) || typeof result !== "object") {
         throw new Error("Expected pnpm outdated JSON");
     }
-    return Object.entries(result as Record<string, Candidate>).filter(
-        ([, entry]) => (entry.dependencyType === "githubAction") === includeActions,
-    );
+    const entries: [string, Candidate][] = [];
+    for (const [name, entry] of Object.entries(result)) {
+        if (!name.trim() || name.startsWith("-") || !isCandidate(entry)) {
+            throw new Error("Invalid pnpm outdated entry for " + name);
+        }
+        if ((entry.dependencyType === "githubAction") === includeActions) {
+            entries.push([name, entry]);
+        }
+    }
+    return entries;
 }
 
 function dependencies(dry: boolean) {

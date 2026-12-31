@@ -30,7 +30,7 @@ function setup(t: TestContext, ledgerEnding = "\n") {
     function note(id: string, bump: string) {
         writeFileSync(join(root, ".changeset", id + ".md"), "---\napps/desktop: " + bump + "\n---\n\n" + id);
     }
-    return { root, manifest, note };
+    return { root, manifest, note, dir };
 }
 
 test("appending within a quarter preserves the version chain with or without a final newline", (t) => {
@@ -41,6 +41,27 @@ test("appending within a quarter preserves the version chain with or without a f
         apply(root, () => planRelease(root, target, "", date)!.writes);
         assert.deepEqual([...history(root, target).versions.keys()], ["1.0.0", "1.0.1"]);
         assert.equal(planRelease(root, target, "", date), undefined);
+    }
+});
+
+test("release history requires a digest mapping even for a version with no intents", (t) => {
+    const { root, dir } = setup(t);
+    for (const digests of [
+        "null",
+        "0",
+        "1",
+        "[]",
+        "false",
+        '"text"',
+        "!!set {a, b}",
+        "!!omap [a: 1]",
+        "!!timestamp 2026-12-30",
+    ]) {
+        writeFileSync(
+            join(dir, "ledger.yaml"),
+            "1.0.0: {previousVersion: 0.0.0, build: 1, bump: major, digests: " + digests + "}",
+        );
+        assert.throws(() => history(root, target), /Broken release history at 1\.0\.0/);
     }
 });
 

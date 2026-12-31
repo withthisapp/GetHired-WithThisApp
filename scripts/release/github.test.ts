@@ -68,7 +68,13 @@ test("a failed release resumes verified uploads and a published retry performs n
             if (++uploads === 2) {
                 return new Response(null, { status: 502 });
             }
-            draft!.assets.push({ name: url.searchParams.get("name"), state: "uploaded", size: bytes.length, digest });
+            draft!.assets.push({
+                id: uploads,
+                name: url.searchParams.get("name"),
+                state: "uploaded",
+                size: bytes.length,
+                digest,
+            });
             return Response.json({});
         }
         if (route === "/releases/latest") {
@@ -88,6 +94,13 @@ test("a failed release resumes verified uploads and a published retry performs n
     });
     await assert.rejects(publish(options, assets), /502/);
     assert.equal(draft!.draft, true);
+    const beforeRetry = writes;
+    for (const id of [undefined, "1", -1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1, 1]) {
+        draft!.assets.push({ name: "two.zip", id, state: "starter" });
+        await assert.rejects(publish(options, assets), /Unexpected draft or assets/);
+        assert.equal(writes, beforeRetry);
+        draft!.assets.pop();
+    }
     assert.equal(await publish(options, assets), "published as Latest");
     assert.equal(uploads, 3);
     const previous = writes;

@@ -23,6 +23,23 @@ interface Entry {
     digests: Record<string, string>;
 }
 
+function isMapping(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+}
+
+function isEntry(value: unknown): value is Entry {
+    return (
+        isMapping(value) &&
+        typeof value.previousVersion === "string" &&
+        typeof value.build === "number" &&
+        Number.isSafeInteger(value.build) &&
+        value.build >= 1 &&
+        (value.bump === "promote" || bumps.some((bump) => bump === value.bump)) &&
+        isMapping(value.digests) &&
+        Object.values(value.digests).every((v) => typeof v === "string")
+    );
+}
+
 export function history(root: string, target: string) {
     const dir = target + "/.changeset/history";
     const versions = new Map<string, Entry & { notes: string }>();
@@ -33,8 +50,8 @@ export function history(root: string, target: string) {
         }
         const path = dir + "/" + quarter;
         const log = snapshot(root, path + "/CHANGELOG.md");
-        const ledger = parse(snapshot(root, path + "/ledger.yaml") ?? "");
-        if (!log || !ledger) {
+        const ledger: unknown = parse(snapshot(root, path + "/ledger.yaml") ?? "");
+        if (!log || !isMapping(ledger)) {
             throw new Error("Missing changelog or ledger in " + path);
         }
         const blocks = log.replace(/\r\n/g, "\n").split(/^## /m).slice(1);
@@ -43,16 +60,13 @@ export function history(root: string, target: string) {
         }
         for (const block of blocks.reverse()) {
             const [version = "", ...body] = block.split("\n");
-            const entry: Entry | undefined = ledger[version];
+            const entry = ledger[version];
             const notes = body.join("\n").trim();
             const prior = [...versions.entries()].at(-1);
             if (
-                !entry ||
+                !isEntry(entry) ||
                 !notes ||
                 versions.has(version) ||
-                !Number.isSafeInteger(entry.build) ||
-                entry.build < 1 ||
-                ![...bumps, "promote"].includes(entry.bump) ||
                 compare(version, entry.previousVersion) <= 0 ||
                 (prior && (entry.previousVersion !== prior[0] || entry.build !== prior[1].build + 1))
             ) {
@@ -60,7 +74,7 @@ export function history(root: string, target: string) {
             }
             for (const [id, hash] of Object.entries(entry.digests)) {
                 if (ids.has(id) || !/^[0-9a-f]{64}$/.test(hash)) {
-                    throw new Error("Invalid release intent " + id);
+                    throw new Error("Invalid release intent " + id + " at " + version);
                 }
                 ids.add(id);
             }

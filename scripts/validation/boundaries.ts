@@ -19,6 +19,34 @@ type Manifest = {
     peerDependencies?: Record<string, string>;
 };
 
+export function parseManifest(file: string, source: string) {
+    const manifest: unknown = JSON.parse(source);
+    if (
+        !manifest ||
+        typeof manifest !== "object" ||
+        !("name" in manifest) ||
+        typeof manifest.name !== "string" ||
+        !manifest.name.trim()
+    ) {
+        throw new Error(file + ": expected a workspace name");
+    }
+    for (const key of ["dependencies", "peerDependencies", "devDependencies"] as const) {
+        const entries: unknown = Reflect.get(manifest, key);
+        if (
+            entries !== undefined &&
+            (!entries ||
+                typeof entries !== "object" ||
+                Array.isArray(entries) ||
+                Object.entries(entries).some(
+                    ([name, version]) => !name.trim() || typeof version !== "string" || !version.trim(),
+                ))
+        ) {
+            throw new Error(file + ": expected a dependency map of strings in " + key);
+        }
+    }
+    return manifest as Manifest;
+}
+
 export function checkCycles(graph: Map<string, Set<string>>) {
     const visited = new Set<string>();
     const stack = new Set<string>();
@@ -87,7 +115,7 @@ export function checkBoundaries(files: string[]) {
     const sources = new Map<string, Set<string>>();
     const maintained = new Set(files);
     for (const file of files.filter((f) => path.basename(f) === "package.json")) {
-        const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+        const manifest = parseManifest(file, readFileSync(file, "utf8"));
         const dir = path.dirname(file);
         if (packages.has(manifest.name)) {
             throw new Error("Duplicate workspace: " + manifest.name);

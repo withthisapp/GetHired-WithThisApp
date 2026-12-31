@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkCycles, references } from "./boundaries.ts";
+import { checkCycles, parseManifest, references } from "./boundaries.ts";
 import { checkPins } from "./workflows.ts";
 
 test("type-only edges and lazy imports participate in cycle detection", () => {
@@ -38,4 +38,15 @@ test("local actions and full SHAs are allowed, moving tags are rejected", () => 
     checkPins("ci.yml", workflow("./.github/actions/setup"));
     checkPins("ci.yml", workflow("actions/checkout@" + "a".repeat(40)));
     assert.throws(() => checkPins("ci.yml", workflow("actions/checkout@v6")), /full commit SHA/);
+});
+
+test("dependency declarations require maps of version strings before import checks", () => {
+    const parse = (values: unknown) => parseManifest("package.json", JSON.stringify(values));
+    for (const key of ["dependencies", "devDependencies", "peerDependencies"]) {
+        for (const value of [[], null, "demo", { demo: null }, { demo: 42 }, { demo: ["catalog:"] }]) {
+            assert.throws(() => parse({ name: "example", [key]: value }), new RegExp("package.json.*" + key));
+        }
+    }
+    const valid = { name: "example", dependencies: { demo: "workspace:*" }, devDependencies: { ts: "catalog:" } };
+    assert.deepEqual(parse(valid), valid);
 });
