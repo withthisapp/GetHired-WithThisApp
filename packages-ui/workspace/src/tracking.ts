@@ -9,8 +9,10 @@ import type { AssistantAPI } from "@get-hired/agent-assistant";
 import type { PageState, PageKind } from "@get-hired/browser-core";
 import type { ApplicationSession } from "./application/session.ts";
 import { conflictingJob } from "@get-hired/career-application/route";
-import type { TrackSource, TrackerResult, Posting, Materials } from "@get-hired/career-application";
+import type { TrackSource, Tracked, Posting, Materials } from "@get-hired/career-application";
 import { useEffect, useRef, useState, useEffectEvent } from "react";
+
+type TrackingState = { match?: Tracked | undefined; similar?: boolean | undefined; error?: string };
 
 export function useTracking(
     assistant: Pick<AssistantAPI, "track">,
@@ -23,7 +25,7 @@ export function useTracking(
     const journey = page?.journey;
     const pageId = page?.pageId;
     const { form } = session;
-    const [state, set] = useState<TrackerResult & { key: string }>({ key: "" });
+    const [state, set] = useState<TrackingState & { key: string }>({ key: "" });
     const sourceJob = job && (!posting || job.id !== posting.id) ? job : posting;
     const conflict = form && !!page && conflictingJob(new URL(page.url), sourceJob?.url);
     const source: TrackSource | undefined =
@@ -54,9 +56,9 @@ export function useTracking(
         !!match && !active.similar && (match.applied !== null || !["Applying", "Saved"].includes(match.status));
     const [selected, select] = useState<string>();
     const generation = useRef(0);
-    async function request(task: Promise<TrackerResult>, checking = false) {
+    async function request(task: Promise<TrackingState>, checking = false) {
         const token = ++generation.current;
-        const result = await task.catch((): TrackerResult => ({ error: "Application history unavailable." }));
+        const result = await task.catch((): TrackingState => ({ error: "Application history unavailable." }));
         if (generation.current === token) {
             if (checking && result.match && !result.similar) {
                 session.reconcile(result.match.id);

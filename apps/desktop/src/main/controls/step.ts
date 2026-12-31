@@ -5,7 +5,7 @@
  * @description Step
  */
 
-import type { AddRow } from "@get-hired/career-application";
+import type { AddRow, Field } from "@get-hired/career-application";
 import type { Control, ControlRuntime } from "./runtime.ts";
 import type { createMenus } from "./menus.ts";
 import type { createFiles } from "./files.ts";
@@ -301,7 +301,7 @@ export function inspectStep(
         document.documentElement,
         JSON.stringify([kind, fields.map((f) => f.id), add, next, guest, final, editableDocument]),
     );
-    return {
+    const scan = {
         fields,
         add,
         ...runtime.totals(),
@@ -321,4 +321,5 @@ export function inspectStep(
         platform: applying ? platform : undefined,
         learned,
     };
+    return scan satisfies { fields: Field[]; add: AddRow[]; token: string };
 }

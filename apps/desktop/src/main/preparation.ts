@@ -75,7 +75,18 @@ export function createPreparation(
     function state(): TaskState {
         const snapshot = pool.snapshot();
         const tabs: TaskState["tabs"] = {};
-        const info = watcher.observed.size || snapshot.items.some((t) => t.jobId) ? career().applications() : [];
+        const ids = new Set<string>();
+        for (const { id } of watcher.observed.values()) {
+            if (id) {
+                ids.add(id);
+            }
+        }
+        for (const { jobId } of snapshot.items) {
+            if (jobId) {
+                ids.add(jobId);
+            }
+        }
+        const info = ids.size ? career().applications(ids) : [];
         const jobs = new Map(info.map((job) => [job.id, job]));
         for (const [tab, { id }] of watcher.observed) {
             if (!id || (dismissed.has(id) && !jobs.has(id))) {

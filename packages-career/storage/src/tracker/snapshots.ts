@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { privacy, type RecordedAnswer, type Report } from "@get-hired/career-application";
 import type { Transaction } from "../transaction.ts";
-import type { records } from "./records.ts";
+import { readAnswers, type records } from "./records.ts";
 
 export function snapshots(
     db: DatabaseSync,
@@ -36,7 +36,10 @@ export function snapshots(
         if (!row) {
             return;
         }
-        const answers: RecordedAnswer[] = JSON.parse(String(row.answers));
+        const answers = readAnswers(row.answers);
+        if (!answers) {
+            return;
+        }
         const previous = answers.find((a) => a.question === change.question);
         if (previous) {
             Object.assign(previous, change);

@@ -37,7 +37,7 @@ function subscribe<K extends keyof Events>(channel: K) {
 
 const bridge: DesktopBridge = {
     assistant: {
-        track: (command) => invoke("assistant:track", command),
+        track: (command) => ipcRenderer.invoke("assistant:track", command),
         run: (request, automaticJob) => invoke("assistant:run", request, automaticJob),
         cancel: () => void send("assistant:cancel"),
     },

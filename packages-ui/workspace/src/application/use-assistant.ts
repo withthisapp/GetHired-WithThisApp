@@ -194,6 +194,9 @@ export function useAssistant({
                         );
                     }
                     break;
+                case "batch":
+                    setNote(progressNote(request, result.verified.length));
+                    break;
                 case "progress":
                     setNote(progressNote(request, result.count));
                     break;

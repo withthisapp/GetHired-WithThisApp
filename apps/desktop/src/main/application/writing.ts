@@ -26,8 +26,9 @@ import {
     type Mapping,
     type Posting,
 } from "@get-hired/career-application";
-import { redact, type Request } from "@get-hired/agent-assistant";
+import { redact, type Request, type Result } from "@get-hired/agent-assistant";
 import {
+    AssistantError,
     type DecisionCache,
     runAssistant,
     type MenuSample,
@@ -135,7 +136,7 @@ export function fieldTools(
         },
         readJob: () => inspectPage(page, { action: "job" }),
     };
-    async function write(field: Field, value: string) {
+    async function write(field: Field, value: string, attempted?: string[]) {
         check();
         if (request.action === "batch" && (field.appendable || deferred.has(field.id))) {
             return false;
@@ -176,6 +177,8 @@ export function fieldTools(
             !request.values.some(
                 (entry) => entry.id === field.id && (entry.profile || entry.memory || entry.resolveOption),
             );
+        // One dispatch can yield several interactions before the site confirms it.
+        attempted?.push(field.id);
         let result: unknown = await inspectPage(page, {
             action: "fill",
             id: field.id,
@@ -238,12 +241,13 @@ export function fieldTools(
         job: Application | undefined,
         client: Parameters<typeof runAssistant>[0],
         snapshot: () => CareerProfile,
-    ) {
+    ): Promise<Extract<Result, { kind: "batch" | "error" }>> {
+        const attempted: string[] = [];
         const verified: string[] = [];
         const missing: string[] = [];
         const profile = snapshot();
         if (job && record?.jobId && job.id !== record.jobId) {
-            return { count: 0, verified, missing };
+            return { kind: "batch", attempted, verified, missing, untouched: values.map((value) => value.id) };
         }
         const report = job && materials(job, store, () => profile, check);
         const prepared = report?.kind === "report" ? report.materials : undefined;
@@ -308,7 +312,7 @@ export function fieldTools(
                         reuse: !!store.permissions().reuse,
                         reserved: !!savedForField(live, store.answers(), job?.id, known.get(live.id), job),
                     });
-                    if (permitted && (await write(live, permitted))) {
+                    if (permitted && (await write(live, permitted, attempted))) {
                         verified.push(value.id);
                     }
                     continue;
@@ -405,7 +409,7 @@ export function fieldTools(
                                     reserved: !!saved,
                                 });
                             }
-                            if (!resolved || resolved !== answer || !(await write(field, resolved))) {
+                            if (!resolved || resolved !== answer || !(await write(field, resolved, attempted))) {
                                 return false;
                             }
                             if (saved && store.permissions().learn) {
@@ -427,16 +431,24 @@ export function fieldTools(
             }
         } catch (error) {
             if (!client.signal.aborted) {
-                throw error;
+                return {
+                    kind: "error",
+                    message:
+                        error instanceof AssistantError
+                            ? error.message
+                            : "Could not finish autofill. Check the site before trying again.",
+                    batch: { attempted, verified },
+                };
             }
         }
         // Pause may interrupt a native write. Only release the tail that
         // never entered validation or dispatch, even if the site changed.
         return {
-            count: verified.length,
+            kind: "batch",
+            attempted,
             verified,
             missing,
-            ...(started < values.length && { untouched: values.slice(started).map((value) => value.id) }),
+            untouched: values.slice(started).map((value) => value.id),
         };
     }
     function offer(id: string, value: string) {

@@ -195,17 +195,18 @@ export function discoveryRoutes(
         const failure = { ok: false, reason: "unavailable" } as const;
         try {
             const result = getCareer().confirmImport(decision);
-            if (result.ok) {
-                invalidateTasks();
+            if (!result.ok) {
+                return { ok: false, reason: result.reason };
             }
-            if (result.ok && result.fingerprints?.length) {
+            invalidateTasks();
+            if (result.fingerprints?.length) {
                 try {
                     getUsage().remember(result.fingerprints);
                 } catch {
                     console.warn("Could not update the local discovery history.");
                 }
             }
-            return result;
+            return { ok: true, profile: result.profile, details: result.details };
         } catch {
             return failure;
         }

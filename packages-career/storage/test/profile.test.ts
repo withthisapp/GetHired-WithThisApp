@@ -14,12 +14,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { confirmedTags, resumeEvidence } from "@get-hired/career-profile/evidence";
 import { escape, layout, paginate, sheet, styles, usage } from "@get-hired/career-profile/layout";
-import { classic, compose, newVersion, refreshVersion } from "@get-hired/career-profile/resume";
+import { applyChoices, classic, compose, newVersion, refreshVersion } from "@get-hired/career-profile/resume";
 import { localDraft } from "@get-hired/career-profile/local";
 import { folderSchema, reviewRows } from "@get-hired/career-profile/import";
 import { memoryIssue, memoryVersion } from "@get-hired/career-profile/answers";
 import type { CareerChange } from "@get-hired/career-profile";
 import { literalMeaning } from "@get-hired/career-profile/answers";
+import { createTransaction } from "../src/transaction.ts";
 import { careerSchemaVersion, openCareerStore } from "../src/index.ts";
 
 const role = { kind: "work" as const, title: "Engineer", organization: "Example", start: "2021-08", end: "2023-10" };
@@ -309,6 +310,20 @@ test("job history includes omitted employers and expires with its evidence", (t)
         answers: [],
     });
     assert.equal(store.application(job.id)?.report.selection.pages, 1);
+    const ids = new Set([job.id, "unknown"]);
+    store.rememberPosting({
+        id: "b".repeat(64),
+        title: "Other",
+        host: "example.org",
+        employer: "Other",
+        description: "Unrelated",
+    });
+    const summary = store.applications(ids);
+    assert.deepEqual(
+        summary.map(({ id, stale }) => [id, stale]),
+        [[job.id, false]],
+    );
+    assert.deepEqual(store.applications(new Set()), []);
     assert.equal(compose(selection, profile, {}).entries.length, 1);
     assert.equal(applicationHistory(profile, job).length, 2);
     assert.ok(
@@ -319,7 +334,8 @@ test("job history includes omitted employers and expires with its evidence", (t)
     );
     assert.equal(store.application(job.id), undefined);
     assert.equal(store.posting(job.id)?.description, role.title);
-    assert.ok(store.applications()[0]!.stale);
+    assert.deepEqual(store.applications(ids), [{ ...summary[0], stale: true }]);
+    assert.equal(store.applications().length, 2);
     assert.throws(() => store.saveApplication(job), /Profile changed/);
 });
 
@@ -790,4 +806,49 @@ test("independent projects survive review and stay distinct from an employer's s
         reviewRows(store.stageImport(text)!).map((r) => r.duplicate),
         [true, true, false, false],
     );
+});
+
+test("stale and repeated fit removals leave unrelated highlights intact", (t) => {
+    const store = openCareerStore(":memory:");
+    t.after(store.close);
+    const profile = store.read();
+    const version = { ...newVersion(profile), highlights: ["a", "b"] };
+    const remove = (ids: string[]) =>
+        applyChoices(
+            version,
+            profile,
+            {
+                order: classic.order,
+                template: classic.template,
+                edits: ids.map((id) => ({ id, text: null, reason: "Fit" })),
+            },
+            ids,
+        ).highlights;
+    assert.deepEqual(remove(["absent"]), ["a", "b"]);
+    assert.deepEqual(remove(["a", "a"]), ["b"]);
+});
+
+test("transactions roll back synchronous writes when a callback returns deferred work", (t) => {
+    const db = new DatabaseSync(":memory:");
+    t.after(() => db.close());
+    const transaction = createTransaction(db);
+    db.exec("CREATE TABLE edits (id INTEGER)");
+    const write = () => db.exec("INSERT INTO edits VALUES (1)");
+    assert.throws(() => {
+        // @ts-expect-error A synchronous SQLite transaction cannot await a promise.
+        transaction("BEGIN", () => {
+            write();
+            return Promise.resolve();
+        });
+    }, /synchronous work/);
+    assert.throws(
+        () =>
+            transaction("BEGIN", () => {
+                write();
+                throw new Error("abort");
+            }),
+        /abort/,
+    );
+    transaction("BEGIN", write);
+    assert.equal(db.prepare("SELECT * FROM edits").all().length, 1);
 });

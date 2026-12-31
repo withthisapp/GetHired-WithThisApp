@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { Report, TrackerCommand, TrackerResult, TrackSource } from "@get-hired/career-application";
+import type { Report, TrackerCommand, TrackerReplies, TrackSource } from "@get-hired/career-application";
 import { differentJobs, postingIdentity } from "@get-hired/career-application/route";
 import type { Transaction } from "./transaction.ts";
 import { exactPosting, similarPosting } from "./tracker/postings.ts";
@@ -17,7 +17,10 @@ import { snapshots } from "./tracker/snapshots.ts";
 export function trackerStore(db: DatabaseSync, transaction: Transaction) {
     const { read, detail, status, event, list } = records(db);
     const { attach, answer, saveReport } = snapshots(db, transaction, { detail, event });
-    function open(command: Extract<TrackerCommand, { source: TrackSource }>, report?: Report): TrackerResult {
+    function open(
+        command: Extract<TrackerCommand, { source: TrackSource }>,
+        report?: Report,
+    ): TrackerReplies["check" | "save" | "begin"] {
         const { url, external } = postingIdentity(command.source.url);
         const source = { ...command.source, url };
         const exact = exactPosting(db, source, external);
@@ -46,8 +49,11 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
                       .get(candidate)
                 : undefined);
         const match = last && read(String(last.id));
-        if (command.action === "check" || (match && command.action === "save")) {
+        if (command.action === "check") {
             return { match, similar: match && !exact };
+        }
+        if (match && command.action === "save") {
+            return { match };
         }
         const begin = command.action === "begin";
         const posting = continuing ? String(continuing.posting) : (exact ?? randomUUID());
@@ -98,9 +104,11 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
         return { match: read(id) };
     }
 
-    function run(command: TrackerCommand, report?: Report): TrackerResult {
+    type Stored = Exclude<TrackerCommand, { action: "attach" }>;
+    function run<C extends Stored>(command: C, report?: Report): TrackerReplies[C["action"]];
+    function run(command: Stored, report?: Report): TrackerReplies[Stored["action"]] {
         if (command.action === "list") {
-            return { records: list() };
+            return { records: list() } satisfies TrackerReplies[typeof command.action];
         }
         if (command.action === "due") {
             return {
@@ -109,17 +117,14 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
                         .prepare("SELECT count(*) AS n FROM application_records WHERE followUp<>'' AND followUp<=?")
                         .get(command.day)?.n,
                 ),
-            };
+            } satisfies TrackerReplies[typeof command.action];
         }
         if (command.action === "detail") {
-            return { item: detail(command.id) };
+            return { item: detail(command.id) } satisfies TrackerReplies[typeof command.action];
         }
         if (command.action === "pdf") {
-            return {
-                bytes: db.prepare("SELECT pdf FROM application_snapshots WHERE record=?").get(command.id)?.pdf as
-                    | Uint8Array
-                    | undefined,
-            };
+            const pdf = db.prepare("SELECT pdf FROM application_snapshots WHERE record=?").get(command.id)?.pdf;
+            return { bytes: pdf instanceof Uint8Array ? pdf : undefined };
         }
         if (command.action === "check") {
             return open(command);
@@ -136,7 +141,7 @@ export function trackerStore(db: DatabaseSync, transaction: Transaction) {
                         "DELETE FROM job_postings WHERE id=? AND NOT EXISTS (SELECT 1 FROM application_records WHERE posting=?)",
                     ).run(row.posting!, row.posting!);
                 }
-                return {};
+                return { removed: !!row };
             }
             if (command.action === "confirm") {
                 status(id, "Applied", true);

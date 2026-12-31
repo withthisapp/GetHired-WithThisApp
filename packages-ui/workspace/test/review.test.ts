@@ -9,7 +9,7 @@ import { solPermissions, defaults } from "@get-hired/career-profile";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { quickAnswers } from "../src/application/quick-answers.ts";
-import { runBatch } from "../src/application/run-batch.ts";
+import { measureAutofill, runBatch } from "../src/application/run-batch.ts";
 import { autofill } from "../src/application/autofill.ts";
 import { taskState } from "../src/application/session.ts";
 import type { Scan } from "../src/application/state.ts";
@@ -188,7 +188,7 @@ test("an approved manual match shown in preview is dispatched exactly once witho
                 requests.push(request.action);
                 assert.ok(request.action === "batch");
                 assert.deepEqual(request.values, preview);
-                return { kind: "progress", count: 1, verified: ["q"] };
+                return { kind: "batch", attempted: ["q"], verified: ["q"], missing: [], untouched: [] };
             },
         },
     );
@@ -251,4 +251,35 @@ test("execute only the operation selected from the current scan before observing
         assert.deepEqual(calls, tool === "history" ? ["plan", "begin", "add"] : ["plan"]);
         assert.equal(tasks.outcomes.get("row"), tool === "history" ? "verified" : undefined);
     }
+});
+
+test("only dispatched batch fields count as attempts, including an unconfirmed write", async () => {
+    const meter = measureAutofill({
+        async run() {
+            return {
+                kind: "batch",
+                attempted: ["confirmed", "unconfirmed"],
+                verified: ["confirmed"],
+                missing: ["gone"],
+                untouched: ["paused"],
+            };
+        },
+    });
+    await meter.run({
+        action: "batch",
+        values: ["confirmed", "unconfirmed", "skipped", "gone", "paused"].map((id) => ({ id, value: "answer" })),
+    });
+    const { attempts, verified } = meter.snapshot();
+    assert.deepEqual({ attempts, verified }, { attempts: 2, verified: 1 });
+});
+
+test("a failed batch retains writes dispatched before the error", async () => {
+    const meter = measureAutofill({
+        async run() {
+            return { kind: "error", message: "Profile changed.", batch: { attempted: ["a", "b"], verified: ["a"] } };
+        },
+    });
+    await meter.run({ action: "batch", values: ["a", "b", "c"].map((id) => ({ id, value: "answer" })) });
+    const { attempts, verified } = meter.snapshot();
+    assert.deepEqual({ attempts, verified }, { attempts: 2, verified: 1 });
 });

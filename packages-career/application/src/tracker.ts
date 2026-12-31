@@ -69,27 +69,37 @@ export interface Tracked {
     resume: string;
     step: string;
 }
-export interface RecordedAnswer {
-    question: string;
-    draft?: string;
-    answer?: string;
-}
+const recordedAnswer = z.strictObject({
+    question: z.string().min(1).max(500),
+    draft: z.string().optional(),
+    answer: z.string().optional(),
+});
+export type RecordedAnswer = z.infer<typeof recordedAnswer>;
+export const recordedAnswers = z.array(recordedAnswer).max(100);
 export interface RecordDetail extends Tracked {
     description: string;
     report?: Report;
-    answers: RecordedAnswer[];
+    answers: RecordedAnswer[] | null;
     hasPDF: boolean;
     events: { time: number; message: string }[];
 }
-export interface TrackerResult {
-    error?: string;
-    records?: Tracked[];
-    item?: RecordDetail;
-    match?: Tracked | undefined;
-    similar?: boolean | undefined;
-    due?: number;
-    bytes?: Uint8Array | undefined;
+type Updated = { item: RecordDetail; match: Tracked };
+export interface TrackerReplies {
+    list: { records: Tracked[] };
+    due: { due: number };
+    detail: { item: RecordDetail };
+    check: { match: Tracked | undefined; similar: boolean | undefined };
+    save: { match: Tracked };
+    begin: { match: Tracked; error?: string };
+    confirm: Updated;
+    edit: Updated;
+    pdf: { bytes: Uint8Array | undefined };
+    attach: { item: RecordDetail } | { cancelled: true };
+    remove: { removed: boolean };
 }
+export type TrackerResult<Action extends TrackerCommand["action"]> =
+    | TrackerReplies[Action]
+    | { error: string; match?: Tracked };
 
 export function rates(rows: Tracked[]) {
     const sent = rows.filter((r) => r.applied !== null);

@@ -196,8 +196,19 @@ export function inspectPage(contents: WebContents, operation: Operation) {
         JSON.stringify(posting) +
         (operation.action === "scan" || operation.action === "fill" ? "," + privacy.toString() : "") +
         ")";
+    function checkScan(result: unknown) {
+        if (
+            operation.action === "scan" &&
+            result !== null &&
+            result !== undefined &&
+            (typeof result !== "object" || !("fields" in result) || !Array.isArray(result.fields))
+        ) {
+            throw new Error("Invalid application field scan");
+        }
+    }
     return contents.executeJavaScriptInIsolatedWorld(1001, [{ code: code(url) }]).then((raw) => {
         if (!raw?.child) {
+            checkScan(raw);
             return raw;
         }
         const { child, ...top } = raw;
@@ -217,6 +228,7 @@ export function inspectPage(contents: WebContents, operation: Operation) {
                         posting: ["application", "step"].includes(result.kind) ? (top.posting ?? result.posting) : null,
                     };
                 }
+                checkScan(result);
                 if (operation.action === "scan" && result) {
                     return { ...result, frame: new URL(child).host };
                 }

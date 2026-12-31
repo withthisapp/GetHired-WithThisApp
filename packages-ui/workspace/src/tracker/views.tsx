@@ -6,7 +6,7 @@
  */
 
 import { rates, stages, type Stage, type Tracked } from "@get-hired/career-application";
-import { format, company, due } from "./display.ts";
+import { createDateFormatter, company, due } from "./display.ts";
 
 function Insights({ records }: { records: Tracked[] }) {
     const total = rates(records);
@@ -116,6 +116,7 @@ export function RecordViews({
         return <Insights records={rows} />;
     }
     if (view === "List") {
+        const format = createDateFormatter();
         return (
             <div className="at-table">
                 <table>

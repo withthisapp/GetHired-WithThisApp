@@ -129,8 +129,9 @@ may remain. Use the site's sign-out option to end the session.
 `accounts.sqlite` contains local site and email metadata, preferences, last
 fill times and credentials encrypted through Electron safeStorage. Secure
 storage must be available to save or unlock accounts. Credentials are bound
-to the HTTPS origin and, on recognized shared sites, a tenant path. Passwords
-are never read from remote pages or returned by the account list. Login
+to the HTTPS origin and, on recognized shared sites, a tenant path.
+Rows with unknown login methods are excluded from account lists and sign-in.
+Passwords are never read from remote pages or returned by the account list. Login
 assistance runs separately from agent tools. It sends no credentials to AI.
 
 ## AI settings
@@ -318,7 +319,9 @@ visible overview, responsibilities and qualifications sections beside a
 form. The automatic
 reader excludes contact fields, field values and unrelated page text. Detection
 is heuristic. Check the job and use manual analysis for other layouts. The
-toolbar indicates preparation, readiness or a need for review.
+toolbar indicates preparation, readiness or a need for review. Progress updates
+read only the jobs referenced by observed tabs or recent tasks. The application
+picker still lists every saved job.
 
 The app stores the site host, job text with basic phone and email masking,
 resume selection, evidence and drafted answers in `career.sqlite`. Reopening
@@ -369,8 +372,9 @@ parameters are retained in tracker links.
 
 Snapshots in `career.sqlite` retain the captured job text, available analysis,
 the PDF attached by autofill, and supported Sol drafts and last observed
-answers. The site can change or discard a value or attachment. Edits made
-immediately before navigating away can be missed. Check the actual
+answers. Unreadable answer history stays on disk and is marked unavailable.
+Other details remain accessible. The site can change or discard a value or
+attachment. Edits made immediately before navigating away can be missed. Check the actual
 submission yourself. Protected fields are excluded from tracked answers.
 Use **Add submitted PDF** to save a local copy of a manually attached resume.
 The app does not read files chosen on an employer site. Review the PDF before
@@ -781,7 +785,9 @@ all answers and submit the application yourself.
 counts work on batches and automatic step advances. AI requests include
 failed requests started by that work, excluding cache hits, shared tasks
 already in progress and opening the application. The verified rate is the
-fraction of attempted field writes confirmed by the site. The review rate
+fraction of attempted field writes confirmed by the site. The count starts
+when a write is dispatched to the page. Skipped options, missing targets and
+fields left untouched on pause contribute no writes. The review rate
 counts the remaining fields among those considered, including optional
 and reviewed fields. Confirmed pasted letters count as text writes. Both
 rates exclude files. A local-only notice remains in details while the

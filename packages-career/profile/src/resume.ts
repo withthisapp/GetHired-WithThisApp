@@ -43,17 +43,19 @@ export interface ResumeAPI {
 
 export function applyChoices(v: ResumeVersion, profile: CareerProfile, result: FitSuggestions, choices: string[]) {
     const highlights = [...v.highlights];
-    const rewrites = (v.rewrites ?? []).filter((edit) => !choices.includes(edit.id));
+    const rewrites = new Map(v.rewrites?.map((edit) => [edit.id, edit]));
     for (const { id, text } of result.edits) {
-        if (!choices.includes(id)) {
+        const index = highlights.indexOf(id);
+        if (index < 0 || !choices.includes(id)) {
             continue;
         }
         if (text === null) {
-            highlights.splice(highlights.indexOf(id), 1);
+            highlights.splice(index, 1);
+            rewrites.delete(id);
         } else {
             const confirmedAt = profile.facts.find((f) => f.id === id)?.confirmedAt;
             if (confirmedAt) {
-                rewrites.push({ ...v.rewrites?.find((r) => r.id === id), id, text, confirmedAt });
+                rewrites.set(id, { ...rewrites.get(id), id, text, confirmedAt });
             }
         }
     }
@@ -62,5 +64,5 @@ export function applyChoices(v: ResumeVersion, profile: CareerProfile, result: F
     if (choices.includes("order")) {
         design.order = result.order;
     }
-    return { ...v, highlights, rewrites, design };
+    return { ...v, highlights, rewrites: [...rewrites.values()], design };
 }

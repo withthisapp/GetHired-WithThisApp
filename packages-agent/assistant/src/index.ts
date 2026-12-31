@@ -102,7 +102,8 @@ export type Result =
           review: Record<string, string>;
           interrupted?: boolean;
       }
-    | { kind: "progress"; count: number; verified?: string[]; missing?: string[]; untouched?: string[] }
+    | { kind: "progress"; count: number }
+    | { kind: "batch"; attempted: string[]; verified: string[]; missing: string[]; untouched: string[] }
     | { kind: "document"; receipt: FileReceipt | "text"; saveFailed?: true }
     | { kind: "job"; text: string }
     | {
@@ -118,9 +119,9 @@ export type Result =
     | { kind: "revealed"; focused: boolean }
     | { kind: "choices"; options: Record<string, string[]> }
     | { kind: "filled"; saveFailed?: boolean }
-    | { kind: "error"; message: string };
+    | { kind: "error"; message: string; batch?: { attempted: string[]; verified: string[] } };
 export interface AssistantAPI {
-    track(command: TrackerCommand): Promise<TrackerResult>;
+    track<C extends TrackerCommand>(command: C): Promise<TrackerResult<C["action"]>>;
     run(
         request: Request,
         automaticJob?: string,

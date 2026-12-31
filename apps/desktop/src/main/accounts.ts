@@ -45,6 +45,10 @@ export function accountScope(input: string) {
 }
 
 type Row = SiteAccount & { sealed: Uint8Array };
+
+function isMethod(value: unknown): value is SiteAccount["method"] {
+    return value === "email" || value === "password";
+}
 const invalid = { error: "Check the account and the current site, then try again." };
 
 export function openAccounts(file: string, encryption: Encryption) {
@@ -60,18 +64,24 @@ export function openAccounts(file: string, encryption: Encryption) {
             .all();
         return records
             .filter((r) => !scope || r.scope === scope)
-            .map((row) => ({
-                id: String(row.id),
-                scope: String(row.scope),
-                email: String(row.email),
-                method: row.method === "email" ? "email" : "password",
-                automatic: !!row.automatic,
-                used: Number(row.used),
-            }));
+            .flatMap((row) =>
+                isMethod(row.method)
+                    ? [
+                          {
+                              id: String(row.id),
+                              scope: String(row.scope),
+                              email: String(row.email),
+                              method: row.method,
+                              automatic: !!row.automatic,
+                              used: Number(row.used),
+                          },
+                      ]
+                    : [],
+            );
     }
     function get(id: string) {
         const row = db.prepare("SELECT * FROM accounts WHERE id=?").get(id) as unknown as Row | undefined;
-        if (!row || !row.scope || accountScope(row.scope) !== row.scope) {
+        if (!row || !isMethod(row.method) || !row.scope || accountScope(row.scope) !== row.scope) {
             throw new Error("Unknown account");
         }
         return { ...row, automatic: !!row.automatic };

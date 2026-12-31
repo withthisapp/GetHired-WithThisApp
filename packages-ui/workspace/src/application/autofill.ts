@@ -154,31 +154,28 @@ export async function autofill(
             { action: "batch", jobId: job?.id, values, adaptive: plan.local ? undefined : true },
             "Filling empty fields…",
         );
-        if (result.kind === "progress") {
+        if (result.kind === "batch") {
             for (const field of dispatched) {
-                if (result.verified?.includes(field.id)) {
+                if (result.verified.includes(field.id)) {
                     record(field, "verified");
                 }
             }
-            for (const id of result.missing ?? []) {
+            for (const id of result.missing) {
                 reconsider.add(id);
             }
-            if (result.count + (result.missing?.length ?? 0) === values.length) {
+            if (result.verified.length + result.missing.length === values.length) {
                 return;
             }
         }
         const failed =
-            result.kind === "progress" &&
-            dispatched.find((field) => !result.verified?.includes(field.id) && !result.missing?.includes(field.id));
+            result.kind === "batch" &&
+            dispatched.find((field) => result.attempted.includes(field.id) && !result.verified.includes(field.id));
         if (failed) {
             reasons.push("Check on site · " + failed.label);
             issue ||= "The site did not confirm every write. Review the remaining fields.";
             return;
         }
-        issue ||=
-            result.kind === "error"
-                ? result.message
-                : "The form changed or rejected a value. Review the remaining fields.";
+        issue ||= result.kind === "error" ? result.message : "Review the remaining fields on the site.";
     }
     async function fillReady(target: Field[]) {
         const ready = target.flatMap<Extract<Request, { action: "batch" }>["values"][number]>((field) => {

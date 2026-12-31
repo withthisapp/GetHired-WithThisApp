@@ -218,16 +218,17 @@ export function useApplicationSession(
                 setProgress({ ...scope, active: next, stats, external: scope.external || compatible?.external || "" });
             }
         },
-        recordAdvance(stats: AutofillStats) {
-            if (!compatible?.active) {
+        recordStats(owner: Progress, stats: AutofillStats) {
+            if (journey === undefined) {
                 return;
             }
             setSessions((previous) => {
-                const current = previous.get(compatible.journey);
-                if (!current || current.active !== compatible.active) {
+                const current = previous.get(journey);
+                // A late receipt belongs only to the run that dispatched it.
+                if (!current || (current.active !== owner && current.checkpoint !== owner)) {
                     return previous;
                 }
-                return new Map(previous).set(compatible.journey, { ...current, stats });
+                return new Map(previous).set(journey, { ...current, stats });
             });
         },
         stop(stats = compatible?.stats, checkpoint = compatible?.active ?? compatible?.checkpoint) {

@@ -28,7 +28,7 @@ export function useAdvance({
     fresh: boolean;
     active: FormSession["formRun"];
     assistant: Pick<AssistantAPI, "run">;
-    application: Pick<FormSession, "autofillStats" | "recordAdvance">;
+    application: Pick<FormSession, "autofillStats" | "recordStats">;
     report(message: string): void;
     warn(message: string): void;
 }) {
@@ -36,10 +36,10 @@ export function useAdvance({
     const [advancing, setAdvancing] = useState(false);
     const current = useEffectEvent(() => fresh);
     const afterScan = useRef<(() => void) | undefined>(undefined);
-    const advance = useEffectEvent(async (id: string) => {
+    const advance = useEffectEvent(async (id: string, owner: NonNullable<FormSession["autofill"]>) => {
         const meter = measureAutofill(assistant, application.autofillStats, session?.automaticJob);
         const result = await meter.run({ action: "next", id }).catch(() => undefined);
-        application.recordAdvance(meter.snapshot());
+        application.recordStats(owner, meter.snapshot());
         return result;
     });
     useLayoutEffect(() => {
@@ -61,7 +61,7 @@ export function useAdvance({
             void active.execute(
                 async (signal) => {
                     session.tasks.advanced.add(scan.step);
-                    const result = await advance(next);
+                    const result = await advance(next, session);
                     if (!signal.aborted && result?.kind !== "progress") {
                         warn("Check this step and continue manually.");
                     }

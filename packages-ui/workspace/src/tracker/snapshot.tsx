@@ -54,26 +54,30 @@ export function Snapshot({
                     <p>{item.report.resume}</p>
                 </details>
             )}
-            <details>
-                <summary>Answers ({item.answers.length})</summary>
-                {item.answers.map((a) => (
-                    <div key={a.question}>
-                        <strong>{a.question}</strong>
-                        {a.draft && (
-                            <>
-                                <small>Sol draft</small>
-                                <p>{a.draft}</p>
-                            </>
-                        )}
-                        {a.answer !== undefined && (
-                            <>
-                                <small>Last observed answer</small>
-                                <p>{a.answer || "Cleared"}</p>
-                            </>
-                        )}
-                    </div>
-                ))}
-            </details>
+            {item.answers ? (
+                <details>
+                    <summary>Answers ({item.answers.length})</summary>
+                    {item.answers.map((a) => (
+                        <div key={a.question}>
+                            <strong>{a.question}</strong>
+                            {a.draft && (
+                                <>
+                                    <small>Sol draft</small>
+                                    <p>{a.draft}</p>
+                                </>
+                            )}
+                            {a.answer !== undefined && (
+                                <>
+                                    <small>Last observed answer</small>
+                                    <p>{a.answer || "Cleared"}</p>
+                                </>
+                            )}
+                        </div>
+                    ))}
+                </details>
+            ) : (
+                <p>Saved answers are unavailable.</p>
+            )}
             <h3>Timeline</h3>
             <ol>
                 {item.events.map((event, i) => (

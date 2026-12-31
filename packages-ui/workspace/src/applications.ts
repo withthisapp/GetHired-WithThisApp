@@ -161,7 +161,7 @@ export function useApplications(
         formRun: session.run,
         autofillStats: session.stats,
         checkpoint: session.checkpoint,
-        recordAdvance: session.recordAdvance,
+        recordStats: session.recordStats,
         startAutofill(...args: Parameters<typeof session.resume>) {
             opening.current = undefined;
             if (form && tab !== undefined && origin) {
@@ -204,7 +204,7 @@ export type FormSession = Pick<
     | "checkpoint"
     | "paused"
     | "error"
-    | "recordAdvance"
+    | "recordStats"
     | "formRun"
     | "startAutofill"
     | "stopAutofill"

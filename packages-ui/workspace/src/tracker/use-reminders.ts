@@ -23,7 +23,11 @@ export function useReminders(
         setToday(day);
         void assistant
             .track({ action: "due", day })
-            .then((result) => void countDue(result.due ?? 0))
+            .then((result) => {
+                if ("due" in result) {
+                    countDue(result.due);
+                }
+            })
             .catch(() => {});
     }, [assistant]);
     useEffect(() => {

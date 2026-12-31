@@ -6,7 +6,18 @@
  */
 
 import type { DatabaseSync } from "node:sqlite";
-import type { RecordDetail, Tracked } from "@get-hired/career-application";
+import { recordedAnswers, type RecordDetail, type Tracked } from "@get-hired/career-application";
+
+export function readAnswers(raw: unknown) {
+    if (typeof raw !== "string") {
+        return null;
+    }
+    try {
+        return recordedAnswers.safeParse(JSON.parse(raw)).data ?? null;
+    } catch {
+        return null;
+    }
+}
 
 const columns = `r.id, r.status, r.created, r.updated, r.applied, r.interviewed, r.offered, r.followUp,
     r.notes, r.resume, r.step, json_extract(s.source,'$.title') AS title, json_extract(s.source,'$.employer') AS employer,
@@ -45,7 +56,7 @@ export function records(db: DatabaseSync) {
             hasPDF: !!row.hasPDF,
             description: JSON.parse(String(row.source)).description,
             report: row.report ? JSON.parse(String(row.report)) : undefined,
-            answers: JSON.parse(String(row.answers)),
+            answers: readAnswers(row.answers),
         };
     }
 

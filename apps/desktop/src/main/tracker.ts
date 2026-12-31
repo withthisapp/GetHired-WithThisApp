@@ -9,7 +9,7 @@ import { dialog, type BrowserWindow, type WebContents } from "electron";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { restorableURL } from "@get-hired/browser-navigation/url";
-import { trackerCommand, type TrackerResult } from "@get-hired/career-application";
+import { trackerCommand, type TrackerResult, type TrackerCommand } from "@get-hired/career-application";
 import { conflictingJob, differentJobs, externalJob } from "@get-hired/career-application/route";
 import type { openCareerStore } from "@get-hired/career-storage";
 import type { Preparation } from "./preparation.ts";
@@ -51,7 +51,7 @@ export function createTracker(
 
         return undefined;
     }
-    async function track(raw: unknown): Promise<TrackerResult> {
+    async function track(raw: unknown): Promise<TrackerResult<TrackerCommand["action"]>> {
         try {
             const command = trackerCommand.parse(raw);
             const store = career();
@@ -60,12 +60,9 @@ export function createTracker(
                     properties: ["openFile"],
                     filters: [{ name: "Resume PDF", extensions: ["pdf"] }],
                 });
-                if (input.canceled || !input.filePaths.length) {
-                    return {};
-                }
                 const path = input.filePaths[0];
-                if (!path) {
-                    return {};
+                if (input.canceled || !path) {
+                    return { cancelled: true };
                 }
                 const info = await stat(path);
                 if (!info.isFile() || info.size > 10_000_000) {
@@ -111,7 +108,7 @@ export function createTracker(
                     return { error: "Check the active job before continuing." };
                 }
                 const result = store.tracker.run(command, jobId ? store.application(jobId)?.report : undefined);
-                if (result.match && !result.error) {
+                if (!result.error) {
                     bindings.set(page, {
                         id: result.match.id,
                         jobId,

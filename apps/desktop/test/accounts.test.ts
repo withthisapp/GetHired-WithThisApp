@@ -6,6 +6,10 @@
  */
 
 import { strict as assert } from "node:assert";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { accountScope, openAccounts } from "../src/main/accounts.ts";
 
@@ -45,4 +49,29 @@ test("account replacement revokes auto sign-in and locked storage never overwrit
     await store.save({ ...save, id, password: "replacement" });
     assert.equal(store.get(id).automatic, false);
     assert.equal(await store.unlock(store.get(id)), "replacement");
+});
+
+test("unknown stored methods cannot be listed or unlocked as an email account", async (t) => {
+    const root = mkdtempSync(join(tmpdir(), "account-method-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const path = join(root, "test.sqlite");
+    const store = openAccounts(path, {
+        isAsyncEncryptionAvailable: async () => true,
+        encryptStringAsync: async (input) => Buffer.from(input),
+        decryptStringAsync: async (bytes) => ({ result: bytes.toString() }),
+    });
+    const db = new DatabaseSync(path);
+    t.after(() => {
+        db.close();
+        store.close();
+    });
+    const scope = "https://jobs.example";
+    const { accounts } = await store.save({ action: "save", email: "a@example.test", scope }, scope);
+    const { id } = accounts![0]!;
+    assert.equal(await store.unlock(store.get(id)), "");
+    db.exec("UPDATE accounts SET method='other'");
+    assert.deepEqual(store.list(), []);
+    assert.throws(() => store.get(id), /Unknown account/);
+    db.exec("UPDATE accounts SET method='password'");
+    await assert.rejects(store.unlock(store.get(id)), /Invalid credential/);
 });

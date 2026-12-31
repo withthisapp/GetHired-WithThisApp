@@ -50,16 +50,10 @@ export function measureAutofill(
                 stats.attempts++;
                 stats.verified++;
             }
-            if (result.kind === "solved") {
-                stats.attempts += result.attempted.length;
-                stats.verified += result.verified.length;
-            }
-            if (input.action === "batch") {
-                stats.attempts +=
-                    input.values.length - (result.kind === "progress" ? (result.missing?.length ?? 0) : 0);
-                if (result.kind === "progress") {
-                    stats.verified += result.count;
-                }
+            const writes = result.kind === "error" ? result.batch : result;
+            if (writes && "attempted" in writes) {
+                stats.attempts += writes.attempted.length;
+                stats.verified += writes.verified.length;
             }
             return result;
         },
@@ -107,12 +101,12 @@ export async function runBatch(
                 }
             }
         }
-        if (signal.aborted && input.action === "batch" && result.kind === "progress" && result.untouched) {
+        if (signal.aborted && result.kind === "batch" && result.untouched.length) {
             // The paused checkpoint owns these reservations. Never update
             // the visible form or release an ambiguous write after cancel.
             const reserved = new Set(
                 target.fields
-                    .filter((field) => !result.untouched?.includes(field.id))
+                    .filter((field) => !result.untouched.includes(field.id))
                     .map((field) => fieldKey(field, scan.step)),
             );
             for (const field of target.fields) {

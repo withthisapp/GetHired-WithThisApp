@@ -7,13 +7,14 @@
 
 import { ExternalLink, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { company, format } from "./display.ts";
+import { company, createDateFormatter } from "./display.ts";
 import { NewRecord, EditRecord } from "./editor.tsx";
 import { Snapshot } from "./snapshot.tsx";
 import type { RecordDialogState } from "./use-records.ts";
 
 export function RecordDialog({ state, openJob }: { state: RecordDialogState; openJob(url: string): void }) {
     const { item, busy, notice, error, change, close, bytes, togglePDF } = state;
+    const format = createDateFormatter();
     const [deleting, setDeleting] = useState(false);
     const dialog = useRef<HTMLDialogElement>(null);
     useLayoutEffect(() => {

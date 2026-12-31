@@ -190,7 +190,9 @@ export function useAutofill({
                 }
                 application.startAutofill(current, meter.snapshot(result.considered));
             } catch {
-                if (!signal.aborted) {
+                if (signal.aborted) {
+                    application.recordStats(current, meter.snapshot());
+                } else {
                     application.stopAutofill(meter.snapshot(), current);
                     report("");
                     warn("Could not finish autofill. Check the site before trying again.");

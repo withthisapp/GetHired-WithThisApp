@@ -5,7 +5,7 @@
  * @description Use Records
  */
 
-import type { RecordDetail, Stage, Tracked, TrackerCommand, TrackerResult } from "@get-hired/career-application";
+import type { RecordDetail, Stage, Tracked, TrackerCommand, TrackerReplies } from "@get-hired/career-application";
 import type { AssistantAPI } from "@get-hired/agent-assistant";
 import { useEffect, useState, useEffectEvent } from "react";
 
@@ -22,11 +22,11 @@ export function useRecords(
     const [busy, wait] = useState(false);
     const [error, warn] = useState("");
     const [notice, inform] = useState("");
-    const request = async (command: TrackerCommand) => {
-        const result = await assistant
-            .track(command)
-            .catch((): TrackerResult => ({ error: "Application history unavailable." }));
-        if (result.error) {
+    const request = async <C extends TrackerCommand>(command: C): Promise<TrackerReplies[C["action"]]> => {
+        const result = await assistant.track(command).catch(() => {
+            throw new Error("Application history unavailable.");
+        });
+        if ("error" in result) {
             throw new Error(result.error);
         }
         return result;
@@ -44,7 +44,7 @@ export function useRecords(
         }
     }
     async function load() {
-        show((await request({ action: "list" })).records ?? []);
+        show((await request({ action: "list" })).records);
         refreshDue();
     }
     function open(id: string) {
@@ -65,12 +65,15 @@ export function useRecords(
     async function change(command: Change) {
         await run(async () => {
             const result = await request(command);
-            if (command.action === "remove") {
+            if ("cancelled" in result) {
+                return;
+            }
+            if ("removed" in result) {
                 close();
-            } else if (command.action === "save" && result.match) {
+            } else if ("match" in result && !("item" in result)) {
                 select(undefined);
                 select((await request({ action: "detail", id: result.match.id })).item);
-            } else if (result.item) {
+            } else if ("item" in result) {
                 select(result.item);
                 if (command.action === "attach") {
                     preview(undefined);

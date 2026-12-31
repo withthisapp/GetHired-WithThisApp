@@ -24,13 +24,17 @@ import { readProfile, readRevision } from "./records.ts";
 import type { Transaction } from "./transaction.ts";
 
 export function applicationStore(db: DatabaseSync, transaction: Transaction, permissions: () => SolPermissions) {
-    function applications(): JobSummary[] {
+    function applications(ids?: ReadonlySet<string>): JobSummary[] {
+        if (ids?.size === 0) {
+            return [];
+        }
+        const scope = ids ? "WHERE jobs.id IN (SELECT value FROM json_each(?))" : "ORDER BY updated DESC";
         const rows = db
             .prepare(
                 `SELECT jobs.id, title, employer, host, applications.id IS NULL AS stale
-            FROM jobs LEFT JOIN applications ON applications.id=jobs.id AND applications.revision=(SELECT revision FROM profile) ORDER BY updated DESC`,
+            FROM jobs LEFT JOIN applications ON applications.id=jobs.id AND applications.revision=(SELECT revision FROM profile) ${scope}`,
             )
-            .all();
+            .all(...(ids ? [JSON.stringify([...ids])] : []));
         return rows.map((r) => ({
             id: String(r.id),
             title: String(r.title),
