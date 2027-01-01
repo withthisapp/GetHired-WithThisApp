@@ -6,7 +6,7 @@
  */
 
 import type { CareerAPI, CareerProfile } from "@get-hired/career-profile";
-import { defaults as defaultPreferences, type Preferences } from "@get-hired/career-profile";
+import type { Preferences } from "@get-hired/career-profile";
 import { type ResumeVersion } from "@get-hired/career-profile/resume";
 import { Check } from "lucide-react";
 import { lazy, Suspense, useDeferredValue, useEffect, useState } from "react";
@@ -25,13 +25,36 @@ const Resumes = lazy(() => import("./resumes.tsx"));
 const ResumeImport = lazy(() => import("./import.tsx"));
 
 function usePreferences(career: Pick<CareerAPI, "preferences" | "savePreferences">) {
-    const [preferences, setPreferences] = useState<Preferences>();
+    const [preferences, setPreferences] = useState<Preferences | null>();
+    const [attempt, retry] = useState(0);
     useEffect(() => {
+        let active = true;
         void career
             .preferences()
-            .then(setPreferences)
-            .catch(() => void setPreferences(defaultPreferences));
-    }, [career]);
+            .catch(() => null)
+            .then((result) => {
+                if (active) {
+                    setPreferences(result);
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, [career, attempt]);
+    const preferenceError = preferences === null && (
+        <div role="alert" className="cp-alert">
+            Could not read Sol preferences.
+            <button
+                type="button"
+                onClick={() => {
+                    setPreferences(undefined);
+                    retry(attempt + 1);
+                }}
+            >
+                Retry
+            </button>
+        </div>
+    );
     async function savePreferences(next: Preferences) {
         if (!(await career.savePreferences(next))) {
             return false;
@@ -39,7 +62,7 @@ function usePreferences(career: Pick<CareerAPI, "preferences" | "savePreferences
         setPreferences(next);
         return true;
     }
-    return { preferences, savePreferences };
+    return { preferences: preferences ?? undefined, preferenceError, savePreferences };
 }
 
 export default function CareerWorkspace({
@@ -61,7 +84,7 @@ export default function CareerWorkspace({
     editorOpen: boolean;
     closeEditor: () => void;
 }) {
-    const { preferences, savePreferences } = usePreferences(career);
+    const { preferences, preferenceError, savePreferences } = usePreferences(career);
     const { importing, pending, openImport, leaveImport } = useImport(career);
     const session = useProfile(career, chatProfile, !!importing);
     const { profile, busy, asking, save, navigation, message, error } = session;
@@ -103,7 +126,7 @@ export default function CareerWorkspace({
                             close={closeEditor}
                         />
                     ) : (
-                        resumes && openingEditor
+                        resumes && (preferenceError || openingEditor)
                     )}
                 </Suspense>
             </div>
@@ -148,6 +171,7 @@ export default function CareerWorkspace({
                         </div>
                     )}
                     <div hidden={view !== "home"}>
+                        {preferenceError}
                         <ProfileHome
                             pending={pending}
                             profile={profile}
@@ -179,10 +203,10 @@ export default function CareerWorkspace({
                         <Preview
                             profile={profile}
                             filter={filter}
-                            show={(id) => {
+                            show={(id, tag) => {
                                 const entry = profile.experiences.find((candidate) => candidate.id === id);
                                 if (entry) {
-                                    show(entry.kind, id);
+                                    show(entry.kind, id, tag);
                                 }
                             }}
                         />

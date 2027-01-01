@@ -152,7 +152,7 @@ export function Usage({ settings }: { settings: SettingsAPI }) {
                 <ChartNoAxesColumn size={21} aria-hidden="true" />
                 <div>
                     <h2 id="usage-heading">AI usage</h2>
-                    <p>All keys on this device</p>
+                    <p>All keys on this device · Local calendar days</p>
                 </div>
                 <select aria-label="Usage period" value={days} onChange={(e) => void setDays(Number(e.target.value))}>
                     <option value={1}>Today</option>

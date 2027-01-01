@@ -12,7 +12,7 @@ import { nameLimit, names, tagLimit, tagTypes } from "@get-hired/career-tags";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { SudoNativeSelect } from "@sudoui-react/native-select/styled";
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 
 export type Controls = { save: (change: CareerChange) => void; cancel?: () => void; busy: boolean };
 
@@ -32,21 +32,25 @@ export function Actions({
     save,
     busy,
     remove,
-}: Controls & { label: string; remove?: CareerChange | undefined }) {
+    deletion,
+}: Controls & { label: string; remove?: CareerChange | undefined; deletion?: string | undefined }) {
     const [deleting, setDeleting] = useState(false);
+    const prompt = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const group = prompt.current;
+        const form = group?.closest("form");
+        if (!deleting || !form) {
+            return;
+        }
+        group?.querySelector("button")?.focus();
+        const reset = () => void setDeleting(false);
+        form.addEventListener("input", reset);
+        return () => void form.removeEventListener("input", reset);
+    }, [deleting]);
     if (deleting && remove) {
-        const getDeletionMessage = () => {
-            if (remove.action === "deleteExperience") {
-                return "Delete this experience and all its bullets? This cannot be undone.";
-            }
-            if (remove.action === "deleteTag") {
-                return "Remove this tag and its aliases from every bullet? This cannot be undone.";
-            }
-            return "Delete this bullet? This cannot be undone.";
-        };
         return (
-            <div className="cp-delete">
-                <p role="alert">{getDeletionMessage()}</p>
+            <div className="cp-delete" ref={prompt}>
+                <p role="alert">{deletion ?? "Delete this bullet? This cannot be undone."}</p>
                 <SudoButton type="button" variant="ghost" onClick={() => void setDeleting(false)}>
                     Keep
                 </SudoButton>
@@ -296,6 +300,16 @@ export function ExperienceEditor({
             <Actions
                 {...controls}
                 label={getSubmitLabel()}
+                deletion={
+                    item &&
+                    "Delete “" +
+                        item.title +
+                        "”" +
+                        (hasBullets ? " and all its bullets" : "") +
+                        "? " +
+                        (linked ? "Related projects remain. " : "") +
+                        "This cannot be undone."
+                }
                 remove={!reviewAnswer && item ? { action: "deleteExperience", id: item.id } : undefined}
             />
         </form>
@@ -420,6 +434,12 @@ export function FactEditor({
                         </datalist>
                     </label>
                 ))}
+                {!!tags.length && (
+                    <small>
+                        {tags.length} {tags.length === 1 ? "tag" : "tags"} ·{" "}
+                        {tags.map((tag) => labels[tag.type] + " · " + tag.name).join(", ")}
+                    </small>
+                )}
                 {problem && (
                     <small id="cp-tags-error" className="cp-error" role="alert">
                         {problem}

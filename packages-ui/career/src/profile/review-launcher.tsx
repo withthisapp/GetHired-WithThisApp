@@ -36,7 +36,7 @@ export function ReviewLauncher({
     profile: CareerProfile;
     launcher: Ref<HTMLElement>;
     busy: boolean;
-    review: Pick<ReturnType<typeof useQuestions>, "queue" | "ready" | "error" | "current" | "hasSkipped">;
+    review: Pick<ReturnType<typeof useQuestions>, "queue" | "ready" | "error" | "current" | "hasSkipped" | "retry">;
     start(kind?: ProfileQuestion["kind"]): void;
     choose(): void;
 }) {
@@ -53,7 +53,14 @@ export function ReviewLauncher({
             return <p>Checking your profile locally…</p>;
         }
         if (error) {
-            return <p role="alert">{error}</p>;
+            return (
+                <p role="alert">
+                    {error}{" "}
+                    <button type="button" className="cp-link" onClick={review.retry}>
+                        Retry
+                    </button>
+                </p>
+            );
         }
         if (!queue.length) {
             return <p>{hasSkipped ? "You have skipped questions." : "No gaps found by local checks."}</p>;
@@ -68,13 +75,7 @@ export function ReviewLauncher({
                         }),
                     );
                     return (
-                        <button
-                            key={kind}
-                            type="button"
-                            disabled={busy}
-
-                            onClick={() => void start(kind)}
-                        >
+                        <button key={kind} type="button" disabled={busy} onClick={() => void start(kind)}>
                             <span>
                                 <strong>{issueNames[kind]}</strong>
                                 <small>

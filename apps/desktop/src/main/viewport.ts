@@ -81,17 +81,17 @@ export function createViewport(
             (input.code === "KeyL" && (visible || workspace.inEnvironment())) ||
             (input.code === "KeyT" && workspace.inEnvironment())
         ) {
-            shell.focus();
-            focusAddress();
+            if (!input.isAutoRepeat) {
+                shell.focus();
+                focusAddress();
+            }
         } else if (input.code === "Backslash") {
             if (!input.isAutoRepeat) {
                 workspace.toggleSidebar();
             }
-        } else if (input.code === "KeyR" && visible) {
-            workspace.command("reload");
-        } else if (input.code === "KeyW" && visible) {
+        } else if ((input.code === "KeyR" || input.code === "KeyW") && visible) {
             if (!input.isAutoRepeat) {
-                workspace.command("close");
+                workspace.command(input.code === "KeyR" ? "reload" : "close");
             }
         } else if (input.code === "KeyT" || /^Digit[1-9]$/.test(input.code)) {
             if (!input.isAutoRepeat) {

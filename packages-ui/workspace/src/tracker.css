@@ -1,4 +1,5 @@
 .at {
+    container-type: inline-size;
     padding: clamp(18px, 3.8vw, 56px);
     max-width: 1440px;
     margin: auto;
@@ -162,7 +163,18 @@
     border-top: 1px solid var(--border);
     font-size: 13px;
 }
+.at > .at-table :is(td, th):first-child {
+    position: sticky;
+    left: 0;
+    background: var(--card-background);
+}
+.at-insights :is(td, th):not(:first-child),
+.at-bar b {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
 .at td:first-child {
+    overflow-wrap: anywhere;
     min-width: 200px;
     max-width: 400px;
     white-space: normal;
@@ -317,7 +329,7 @@
     display: block;
     max-width: 100%;
 }
-@media (max-width: 800px) {
+@container (max-width: 710px) {
     .at-summary {
         grid-template-columns: 1fr 1fr;
         gap: 16px;

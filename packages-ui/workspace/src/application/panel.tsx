@@ -28,6 +28,18 @@ export function useApplicationView(page: PageState | undefined, application: App
     const login = application.login;
     const details = !!page && screen?.key === documentKey && screen.login === login;
     const id = page?.pageId;
+    const [indicator, setIndicator] = useState<string>();
+    useLayoutEffect(() => {
+        setIndicator(undefined);
+        if (id === undefined || !application.form || details) {
+            return;
+        }
+        return browser.onApplicationAction((target, command) => {
+            if (id === target && (command === "indicator-ready" || command === "indicator-unavailable")) {
+                setIndicator(command === "indicator-ready" ? documentKey : undefined);
+            }
+        });
+    }, [application.form, browser, id, details, documentKey]);
     useLayoutEffect(() => {
         if (id === undefined) {
             setScreen(undefined);
@@ -44,7 +56,13 @@ export function useApplicationView(page: PageState | undefined, application: App
             toggle.current?.focus();
         }
     }
-    return { toggle, details, showDetails, documentKey };
+    return {
+        toggle,
+        details,
+        showDetails,
+        documentKey,
+        fallback: application.form && !details && indicator !== documentKey,
+    };
 }
 
 export function ApplicationView({

@@ -6,7 +6,7 @@
  */
 
 import { memoryIssue, type AnswerChange, type Lifetime, type ApplicationFact } from "@get-hired/career-profile/answers";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { SavedAnswers } from "../state.ts";
 
 export interface AnswerEdit {
@@ -36,6 +36,22 @@ export function useAnswers(answers: SavedAnswers) {
     const [query, search] = useState("");
     const [scope, filter] = useState("all");
     const [issues, review] = useState(false);
+    const panel = useRef<HTMLDetailsElement>(null);
+    const target = useRef<number | undefined>(undefined);
+    useLayoutEffect(() => {
+        const root = panel.current;
+        if (!root || busy || target.current === undefined) {
+            return;
+        }
+        const rows = root.querySelectorAll(".cp-answer");
+        const row = rows[Math.min(target.current, rows.length - 1)];
+        const next =
+            row?.querySelector<HTMLElement>("input:enabled, button:enabled") ??
+            root.querySelector<HTMLElement>('input[type="search"]:enabled') ??
+            root.querySelector("summary");
+        next?.focus();
+        target.current = undefined;
+    }, [busy, editing, answers.items]);
     const needle = query.trim().toLowerCase();
     const items = answers.items.filter((answer) => {
         return (
@@ -69,6 +85,9 @@ export function useAnswers(answers: SavedAnswers) {
         try {
             const ok = await answers.refresh(change);
             if (ok) {
+                if (change.action !== "renew") {
+                    target.current = items.findIndex((item) => item.id === change.id);
+                }
                 notify(success);
             }
             return ok;
@@ -79,7 +98,7 @@ export function useAnswers(answers: SavedAnswers) {
 
     async function renew() {
         if (await apply({ action: "renew", items: selected, lifetime }, "Review dates updated.")) {
-            select([]);
+            select(checked.filter((id) => !selected.some((item) => item.id === id)));
         }
     }
 
@@ -113,6 +132,7 @@ export function useAnswers(answers: SavedAnswers) {
         }
     }
     return {
+        panel,
         items,
         editing,
         busy,
@@ -124,7 +144,14 @@ export function useAnswers(answers: SavedAnswers) {
         edit,
         save,
         filters: { scope, filter, issues, review, query, search },
-        renewal: { count: selected.length, lifetime, schedule, renew, clear: () => void select([]) },
+        renewal: {
+            excluded: checked.length - selected.length,
+            count: selected.length,
+            lifetime,
+            schedule,
+            renew,
+            clear: () => void select([]),
+        },
     };
 }
 

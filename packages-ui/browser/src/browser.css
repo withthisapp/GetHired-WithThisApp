@@ -87,7 +87,14 @@
     font-size: 12px;
 }
 .gh-compact .gh-count {
-    display: none;
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    border-radius: 50%;
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    font-size: 0;
 }
 .gh-tab-link [data-task] {
     color: var(--sidebar-primary);
@@ -158,6 +165,9 @@
     justify-content: center;
     padding: 0;
     height: 42px;
+}
+.gh-compact .gh-sidebar footer button {
+    position: relative;
 }
 
 .gh-toolbar {

@@ -76,14 +76,16 @@ function Wordmark() {
 function Header() {
     return (
         <FrameHeader padding={0}>
-            <Row className="masthead" align="center" wrap={false} gap={8}>
+            <Row className="masthead topbar" align="center" gap={8}>
                 <Wordmark />
                 <nav aria-label="Main" className="ms-auto flex gap-gridui-12 sm:gap-gridui-24 lg:gap-gridui-32">
                     <a href="#features">How it works</a>
                     <a href="#privacy">Privacy</a>
                     <a href="#faq">FAQ</a>
                 </nav>
-                <Button variant="quiet" layout="icon" aria-label="Toggle light and dark mode" onClick={changeTheme}>
+                <Button variant="quiet" layout="icon" onClick={changeTheme}>
+                    <span className="moon sr-only">Switch to dark mode</span>
+                    <span className="sun sr-only">Switch to light mode</span>
                     <Moon className="moon" aria-hidden="true" />
                     <Sun className="sun" aria-hidden="true" />
                 </Button>
@@ -149,8 +151,9 @@ function Privacy() {
             }
         >
             <p className="privacy-copy text-muted">
-                Your profile and application history live on your device. Get Hired leaves sensitive questions to you
-                and stops before submission so you can check every answer and attachment.
+                Your profile and application history stay on your device. Get Hired can match saved answers locally,
+                including voluntary disclosures you choose to reuse. Optional AI features share relevant details with
+                OpenAI. You review the answers and submit each application yourself.
             </p>
         </DetailsSection>
     );

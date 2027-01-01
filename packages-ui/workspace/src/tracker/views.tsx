@@ -103,7 +103,12 @@ export function RecordViews({
         </span>
     );
     const follow = (row: Tracked) =>
-        row.followUp && <span className={due(row, today) ? "at-due" : ""}>{row.followUp}</span>;
+        row.followUp && (
+            <span className={due(row, today) ? "at-due" : ""}>
+                {due(row, today) && "Due · "}
+                {row.followUp}
+            </span>
+        );
     if (!rows.length) {
         return (
             <div className="at-empty" role="status">
@@ -133,7 +138,7 @@ export function RecordViews({
                         {rows.map((row) => (
                             <tr key={row.id}>
                                 <td>
-                                    <button disabled={busy} onClick={() => void open(row.id)}>
+                                    <button data-attempt={row.id} disabled={busy} onClick={() => void open(row.id)}>
                                         {row.title}
                                     </button>
                                     <small>{[company(row), row.location].filter(Boolean).join(" · ")}</small>
@@ -162,13 +167,14 @@ export function RecordViews({
                             </h2>
                             {lane.map((row) => (
                                 <article key={row.id}>
-                                    <button onClick={() => void open(row.id)} disabled={busy}>
+                                    <button data-attempt={row.id} onClick={() => void open(row.id)} disabled={busy}>
                                         {row.title}
                                     </button>
                                     <small>{company(row)}</small>
                                     {follow(row)}
                                     <select
-                                        aria-label={"Move " + row.title}
+                                        data-record={row.id}
+                                        aria-label={"Move " + row.title + " at " + company(row)}
                                         disabled={busy}
                                         value={row.status}
                                         onChange={(e) => void move(row.id, e.target.value as Stage)}

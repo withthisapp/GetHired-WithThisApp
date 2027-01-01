@@ -24,6 +24,7 @@ function UsageSummary({ usage, verified }: AutofillStats) {
         <>
             <p>
                 {usage.requests} Sol {usage.requests === 1 ? "request" : "requests"} ·{" "}
+                {usage.measured < usage.requests && `${usage.measured} of ${usage.requests} measured · `}
                 {usage.cost === null ? "Cost unavailable" : `Estimated ${usd.format(usage.cost)}`}
                 {usage.cost !== null && verified > 0 && ` · ${usd.format(usage.cost / verified)} per verified field`}
             </p>
@@ -31,9 +32,6 @@ function UsageSummary({ usage, verified }: AutofillStats) {
                 {usage.input === null
                     ? "Token counts unavailable."
                     : `${usage.input.toLocaleString()} input tokens, including ${usage.cached?.toLocaleString()} cached reads and ${usage.written?.toLocaleString()} cache writes.`}
-                {usage.measured > 0 &&
-                    usage.measured < usage.requests &&
-                    ` Counts cover ${usage.measured} of ${usage.requests} Sol requests.`}
             </p>
         </>
     );
@@ -66,7 +64,7 @@ export function StepSummary({
     const { scan, fresh, sources, progress, issue, log, jobId, start, report, warn } = status;
     const { materials: job, autofill: session, autofillStats: stats, form } = application;
     const empty = job && emptyResume(job);
-    const { fields, required, ready, title, detail, done, expected, working } = status.state;
+    const { fields, ready, title, detail, done, expected, working } = status.state;
     const adding = scan?.add ?? [];
     const complete = scan?.completed ?? 0;
     const compact = form && !!scan?.platform;
@@ -88,7 +86,7 @@ export function StepSummary({
             return "Apply again";
         }
         if (form) {
-            return "Start autofill";
+            return "Fill fields only";
         }
         return "Autofill this step";
     };
@@ -106,14 +104,14 @@ export function StepSummary({
                     <button
                         type="button"
                         className="ga-link"
-                        aria-label="Stop autofill"
+                        aria-label="Pause autofill"
                         onClick={() => {
                             status.pause();
                             warn("");
-                            report("Autofill stopped. Check any fields already filled.");
+                            report("Autofill paused. Check any fields already filled.");
                         }}
                     >
-                        Stop
+                        Pause
                     </button>
                 )}
             </div>
@@ -145,8 +143,8 @@ export function StepSummary({
                                     )}
                                 </div>
                                 <small>
-                                    Uses OpenAI. Sites may save {canAttach ? "answers and PDFs" : "answers"}{" "}
-                                    immediately.
+                                    OpenAI charges may apply. Sites may save{" "}
+                                    {canAttach ? "answers and PDFs" : "answers"} immediately.
                                 </small>
                             </>
                         )}
@@ -164,7 +162,7 @@ export function StepSummary({
                             </span>
                         </div>
                     )}
-                    {issue && !!required && <small role="alert">{issue}</small>}
+                    {issue && issue !== detail && <small role="alert">{issue}</small>}
                     {status.local && <small>Local autofill only. Unlock your OpenAI key to use AI.</small>}
                     {session && status.retryable && !working && (
                         <button type="button" className="ga-link" disabled={blocked} onClick={status.retry}>

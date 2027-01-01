@@ -77,7 +77,7 @@ export function Preview({
                 }
                 return "Export cancelled.";
             };
-            setStatus(getExportStatus());
+            setStatus(version.name + " · " + getExportStatus());
         } catch {
             setStatus("Export failed.");
         } finally {
@@ -120,12 +120,9 @@ export function Preview({
                         Live preview
                     </button>
                 )}
-                <button type="button" className="cp-link" disabled={disabled} onClick={() => void download("tex")}>
-                    Export .tex
-                </button>
-                <button type="button" className="cp-link" disabled={disabled} onClick={() => void download("zip")}>
-                    LaTeX project (.zip)
-                </button>
+                <SudoButton type="button" size="small" isDisabled={disabled} onClick={() => void download("pdf")}>
+                    Export PDF
+                </SudoButton>
                 <SudoButton
                     type="button"
                     size="small"
@@ -133,11 +130,26 @@ export function Preview({
                     isDisabled={disabled}
                     onClick={() => void download("docx")}
                 >
-                    Export DOCX
+                    <span title="Editable copy · Word may reflow the text">Export DOCX</span>
                 </SudoButton>
-                <SudoButton type="button" size="small" isDisabled={disabled} onClick={() => void download("pdf")}>
-                    Export PDF
-                </SudoButton>
+                <button
+                    type="button"
+                    title="Source only · Supply the fonts separately"
+                    className="cp-link"
+                    disabled={disabled}
+                    onClick={() => void download("tex")}
+                >
+                    Export .tex
+                </button>
+                <button
+                    type="button"
+                    title="PDF, source, bundled fonts and notices"
+                    className="cp-link"
+                    disabled={disabled}
+                    onClick={() => void download("zip")}
+                >
+                    LaTeX project (.zip)
+                </button>
             </div>
             <div className="rv-area">
                 {view === "live" && bytes && (

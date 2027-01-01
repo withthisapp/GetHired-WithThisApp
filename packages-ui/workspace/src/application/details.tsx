@@ -16,7 +16,7 @@ import { ApplicationForm } from "./form.tsx";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { AssistantHeader, RequestStatus } from "./assistant-header.tsx";
 import { ContactPanel } from "./contact-panel.tsx";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, type RefObject } from "react";
 import { TrackingCard } from "./tracking-card.tsx";
 import { JobDescription } from "./job-description.tsx";
 import "../assistant.css";
@@ -30,6 +30,7 @@ export default function ApplicationDetails({
     career,
     tailor,
     tab,
+    positions,
     setTab,
     close,
 }: {
@@ -40,6 +41,7 @@ export default function ApplicationDetails({
     career: CareerAPI;
     tailor(report: Report): void;
     tab: string;
+    positions: RefObject<Map<string, number>>;
     setTab(name: string): void;
     close(): void;
 }) {
@@ -48,9 +50,17 @@ export default function ApplicationDetails({
     const { materials: job, posting, expired, tracking } = application;
     const { requestPending, autofilling, error, note, run, openApplication, saveContacts, clearMessages } = actions;
     const text = draft.text ?? job?.description ?? expired?.description ?? posting?.description ?? "";
-    useEffect(() => {
-        scroll.current?.scrollTo(0, 0);
-    }, [tab]);
+    const anchor = JSON.stringify([job?.id ?? posting?.id, tab]);
+    useLayoutEffect(() => {
+        const node = scroll.current;
+        const saved = positions.current;
+        node?.scrollTo(0, saved.get(anchor) ?? 0);
+        return () => {
+            if (node) {
+                saved.set(anchor, node.scrollTop);
+            }
+        };
+    }, [anchor, positions]);
     function changeTab(name: string) {
         if (name === "Form") {
             update({ manual: true });
@@ -126,10 +136,13 @@ export default function ApplicationDetails({
                                     disabled={busy || loading || !tracking.ready}
                                     onClick={() => void openApplication().catch(reportError)}
                                 >
-                                    Start autofill
+                                    Fill fields only
                                 </button>
                             </div>
-                            <small>Uses OpenAI. Sites may save answers and PDFs immediately.</small>
+                            <small>
+                                OpenAI charges may apply. Sites may save answers and PDFs immediately. Document access
+                                applies only to this job.
+                            </small>
                         </div>
                     )}
                 {tab === "Assistant" && <p>Open a job or application to begin.</p>}
@@ -139,6 +152,8 @@ export default function ApplicationDetails({
                         {job && tab === "Job & resume" && !application.autoOpen && (
                             <Resume
                                 key={job.id}
+                                draft={draft}
+                                update={update}
                                 job={job}
                                 career={career}
                                 details={details}

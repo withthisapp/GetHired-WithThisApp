@@ -93,7 +93,7 @@ export function Environment({
             <p id="chat-sharing">
                 {children
                     ? "OpenAI receives messages, matching work and project details and up to five prior exchanges. End chat to clear the conversation."
-                    : "Links open in a new tab. Ask Profile Agent to improve one bullet or review your work and projects with OpenAI."}
+                    : "Links open in a new tab. Asking Profile Agent shares your message and matching work and project details with OpenAI."}
             </p>
             {!children && <JobSites browser={browser} />}
         </article>

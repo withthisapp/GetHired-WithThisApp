@@ -18,6 +18,7 @@ export function Proof({
     bytes,
     width,
     onResize,
+    onReady,
     plan,
 }:
     | {
@@ -26,11 +27,13 @@ export function Proof({
           bytes?: never;
           width?: never;
           onResize?: never;
+          onReady?: never;
           plan?: never;
       }
     | {
           bytes: Uint8Array;
           width?: number;
+          onReady?: (ready: boolean) => void;
           onResize?: (bounds: { width: number; height: number }) => void;
           plan?: Plan | undefined;
           career?: never;
@@ -70,12 +73,15 @@ export function Proof({
             area.scrollTop = page.offsetTop + anchor * page.offsetHeight - area.clientHeight / 2;
         }
     }, [width]);
+    const [reading, setReading] = useState<string[]>([]);
     const [status, setStatus] = useState("Preparing preview…");
     useEffect(() => {
         const controller = new AbortController();
         const isActive = () => !controller.signal.aborted;
         const target = holder.current!;
         target.replaceChildren();
+        setReading([]);
+        onReady?.(false);
         setStatus("Preparing preview…");
         async function preview() {
             const result = bytes ? { bytes } : await career.renderResume(version, "preview");
@@ -117,13 +123,18 @@ export function Proof({
                         .normalize("NFKC")
                         .toLowerCase()
                         .replace(/[\s·•|]/g, "");
+                const pages: string[] = [];
                 let verified = expected?.pages.length === doc.numPages;
                 for (let n = 1; isActive() && n <= doc.numPages; n++) {
                     const page = await doc.getPage(n);
+                    const content = await page.getTextContent().catch(() => undefined);
+                    const actual =
+                        content?.items
+                            .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : ""))
+                            .join("")
+                            .trim() ?? "";
+                    pages.push(actual);
                     if (expected) {
-                        const actual = (await page.getTextContent()).items
-                            .map((item) => ("str" in item ? item.str : ""))
-                            .join("");
                         const text =
                             expected.pages[n - 1]
                                 ?.map((row) => (row.label ? row.label + ":" : "") + row.text + (row.right ?? ""))
@@ -141,6 +152,8 @@ export function Proof({
                     }
                 }
                 if (isActive()) {
+                    setReading(pages);
+                    onReady?.(true);
                     const getProofStatus = () => {
                         if (expected) {
                             if (verified) {
@@ -148,10 +161,15 @@ export function Proof({
                             }
                             return " · Check PDF text and reading order";
                         }
-                        return "";
+                        return " · No comparison plan";
                     };
+                    const fileLabel = onReady ? "Selected file · " : "Saved file · ";
                     setStatus(
-                        doc.numPages + (doc.numPages === 1 ? " page" : " pages") + " · PDF proof" + getProofStatus(),
+                        (expected ? "Draft · " : fileLabel) +
+                            doc.numPages +
+                            (doc.numPages === 1 ? " page" : " pages") +
+                            " · PDF proof" +
+                            getProofStatus(),
                     );
                 }
             } finally {
@@ -163,11 +181,12 @@ export function Proof({
             () => {
                 void preview().catch(() => {
                     if (isActive()) {
-                        setStatus(
+                        target.replaceChildren();
+                        const message =
                             bytes && !plan
                                 ? "Could not display the saved PDF."
-                                : "Could not display PDF. Try reducing the selection.",
-                        );
+                                : "Could not display PDF. Try reducing the selection.";
+                        setStatus(onReady ? "Could not display the selected PDF." : message);
                     }
                 });
             },
@@ -177,10 +196,21 @@ export function Proof({
             controller.abort();
             clearTimeout(timer);
         };
-    }, [version, career, bytes, plan]);
+    }, [version, career, bytes, plan, onReady]);
     return (
         <div className="rv-proof">
             <p role="status">{status}</p>
+            {!!reading.length && (
+                <details className="rv-reading">
+                    <summary>Read PDF text</summary>
+                    {reading.map((text, index) => (
+                        <section key={index}>
+                            <strong>Page {index + 1}</strong>
+                            <p>{text || "No readable text on this page."}</p>
+                        </section>
+                    ))}
+                </details>
+            )}
             <div className="rv-pages" ref={scroller}>
                 <div ref={holder} />
             </div>

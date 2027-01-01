@@ -5,6 +5,7 @@
  * @description Panel
  */
 
+import { reviewLimit } from "@get-hired/career-profile/import";
 import { SudoButton } from "@sudoui-react/button/styled";
 import type { ReactNode } from "react";
 
@@ -57,7 +58,10 @@ export function FolderPanel({
                 </SudoButton>
             </div>
             <section className="cp-panel cp-editor">
-                {previousId && <p>New suggestions will join your saved review of {sourceCount} documents.</p>}
+                <p>
+                    {reviewLimit - sourceCount} of {reviewLimit} document slots left · Up to {limit} additions this
+                    session.
+                </p>
 
                 {limit === 0 ? <p role="status">This review is full. Finish it before adding more files.</p> : children}
                 {error && (

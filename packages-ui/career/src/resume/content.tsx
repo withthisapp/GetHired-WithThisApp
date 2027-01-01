@@ -16,6 +16,7 @@ import {
     type ResumeVersion,
 } from "@get-hired/career-profile/resume";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { useState } from "react";
 import { entrySelection } from "./selection.ts";
 
 function SelectionItem({
@@ -31,6 +32,7 @@ function SelectionItem({
     change: (ids: string[]) => void;
     peers?: string[];
 }) {
+    const [moved, announce] = useState<string[]>();
     const checked = selected.includes(id);
     const order = selected.filter((s) => peers.includes(s));
     function move(delta: number) {
@@ -43,6 +45,7 @@ function SelectionItem({
         const b = copy.indexOf(neighbor);
         [copy[a], copy[b]] = [neighbor, id];
         change(copy);
+        announce(copy);
     }
     return (
         <div className="rv-pick">
@@ -56,6 +59,9 @@ function SelectionItem({
             </label>
             {checked && order.length > 1 && (
                 <>
+                    <small role="status">
+                        {moved === selected && "Position " + (order.indexOf(id) + 1) + " of " + order.length}
+                    </small>
                     <button
                         type="button"
                         aria-label={"Move up " + text}
@@ -104,7 +110,10 @@ export function ResumeContent({
 
     return (
         <>
-            <p>Only confirmed highlights are available. Use arrows to change their order.</p>
+            <p>
+                Only confirmed highlights are available. Use arrows to change their order. Clear content keeps your
+                selected contact fields.
+            </p>
             <button
                 className="cp-link"
                 type="button"

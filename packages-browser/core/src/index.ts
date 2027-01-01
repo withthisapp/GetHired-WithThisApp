@@ -162,6 +162,8 @@ export interface ApplicationQuestion {
         | undefined;
 }
 export type ApplicationAction =
+    | "indicator-ready"
+    | "indicator-unavailable"
     | "expand"
     | "collapse"
     | "pause"

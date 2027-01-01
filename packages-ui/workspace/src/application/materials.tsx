@@ -16,6 +16,8 @@ import { useState } from "react";
 import { Sources } from "./sources.tsx";
 
 export default function Resume({
+    draft,
+    update,
     job,
     career,
     details,
@@ -23,6 +25,8 @@ export default function Resume({
     run,
     busy,
 }: {
+    draft: FormProps["draft"];
+    update: FormProps["update"];
     job: Materials;
     run: FormProps["run"];
     busy: boolean;
@@ -31,6 +35,8 @@ export default function Resume({
     tailor: (report: Report) => void;
 }) {
     const [copied, setCopied] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [receipt, setReceipt] = useState<{ id: string; message: string }>();
     const [preview, show] = useState(false);
     const { report, history } = job;
     const { selection, resume } = report;
@@ -87,7 +93,10 @@ export default function Resume({
                 <SudoButton
                     type="button"
                     size="small"
+                    isDisabled={saving || busy}
                     onClick={() => {
+                        setSaving(true);
+                        setCopied("");
                         void (async () => {
                             const result = await career
                                 .renderResume(selection, "pdf")
@@ -101,6 +110,7 @@ export default function Resume({
                                 }
                                 return "";
                             };
+                            setSaving(false);
                             setCopied(getExportMessage());
                         })().catch(reportError);
                     }}
@@ -135,7 +145,15 @@ export default function Resume({
             <div className="ga-card">
                 <strong>Cover letter</strong>
                 {job.letter ? (
-                    <LetterEditor key={job.letter.id} jobId={job.id} letter={job.letter} run={run} busy={busy} />
+                    <LetterEditor
+                        draft={draft}
+                        update={update}
+                        key={job.letter.id}
+                        jobId={job.id}
+                        letter={job.letter}
+                        run={run}
+                        busy={busy}
+                    />
                 ) : (
                     <SudoButton
                         type="button"
@@ -188,12 +206,19 @@ export default function Resume({
                                         onClick={() =>
                                             void navigator.clipboard
                                                 .writeText(r.text)
-                                                .then(() => void setCopied("Letter copied."))
-                                                .catch(() => void setCopied("Select the letter text to copy."))
+                                                .then(() => void setReceipt({ id: r.id, message: "Letter copied." }))
+                                                .catch(
+                                                    () =>
+                                                        void setReceipt({
+                                                            id: r.id,
+                                                            message: "Select the letter text to copy.",
+                                                        }),
+                                                )
                                         }
                                     >
                                         Copy this letter
                                     </button>
+                                    {receipt?.id === r.id && <small role="status">{receipt.message}</small>}
                                     {job.letter && r.text.length <= job.letter.target.limit && (
                                         <button
                                             type="button"
@@ -221,9 +246,7 @@ export default function Resume({
                     <summary>Profile history ({history.length})</summary>
                     {history.map((e, i) => (
                         <details className="ga-entry" key={i}>
-                            <summary>
-                                {e.organization || e.title} · {e.kind}
-                            </summary>
+                            <summary>{[e.title, e.organization, e.start, e.kind].filter(Boolean).join(" · ")}</summary>
                             <strong>{e.title}</strong>
                             <small>{[e.start, e.end].filter(Boolean).join(" – ")}</small>
                             <p className="ga-copy">{e.description || "No description available."}</p>

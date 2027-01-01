@@ -5,6 +5,7 @@
  * @description Snapshot
  */
 
+import { useRef, useState } from "react";
 import type { RecordDetail } from "@get-hired/career-application";
 import { Proof } from "@get-hired/ui-career/proof";
 import type { RecordDialogState } from "./use-records.ts";
@@ -15,6 +16,31 @@ export function Snapshot({
     togglePDF,
     change,
 }: Pick<RecordDialogState, "busy" | "bytes" | "togglePDF" | "change"> & { item: RecordDetail }) {
+    const picker = useRef<HTMLInputElement>(null);
+    const [file, choose] = useState<{ name: string; bytes: Uint8Array<ArrayBuffer> }>();
+    const [ready, setReady] = useState(false);
+    const [reading, read] = useState(false);
+    const [error, warn] = useState("");
+    async function check(input: File) {
+        read(true);
+        choose(undefined);
+        setReady(false);
+        warn("");
+        try {
+            if (input.size > 10_000_000) {
+                return void warn("Choose a PDF up to 10 MB.");
+            }
+            const data = new Uint8Array(await input.arrayBuffer());
+            if (new TextDecoder().decode(data.subarray(0, 5)) !== "%PDF-") {
+                return void warn("Choose a PDF file.");
+            }
+            choose({ name: input.name, bytes: data });
+        } catch {
+            warn("Could not read the selected file.");
+        } finally {
+            read(false);
+        }
+    }
     return (
         <>
             <h3>Application snapshot</h3>
@@ -23,18 +49,50 @@ export function Snapshot({
             </small>
             <div className="at-row">
                 {item.hasPDF && (
-                    <button disabled={busy} onClick={togglePDF}>
+                    <button disabled={busy || !!file} onClick={togglePDF}>
                         {bytes ? "Hide PDF" : "View saved PDF"}
                     </button>
                 )}
                 {(!item.hasPDF || !item.applied) && (
-                    <button disabled={busy} onClick={() => void change({ action: "attach", id: item.id })}>
+                    <button disabled={busy || reading} onClick={() => void picker.current?.click()}>
                         {item.hasPDF ? "Replace saved PDF" : "Add submitted PDF"}
                     </button>
                 )}
             </div>
+            <input
+                ref={picker}
+                hidden
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={(event) => {
+                    const selected = event.target.files?.[0];
+                    event.target.value = "";
+                    if (selected) {
+                        void check(selected);
+                    }
+                }}
+            />
+            {error && <p role="alert">{error}</p>}
+            {reading && <p role="status">Reading PDF…</p>}
+            {file && (
+                <>
+                    <p>Review {file.name}. A submitted PDF cannot be replaced.</p>
+                    <Proof bytes={file.bytes} onReady={setReady} />
+                    <div className="at-row">
+                        <button disabled={busy} onClick={() => void choose(undefined)}>
+                            Cancel
+                        </button>
+                        <button
+                            disabled={!ready || busy}
+                            onClick={() => void change({ action: "attach", id: item.id, ...file })}
+                        >
+                            Save PDF to this application
+                        </button>
+                    </div>
+                </>
+            )}
             {item.resume && <small>{item.resume}</small>}
-            {bytes && <Proof bytes={bytes} />}
+            {bytes && !file && <Proof bytes={bytes} />}
             <details>
                 <summary>Job description</summary>
                 <p>{item.description || "No description captured."}</p>

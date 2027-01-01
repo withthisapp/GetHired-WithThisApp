@@ -63,6 +63,7 @@ export function ProfileAgent({
         if (choosing) {
             return (
                 <CheckBullets
+                    key={profile.revision}
                     career={career}
                     profile={profile}
                     done={(items) => {
@@ -104,8 +105,11 @@ export function ProfileAgent({
                                 profile={profile}
                                 busy={busy}
                                 confirm={confirm}
-
-                                skip={review.skip}
+                                skip={() => {
+                                    if (!editing || window.confirm("Discard this unsaved answer and skip for now?")) {
+                                        review.skip();
+                                    }
+                                }}
                                 reviewing={() => void setEditing(true)}
                             />
                         </div>

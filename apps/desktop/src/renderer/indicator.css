@@ -131,6 +131,7 @@ form {
 }
 .line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 7px;
     min-height: 28px;
@@ -138,7 +139,7 @@ form {
 .line > label:first-child {
     min-width: 0;
     font-weight: 610;
-    flex: 1;
+    flex: 1 0 min(120px, 100%);
     overflow-wrap: anywhere;
     line-height: 1.3;
 }

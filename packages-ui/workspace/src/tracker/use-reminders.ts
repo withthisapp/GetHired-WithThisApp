@@ -17,14 +17,16 @@ export function useReminders(
 ) {
     const [due, countDue] = useState(0);
     const [today, setToday] = useState("");
+    const latest = useRef(0);
     const refreshDue = useCallback(() => {
+        const request = ++latest.current;
         const now = new Date();
         const day = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         setToday(day);
         void assistant
             .track({ action: "due", day })
             .then((result) => {
-                if ("due" in result) {
+                if (latest.current === request && "due" in result) {
                     countDue(result.due);
                 }
             })

@@ -39,7 +39,7 @@ export function createAssistant(
     preparation: Preparation,
     parent: BrowserWindow,
 ) {
-    const tracker = createTracker(active, career, preparation, parent);
+    const tracker = createTracker(active, career, preparation);
     const inspection = createInspection(preparation, tracker);
     const { sources } = inspection;
     const cache: DecisionCache = new Map();

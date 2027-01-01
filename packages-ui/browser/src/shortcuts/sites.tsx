@@ -72,7 +72,14 @@ export function JobSites({ browser }: { browser: Pick<BrowserAPI, "readShortcuts
                     </SudoButton>
                 )}
             </header>
-            {saved === null && <p role="alert">Could not load your shortcuts. Showing the default sites.</p>}
+            {saved === null && (
+                <p role="alert">
+                    Could not load your shortcuts. Showing the default sites.{" "}
+                    <button type="button" onClick={actions.retry}>
+                        Retry
+                    </button>
+                </p>
+            )}
             {error && <p role="alert">{error}</p>}
             {managing ? (
                 <>

@@ -30,6 +30,11 @@ export function DocumentPreviews({
         <>
             <div>
                 <h2>{scan.candidates.length} documents available</h2>
+                <small>
+                    {scan.duplicates} duplicate or already in review ·{" "}
+                    {scan.candidates.filter((doc) => doc.reviewed).length} previously imported ·{" "}
+                    {scan.skipped.length - scan.duplicates} unreadable or over limit
+                </small>
                 <p>
                     Choose up to {limit} files. Expand each preview to check or edit the text. Previously imported
                     documents can be selected again.
@@ -102,7 +107,7 @@ export function DocumentPreviews({
                                         </summary>
                                         {doc.pages.map((page, n) => (
                                             <label key={n}>
-                                                Page {n + 1}
+                                                {doc.file} · Page {n + 1} of {doc.pages.length}
                                                 <textarea
                                                     rows={7}
                                                     value={page}

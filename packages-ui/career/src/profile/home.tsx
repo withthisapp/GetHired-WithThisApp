@@ -71,7 +71,6 @@ export function ProfileHome({
                         profile={profile}
                         career={career}
                         open={asking}
-
                         toggle={toggleReview}
                         confirm={save}
                         busy={busy}

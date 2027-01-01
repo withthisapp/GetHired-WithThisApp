@@ -77,6 +77,7 @@ export function WorkAuthorization({
             <CountryFields row={row ?? {}} />
             <SudoButton isDisabled={busy} type="submit" size="small">
                 {row ? "Update country preferences" : "Save country preferences"}
+                {reuse && " and fill matches"}
             </SudoButton>
         </form>
     );

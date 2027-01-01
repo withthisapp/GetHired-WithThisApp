@@ -14,6 +14,7 @@ import { useDetails, useProfileChat, useSavedAnswers } from "@get-hired/ui-caree
 import { BrowserToolbar, Environment, Sidebar, SidebarToggle } from "@get-hired/ui-browser";
 import { ChevronRight, HardDrive, Sparkles } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
+import type { TrackerPosition } from "./tracker.tsx";
 import { useReminders } from "./tracker/use-reminders.ts";
 import { useApplicationView, ApplicationView } from "./application/panel.tsx";
 import { useApplications } from "./applications.ts";
@@ -43,6 +44,7 @@ export function Workspace({
     const session = useBrowserSession(browser);
     const { state, tasks, update, visitedProfile, editorOpen, setEditorOpen, drafts, launcher, address, viewport } =
         session;
+    const [position, remember] = useState<TrackerPosition>();
     const [tailored, setTailored] = useState<Report["selection"]>();
     const chat = useProfileChat(career, launcher);
     const application = useApplications(
@@ -54,13 +56,17 @@ export function Workspace({
     );
 
     const { record, due, today, refreshDue } = useReminders(assistant, state?.screen, application.tracking);
-    const { toggle, details, showDetails, documentKey } = useApplicationView(
+    const { toggle, details, showDetails, documentKey, fallback } = useApplicationView(
         state?.screen === "Browser" ? state.page : undefined,
         application,
         browser,
     );
     if (!state) {
-        return null;
+        return (
+            <p role="status" className="gh-loading">
+                Opening Get Hired…
+            </p>
+        );
     }
     const { screen, collapsed, page } = state;
     const browsing = screen === "Browser";
@@ -96,13 +102,22 @@ export function Workspace({
                                 ) : (
                                     <>
                                         <HardDrive size={15} />
-                                        Stored on this device
+                                        Records stored on this device
                                     </>
                                 )}
                             </span>
                         </>
                     )}
-                    {browsing && page && application.page && application.label && (
+                    {fallback && application.autofill && (
+                        <button
+                            type="button"
+                            className="gh-assist-toggle"
+                            onClick={() => void application.stopAutofill()}
+                        >
+                            Pause autofill
+                        </button>
+                    )}
+                    {browsing && page && application.page && (application.label || fallback) && (
                         <button
                             type="button"
                             className="gh-assist-toggle"
@@ -112,7 +127,7 @@ export function Workspace({
                             onClick={() => void showDetails(!details)}
                         >
                             <Sparkles size={15} />
-                            {application.label}
+                            {application.label ?? "Application details"}
                         </button>
                     )}
                 </header>
@@ -140,6 +155,8 @@ export function Workspace({
                                 browser={browser}
                                 assistant={assistant}
                                 initial={record}
+                                position={position}
+                                remember={remember}
                                 today={today}
                                 refreshDue={refreshDue}
                             />

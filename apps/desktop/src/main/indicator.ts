@@ -93,6 +93,16 @@ export function createIndicator(
         if (event.senderFrame === ui.mainFrame) {
             ready = true;
             publish();
+            if (state) {
+                act("indicator-ready");
+            }
+        }
+    });
+    ui.on("render-process-gone", () => {
+        ready = false;
+        view.setVisible(false);
+        if (state) {
+            act("indicator-unavailable");
         }
     });
     ui.ipc.on("indicator:act", (event, version: number, action: unknown) => {
@@ -135,6 +145,7 @@ export function createIndicator(
         });
     }
     function show(next: ApplicationIndicator | undefined, bounds: Rectangle) {
+        const first = !state;
         revision++;
         state = next;
         if (!state) {
@@ -146,6 +157,9 @@ export function createIndicator(
         }
         layout(bounds);
         publish();
+        if (ready && first) {
+            act("indicator-ready");
+        }
     }
     return { view, show, layout };
 }

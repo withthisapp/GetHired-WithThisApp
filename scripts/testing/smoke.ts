@@ -29,7 +29,7 @@ function session(app: ElectronApplication, shell: Page, storage: boolean) {
 }
 export type Session = ReturnType<typeof session>;
 
-async function checkTracker({ shell, open }: Session) {
+async function checkTracker({ app, shell, open }: Session) {
     const saved = await shell.evaluate(() =>
         window.assistant.track({
             action: "save",
@@ -58,6 +58,24 @@ async function checkTracker({ shell, open }: Session) {
     await dialog.getByLabel("Follow up on").fill("2020-01-01");
     await dialog.getByText("Save changes").click();
     await dialog.getByText("Changes saved.").waitFor();
+    const pdf = await app.evaluate(async ({ BrowserWindow }) =>
+        (await BrowserWindow.getAllWindows()[0]!.webContents.printToPDF({})).toString("base64"),
+    );
+    const file = { name: "example.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf, "base64") };
+    await dialog.locator("input[type=file]").setInputFiles(file);
+    const commit = dialog.getByRole("button", { name: "Save PDF to this application" });
+    await commit.waitFor();
+    const before = await shell.evaluate((id) => window.assistant.track({ action: "pdf", id }), saved.match.id);
+    assert.ok("bytes" in before && !before.bytes);
+    await dialog.getByText("Read PDF text").click();
+    await dialog
+        .locator(".rv-reading")
+        .getByText(/Engineer/)
+        .first()
+        .waitFor();
+    await commit.click();
+    await dialog.getByRole("button", { name: "View saved PDF" }).waitFor();
+    assert.equal(await dialog.getByRole("button", { name: "Replace saved PDF" }).count(), 0);
     await dialog.getByLabel("Close application").click();
     await tracker.getByText("1 follow-up due").click();
     await tracker.getByText("Board", { exact: true }).click();

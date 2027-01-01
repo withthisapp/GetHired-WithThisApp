@@ -23,6 +23,7 @@ export function AnswerRow({
                 <label className="cp-row">
                     <input
                         type="checkbox"
+                        aria-label={"Select for review · " + answer.question}
                         style={{ width: "auto" }}
                         checked={checked.includes(answer.id)}
                         disabled={busy || !!editing || (!checked.includes(answer.id) && checked.length >= 500)}
@@ -70,6 +71,7 @@ export function AnswerRow({
                             <small>Reuse is paused. Which answer should I remember?</small>
                             <div className="cp-row">
                                 <button
+                                    aria-label={"Keep previous answer · " + answer.question}
                                     type="button"
                                     disabled={busy || !!editing}
                                     className="cp-link"
@@ -78,6 +80,7 @@ export function AnswerRow({
                                     Keep previous answer
                                 </button>
                                 <button
+                                    aria-label={"Use new answer · " + answer.question}
                                     type="button"
                                     disabled={busy || !!editing}
                                     className="cp-link"
@@ -90,19 +93,19 @@ export function AnswerRow({
                     )}
                     <div className="cp-row">
                         <button
+                            aria-label={"Edit answer · " + answer.question}
                             type="button"
                             className="cp-link"
-                            disabled={!!editing}
-
+                            disabled={busy || !!editing}
                             onClick={() => void begin(answer, false)}
                         >
                             Edit answer
                         </button>
                         <button
+                            aria-label={"Remove answer · " + answer.question}
                             type="button"
                             className="cp-link"
-                            disabled={!!editing}
-
+                            disabled={busy || !!editing}
                             onClick={() => void begin(answer, true)}
                         >
                             Remove answer

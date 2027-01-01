@@ -26,6 +26,7 @@ export interface ApplicationDraft {
     edits: Record<string, string>;
     rows: Record<string, number>;
     text?: string;
+    letter?: { id: string; text: string } | undefined;
     jobId?: string | undefined;
     manual?: boolean;
 }

@@ -61,6 +61,7 @@ export async function scanFolder(
 ) {
     const candidates: Candidate[] = [];
     const skipped: string[] = [];
+    let duplicates = 0;
     const known = new Set(existing.map((s) => s.fingerprint));
     const eligible = files
         .flatMap((file) => {
@@ -105,6 +106,7 @@ export async function scanFolder(
             const doc = documentSchema.parse({ file: path, pages });
             const hash = await fingerprint(pages);
             if (known.has(hash)) {
+                duplicates++;
                 skipped.push(path + " · Duplicate text or already in review");
                 continue;
             }
@@ -128,5 +130,5 @@ export async function scanFolder(
         c.reviewed = reviewed.has(c.hash);
     }
     candidates.sort((a, b) => Number(a.reviewed) - Number(b.reviewed) || b.score - a.score);
-    return { candidates, skipped, remaining: eligible.length - attempts };
+    return { candidates, skipped, duplicates, remaining: eligible.length - attempts };
 }

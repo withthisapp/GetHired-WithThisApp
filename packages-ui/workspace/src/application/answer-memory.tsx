@@ -156,6 +156,7 @@ export function AnswerMemory({
                     </select>
                 </label>
             )}
+            {canSave && !scope && <small>A one-time answer may still appear in application history.</small>}
             {scope && (
                 <small>
                     {plan.automatic && "Automatic · "}Stored locally without extra encryption after a verified fill.

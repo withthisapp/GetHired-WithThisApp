@@ -5,13 +5,14 @@
  * @description Letter
  */
 
-import { useState } from "react";
 import { sameTarget, documentTarget, type Field, type Letter } from "@get-hired/career-application";
 import type { FormProps } from "./state.ts";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { Sources } from "./sources.tsx";
 
 export function LetterEditor({
+    draft,
+    update,
     jobId,
     letter,
     run,
@@ -19,6 +20,8 @@ export function LetterEditor({
     slot,
     documents = false,
 }: {
+    draft: FormProps["draft"];
+    update: FormProps["update"];
     jobId: string;
     letter: Letter;
     run: FormProps["run"];
@@ -26,7 +29,9 @@ export function LetterEditor({
     slot?: Field | undefined;
     documents?: boolean | undefined;
 }) {
-    const [text, setText] = useState(letter.text);
+    const text = draft.letter?.id === letter.id ? draft.letter.text : letter.text;
+    const setText = (value: string) =>
+        void update({ letter: value === letter.text ? undefined : { id: letter.id, text: value } });
     const dirty = text !== letter.text;
     const matches = slot && sameTarget(documentTarget(slot), letter.target);
     return (
@@ -41,6 +46,7 @@ export function LetterEditor({
             />
             <small>
                 {text.length} / {letter.target.limit} characters
+                {dirty && " · Unsaved edit · Saving clears generated citations"}
             </small>
             {!dirty && !!letter.passages.length && (
                 <details>

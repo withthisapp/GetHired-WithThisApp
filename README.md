@@ -208,7 +208,7 @@ dialogs take priority over the posting behind them.
 - Choose **…** for application details, resume preview, draft review and
   manual controls. Closing details returns to the same page. Collapsing
   the indicator or closing details leaves autofill running.
-- Expand the indicator for **Pause autofill**, or use **Stop** in details.
+- Expand the indicator for **Pause autofill**, or use **Pause** in details.
   Pause stops future writes. Retry checks the current page for failed or
   untouched work while retaining completed tasks and the field limit.
   A write without a clear result requires review on the site. The site may
@@ -246,7 +246,7 @@ On other sites, open **Assistant** and choose **Review form** or
 **Job & resume** manually. **Applied** reflects a confirmation on the
 page. Verify it on the site.
 
-For a manual start, choose **Start autofill** to fill fields without documents.
+For a manual start, choose **Fill fields only** to fill fields without documents.
 **Fill and attach PDFs** authorizes resume and cover letter handling for
 one application without changing the saved settings. Letter review and
 skip choices still apply.
@@ -377,8 +377,8 @@ Other details remain accessible. The site can change or discard a value or
 attachment. Edits made immediately before navigating away can be missed. Check the actual
 submission yourself. Protected fields are excluded from tracked answers.
 Use **Add submitted PDF** to save a local copy of a manually attached resume.
-The app does not read files chosen on an employer site. Review the PDF before
-marking an application submitted. A submitted PDF cannot be replaced.
+The app does not read files chosen on an employer site. Review the local preview
+and choose **Save PDF to this application** to confirm the snapshot. A submitted PDF cannot be replaced.
 
 These records are local and have no extra database encryption. They survive
 profile revisions and **Delete job materials**. Delete an application from
@@ -682,7 +682,7 @@ options to public categories. The saved choice stays local.
 Open a supported posting to start. The assistant carries the detected job
 into the form and reuses its resume and cached answers when possible.
 **View resume** opens the preview and export controls. In manual mode,
-check the selected job in application details and choose **Start autofill**.
+check the selected job in application details and choose **Fill fields only**.
 
 Automatic filling requires Apply mode and a verified job in the active
 tab. Generic forms require a manual start. Sites may save answers and
@@ -713,7 +713,7 @@ Steps can omit the job identifier. A different known identifier ends the
 run even if neither job has saved materials.
 Moving between the main page and an embedded form or changing the frame
 host pauses autofill. Check the destination before starting it again.
-Pause autofill or choose **Stop** to stop future writes. Saving a country
+Pause autofill or choose **Pause** to stop future writes. Saving a country
 preference can finish locally after you stop. Check any fields already filled.
 Job and answer tasks already started can finish in Background tasks. If no job is
 available, autofill uses your profile without job context.
@@ -888,7 +888,7 @@ decision runs for manual writes, protected questions or saved answers.
 - Search text alone does not complete a required choice. The assistant
   checks the selected label, linked identifier or other control state after
   the site responds. It stops before a pending selection if you press
-  **Stop** or take over the control. Changes already made can persist.
+  **Pause** or take over the control. Changes already made can persist.
 - For supported multi-selects and tags, add one option at a time. The
   assistant keeps existing choices and leaves further additions to you.
 - Tree and virtual menus need an identifiable set of choices. Ambiguous
@@ -1225,7 +1225,7 @@ substitutes. Noto Sans CJK covers Chinese, Japanese and Korean text.
 Missing glyphs and overflowing lines block export.
 
 **PDF proof** checks the extracted text against the selected content in
-reading order. Review any differences before applying. **Export PDF** and
+reading order. Expand **Read PDF text** to inspect each page locally. Review any differences before applying. **Export PDF** and
 autofill reuse the compiled PDF for unchanged content in the same window.
 Cover letters use the same offline compiler. **LaTeX project (.zip)** includes
 the PDF, source, required fonts and notices. Compile `resume.tex` in the

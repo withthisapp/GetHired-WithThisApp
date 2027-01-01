@@ -83,8 +83,16 @@ export function CheckBullets({
                     {error}
                 </p>
             )}
+            {pending && <p role="status">Cancelling stops further checks. Text already shared cannot be recalled.</p>}
             <div className="cp-actions">
-                <SudoButton type="button" variant="ghost" onClick={() => void done()}>
+                <SudoButton
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                        active.current = false;
+                        done();
+                    }}
+                >
                     {pending ? "Cancel check" : "Back"}
                 </SudoButton>
                 <SudoButton type="button" isDisabled={!ids.length || pending} onClick={() => void send()}>

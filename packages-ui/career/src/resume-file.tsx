@@ -102,7 +102,10 @@ export function ResumeFile({
                 <label className="cp-file">
                     <FileUp size={26} aria-hidden="true" />
                     Choose a resume
-                    <small>PDF, DOCX, Markdown, TXT, JSON or YAML · Up to 10 MB and 20 PDF pages</small>
+                    <small>
+                        PDF, DOCX, Markdown, TXT, JSON or YAML · Up to 10 MB and 20 PDF pages · 40,000 characters, or
+                        80,000 for JSON and YAML
+                    </small>
                     <input
                         type="file"
                         accept=".pdf,.docx,.md,.markdown,.txt,.json,.yaml,.yml"

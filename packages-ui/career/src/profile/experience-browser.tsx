@@ -20,16 +20,21 @@ export function ExperienceBrowser({
     save,
 }: {
     profile: CareerProfile;
-    navigation: Pick<ProfileNavigation, "view" | "kind" | "selected" | "savedFact" | "navigate" | "home" | "show">;
+    navigation: Pick<
+        ProfileNavigation,
+        "sourceTag" | "preview" | "view" | "kind" | "selected" | "savedFact" | "navigate" | "home" | "show"
+    >;
     busy: boolean;
     save(change: CareerChange): void;
 }) {
     const { view, kind, selected, savedFact, navigate, home, show } = navigation;
     const detail = useRef<HTMLElement>(null);
     const list = useRef<HTMLDivElement>(null);
+    const reading = useRef<{ id?: string | undefined; top: number } | undefined>(undefined);
     useLayoutEffect(() => {
         if (detail.current) {
-            detail.current.scrollTop = 0;
+            const point = reading.current;
+            detail.current.scrollTop = view === "facts" && point && point.id === selected ? point.top : 0;
         }
         if (view !== "facts") {
             return;
@@ -95,14 +100,14 @@ export function ExperienceBrowser({
                         <ArrowRight size={14} />
                     </button>
                 )}
-                {hasHighlights(item) && (
-                    <Highlights
-                        key={item.id}
-                        {...controls}
-                        library={profile.tags}
-                        facts={facts}
-                        edit={(fact) => void navigate(fact ?? "addFact")}
-                    />
+                {navigation.sourceTag !== undefined && (
+                    <button
+                        type="button"
+                        className="cp-link"
+                        onClick={() => void navigation.preview(navigation.sourceTag)}
+                    >
+                        Back to confirmed highlights
+                    </button>
                 )}
             </>
         );
@@ -135,7 +140,10 @@ export function ExperienceBrowser({
                             onClick={() => void show(entry.kind, entry.id)}
                         >
                             <span>
-                                <strong>{entry.title}</strong>
+                                <strong>
+                                    {entry.id === item.id && view !== "addExperience" && "✓ "}
+                                    {entry.title}
+                                </strong>
                                 {entry.organization ?? "Independent project"}
                                 <small>
                                     {[entry.start, entry.end === "present" ? "Present" : entry.end]
@@ -147,8 +155,30 @@ export function ExperienceBrowser({
                     ))}
                 </div>
             )}
-            <section ref={detail} className="cp-panel cp-detail" aria-label="Entry details">
+            <section
+                ref={detail}
+                className="cp-panel cp-detail"
+                aria-label="Entry details"
+                onScroll={(event) => {
+                    if (!editing) {
+                        reading.current = { id: selected, top: event.currentTarget.scrollTop };
+                    }
+                }}
+            >
+                {editing && item && <small>Save or cancel to switch entries.</small>}
                 {renderDetail()}
+                {item && hasHighlights(item) && (
+                    <div hidden={editing}>
+                        <Highlights
+                            key={item.id}
+                            tag={navigation.sourceTag}
+                            {...controls}
+                            library={profile.tags}
+                            facts={facts}
+                            edit={(fact) => void navigate(fact ?? "addFact")}
+                        />
+                    </div>
+                )}
             </section>
         </div>
     );

@@ -95,7 +95,9 @@ export function AgentFolder({
                 includeBuild,
             );
 
-            if (result.ok && result.review) {
+            if (discovery.signal.aborted) {
+                setError("Exploration cancelled. Check your saved review before restarting.");
+            } else if (result.ok && result.review) {
                 done(result.review);
             } else {
                 setError(result.ok ? "No suggestions found." : result.message);
@@ -141,7 +143,10 @@ export function AgentFolder({
                         <>
                             <BuildOption disabled={!!status} checked={includeBuild} onChange={setIncludeBuild} />
                             <div className="cp-consent">
-                                <strong>Share with OpenAI for this exploration</strong>
+                                <strong>
+                                    Share {grant.name} with OpenAI ·{" "}
+                                    {includeBuild ? "Including build folders" : "Excluding build folders"}
+                                </strong>
                                 <p>
                                     Allow OpenAI to receive file and folder names, relative paths and the full extracted
                                     text of up to {limit} {limit === 1 ? "document" : "documents"}. The agent chooses
@@ -172,6 +177,7 @@ export function AgentFolder({
             ) : (
                 <div className="cp-row cp-tools">
                     <p role="status">{status}</p>
+                    <small>Cancelling stops future requests. Names and text already shared cannot be recalled.</small>
                     <SudoButton type="button" variant="outline" onClick={cancel}>
                         Cancel exploration
                     </SudoButton>

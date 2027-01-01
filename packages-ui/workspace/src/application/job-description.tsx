@@ -37,7 +37,14 @@ export function JobDescription({
                     type="button"
                     className="ga-link"
                     disabled={busy || loading}
-                    onClick={() => void run({ action: "job" })}
+                    onClick={() => {
+                        if (
+                            !text.trim() ||
+                            window.confirm("Replace this job description with the current page text?")
+                        ) {
+                            void run({ action: "job" });
+                        }
+                    }}
                 >
                     Use page text
                 </button>
@@ -68,6 +75,11 @@ export function JobDescription({
             {jobId &&
                 (deleting ? (
                     <div className="ga-row">
+                        <p>
+                            Delete materials for {job?.report.title || expired?.title || "this job"}, including letters,
+                            learned writing preferences and job-only answers? Saved resumes and application history
+                            remain.
+                        </p>
                         <button
                             type="button"
                             className="ga-link"

@@ -40,7 +40,18 @@ export const trackerCommand = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("confirm"), id, pageId: z.int() }),
     z.strictObject({ action: z.literal("detail"), id }),
     z.strictObject({ action: z.literal("pdf"), id }),
-    z.strictObject({ action: z.literal("attach"), id }),
+    z.strictObject({
+        action: z.literal("attach"),
+        id,
+        name: z
+            .string()
+            .min(1)
+            .max(255)
+            .regex(/^[^/\\]+$/),
+        bytes: z
+            .instanceof(Uint8Array)
+            .refine((data) => data.length <= 10_000_000 && new TextDecoder().decode(data.subarray(0, 5)) === "%PDF-"),
+    }),
     z.strictObject({ action: z.literal("remove"), id }),
     z.strictObject({
         action: z.literal("edit"),
@@ -94,7 +105,7 @@ export interface TrackerReplies {
     confirm: Updated;
     edit: Updated;
     pdf: { bytes: Uint8Array | undefined };
-    attach: { item: RecordDetail } | { cancelled: true };
+    attach: { item: RecordDetail };
     remove: { removed: boolean };
 }
 export type TrackerResult<Action extends TrackerCommand["action"]> =

@@ -22,6 +22,8 @@ export function useRecords(
     const [busy, wait] = useState(false);
     const [error, warn] = useState("");
     const [notice, inform] = useState("");
+    const [stale, setStale] = useState(false);
+    const [moved, setMoved] = useState<string>();
     const request = async <C extends TrackerCommand>(command: C): Promise<TrackerReplies[C["action"]]> => {
         const result = await assistant.track(command).catch(() => {
             throw new Error("Application history unavailable.");
@@ -45,7 +47,16 @@ export function useRecords(
     }
     async function load() {
         show((await request({ action: "list" })).records);
+        setStale(false);
         refreshDue();
+    }
+    async function refresh() {
+        try {
+            await load();
+        } catch {
+            setStale(true);
+            refreshDue();
+        }
     }
     function open(id: string) {
         void run(async () => {
@@ -53,6 +64,7 @@ export function useRecords(
         });
     }
     function create() {
+        inform("");
         select("new");
         warn("");
     }
@@ -65,11 +77,9 @@ export function useRecords(
     async function change(command: Change) {
         await run(async () => {
             const result = await request(command);
-            if ("cancelled" in result) {
-                return;
-            }
             if ("removed" in result) {
                 close();
+                inform(result.removed ? "Application deleted." : "Application already removed.");
             } else if ("match" in result && !("item" in result)) {
                 select(undefined);
                 select((await request({ action: "detail", id: result.match.id })).item);
@@ -80,7 +90,7 @@ export function useRecords(
                 }
                 inform("Changes saved.");
             }
-            await load();
+            await refresh();
         });
     }
     function loadSelection() {
@@ -98,8 +108,10 @@ export function useRecords(
 
     function move(id: string, status: Stage) {
         void run(async () => {
-            await request({ action: "edit", id, status });
-            await load();
+            const { item: updated } = await request({ action: "edit", id, status });
+            inform(updated.title + " moved to " + status + ".");
+            setMoved(id);
+            await refresh();
         });
     }
     function togglePDF() {
@@ -108,10 +120,20 @@ export function useRecords(
             return;
         }
         void run(async () => {
-            preview((await request({ action: "pdf", id: item.id })).bytes);
+            const result = await request({ action: "pdf", id: item.id }).catch(() => undefined);
+            if (!result?.bytes) {
+                throw new Error("Could not read the saved PDF.");
+            }
+            preview(result.bytes);
         });
     }
+    const refreshList = () => void run(refresh);
     return {
+        stale,
+        refreshList,
+        notice,
+        moved,
+        setMoved,
         records,
         retry: loadSelection,
         busy,
@@ -119,7 +141,7 @@ export function useRecords(
         open,
         create,
         move,
-        dialog: selection && { item, busy, error, notice, bytes, close, change, togglePDF },
+        dialog: selection && { item, busy, error, notice, bytes, close, change, togglePDF, stale, refreshList },
     };
 }
 export type RecordDialogState = NonNullable<ReturnType<typeof useRecords>["dialog"]>;

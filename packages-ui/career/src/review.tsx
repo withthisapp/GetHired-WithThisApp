@@ -322,7 +322,12 @@ export function ProfileReview({
                 </div>
             </div>
             <p>
-                Selected bullets will be confirmed with their experience and tags. Unselected items will be discarded.
+                Confirming imports selected bullets with their experience and tags and discards the rest. Review later
+                keeps suggestions only. Checks and stars reset.
+                {sources.length >= reviewLimit && " This review is full."}
+                {sources.length < reviewLimit &&
+                    (!!selected.length || !!stars.size) &&
+                    " Clear checks and stars to add a folder."}
             </p>
             {!!skipped && (
                 <p className="cp-conflict">

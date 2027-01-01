@@ -8,7 +8,8 @@
 
     .landscape {
         position: absolute;
-        inset: 0;
+        inset: auto 0 0;
+        aspect-ratio: 400 / 188;
         z-index: var(--gridui-z-background);
         background: url("/day.png") center / 100% 100% no-repeat;
         image-rendering: pixelated;
@@ -85,7 +86,6 @@
         .landscape {
             inset: auto 0 0 auto;
             width: 174%;
-            aspect-ratio: 400/188;
             mask-image: linear-gradient(transparent, black 24%);
         }
     }

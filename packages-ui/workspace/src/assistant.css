@@ -88,6 +88,10 @@
 .ga-confirm button {
     width: 100%;
 }
+.ga-actions button[aria-pressed="true"] {
+    box-shadow: inset 0 -2px currentColor;
+    color: var(--foreground);
+}
 .ga-actions button:hover {
     text-decoration: underline;
 }

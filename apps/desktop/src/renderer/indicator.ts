@@ -34,7 +34,11 @@ let pending = false;
 function send(action: ApplicationAction) {
     window.indicator.act(version, action);
 }
-details.onclick = () => void send("details");
+details.onclick = () => {
+    if (!answers().length || window.confirm("Discard unsent quick answers and open application details?")) {
+        send("details");
+    }
+};
 collapse.onclick = () => void send("collapse");
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) {
@@ -122,7 +126,12 @@ function answers() {
 function updateButton() {
     const edits = answers();
     fill.disabled = pending || !edits.length;
-    fill.textContent = edits.some((answer) => answer.remember) ? "Save & fill" : "Fill answers";
+    const saving = edits.filter((answer) => answer.remember).length;
+    if (saving && saving < edits.length) {
+        fill.textContent = "Fill " + edits.length + " · Save " + saving;
+    } else {
+        fill.textContent = saving ? "Save & fill" : "Fill answers";
+    }
 }
 form.oninput = updateButton;
 form.onsubmit = (event) => {
@@ -195,12 +204,8 @@ window.indicator.listen((view, revision) => {
         detail.textContent = secondary;
     }
     summary.ariaExpanded = String(expanded);
-    const open = list ? "collapse" : "details";
-    summary.title = list ? "Minimize" : "Application details";
-    if (!expanded) {
-        summary.title = "Expand application progress";
-    }
-    summary.onclick = () => void send(expanded ? open : "expand");
+    summary.title = expanded ? "Minimize" : "Expand application progress";
+    summary.onclick = () => void send(expanded ? "collapse" : "expand");
     details.hidden = collapse.hidden = !expanded;
     task.hidden = !action;
     if (action) {

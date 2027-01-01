@@ -14,7 +14,8 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
     const { draft, versions, notice, dirty, busy, confirm, ask, save, proceed, selectVersion, change, close } = editor;
     const { restoredFrom } = editor;
     const saved = versions.find((item) => item.id === draft.id);
-    const canDelete = saved?.version === draft.version;
+    const revisions = versions.filter((item) => item.id === draft.id).length;
+    const canDelete = saved?.version === draft.version && revisions === draft.version;
     const picker = useRef<HTMLSelectElement>(null);
     const dialog = useRef<HTMLDialogElement>(null);
     const titleId = useId();
@@ -154,7 +155,9 @@ export function VersionToolbar({ editor }: { editor: VersionEditor }) {
                     }
                 }}
             >
-                <h2 id={titleId}>Delete this resume and all its revisions?</h2>
+                <h2 id={titleId}>
+                    Delete this resume and {revisions === 1 ? "its only revision" : "all " + revisions + " revisions"}?
+                </h2>
                 <p id={descriptionId}>
                     <strong>{saved?.name}</strong> · v{saved?.version}
                     <br />

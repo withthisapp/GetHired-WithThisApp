@@ -43,6 +43,7 @@
     }
 
     .wordmark {
+        flex: none;
         width: clamp(2.75rem, 5.4vw, 3.75rem);
         aspect-ratio: 363 / 319;
         mask: url("@get-hired/ui-brand/wordmark.svg") center / contain no-repeat;
@@ -94,9 +95,13 @@
         line-height: 1.55;
     }
 
+    .question svg {
+        margin-top: max(0px, (1lh - 18px) / 2);
+    }
+
     .question {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: space-between;
         list-style: none;
         gap: var(--gridui-space-16);
@@ -109,22 +114,22 @@
     @media (max-width: 25rem) {
         .masthead {
             padding-inline: 0.5rem;
-            font-size: 0.8rem;
         }
-        .wordmark {
-            width: 2.25rem;
+        .topbar {
+            flex-wrap: wrap;
+            justify-content: space-between;
+        }
+        .topbar nav {
+            order: 1;
+            width: 100%;
+            justify-content: space-between;
+            flex-wrap: wrap;
         }
     }
 
     @media (prefers-reduced-motion: no-preference) {
         html {
             scroll-behavior: smooth;
-        }
-        .feature svg {
-            transition: transform 300ms ease;
-        }
-        .feature:hover svg {
-            transform: translateY(-4px) rotate(-8deg);
         }
         details[open] .answer {
             animation: arrive 280ms ease-out;

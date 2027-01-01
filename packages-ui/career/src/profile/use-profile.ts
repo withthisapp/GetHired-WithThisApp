@@ -36,6 +36,7 @@ export function useProfile(
     const [savedFact, setSavedFact] = useState<string>();
     const [kind, setKind] = useState<EntryKind>("work");
     const [filter, setFilter] = useState("");
+    const [sourceTag, setSource] = useState<string>();
     const [view, setView] = useState<View>("home");
     const heading = useRef<HTMLHeadingElement>(null);
     const [asking, setAsking] = useState(false);
@@ -57,7 +58,10 @@ export function useProfile(
         navigate("home");
         requestAnimationFrame(() => heading.current?.focus());
     }
-    function show(section: EntryKind, id?: string) {
+    function show(section: EntryKind, id?: string, tag?: string) {
+        if (view === "preview" || selected !== id || view === "home") {
+            setSource(tag);
+        }
         setSavedFact(undefined);
         setKind(section);
         setSelected(id);
@@ -182,7 +186,20 @@ export function useProfile(
         closeDetails,
         asking,
         toggleReview,
-        navigation: { view, browsing, canGoBack, selected, savedFact, kind, filter, navigate, home, show, preview },
+        navigation: {
+            sourceTag,
+            view,
+            browsing,
+            canGoBack,
+            selected,
+            savedFact,
+            kind,
+            filter,
+            navigate,
+            home,
+            show,
+            preview,
+        },
     };
 }
 export type ProfileNavigation = ReturnType<typeof useProfile>["navigation"];

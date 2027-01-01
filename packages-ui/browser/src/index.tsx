@@ -65,6 +65,10 @@ export function Sidebar({
     tasks: TaskState;
 }) {
     const activeCount = tasks.items.filter((t) => t.status === "running" || t.status === "queued").length;
+    const reminders = due ? due + (due === 1 ? " follow-up due" : " follow-ups due") : undefined;
+    const queue = [tasks.paused && "Queue paused", activeCount && activeCount + " active or waiting"]
+        .filter(Boolean)
+        .join(" · ");
     const { tabs, screen, page } = state;
     const list = useRef<HTMLElement>(null);
     const newTab = useRef<HTMLButtonElement>(null);
@@ -163,7 +167,13 @@ export function Sidebar({
                                 className="gh-tab-link"
                                 aria-label={label}
                                 aria-current={active === id ? "page" : undefined}
-                                aria-description={status && "Job preparation " + status}
+                                aria-description={[
+                                    host,
+                                    status && "Job preparation " + status,
+                                    "Alt + Up or Down to reorder",
+                                ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                                 title={title && host ? title + "\n" + host : label}
                                 onClick={() => void browser.tab({ action: "select", id })}
                                 onAuxClick={(event) => {
@@ -208,6 +218,7 @@ export function Sidebar({
                                 type="button"
                                 className="gh-tab-close"
                                 aria-label={"Close " + label}
+                                aria-description={host}
                                 title="Close tab"
                                 onClick={() => void close(index)}
                             >
@@ -221,7 +232,8 @@ export function Sidebar({
                 <button
                     type="button"
                     aria-label="Applications"
-                    title={due ? due + (due === 1 ? " follow-up due" : " follow-ups due") : "Applications"}
+                    aria-description={reminders}
+                    title={reminders ?? "Applications"}
                     aria-current={screen === "Applications" ? "page" : undefined}
                     onClick={() => void browser.show("Applications")}
                 >
@@ -232,7 +244,8 @@ export function Sidebar({
                 <button
                     type="button"
                     aria-label="Background tasks"
-                    title="Background tasks"
+                    title={queue || "Background tasks"}
+                    aria-description={queue || undefined}
                     aria-current={screen === "Background tasks" ? "page" : undefined}
                     onClick={() => void browser.show("Background tasks")}
                 >
@@ -265,6 +278,7 @@ export function Sidebar({
                 <button
                     type="button"
                     aria-label="Settings"
+                    aria-description={updateAvailable ? "Update available" : undefined}
                     title={updateAvailable ? "Settings · Update available" : "Settings"}
                     aria-current={screen === "Settings" ? "page" : undefined}
                     onClick={() => void browser.show("Settings")}
@@ -382,7 +396,8 @@ export function BrowserToolbar({
                 <Globe2 size={15} />
                 <input
                     ref={address}
-                    aria-label="Website address"
+                    aria-label={page.popup ? "Popup address" : "Website address"}
+                    aria-description={invalid ? "Enter an HTTPS address" : error}
                     aria-invalid={invalid}
                     spellCheck={false}
                     autoComplete="off"

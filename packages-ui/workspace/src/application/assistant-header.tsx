@@ -85,21 +85,21 @@ export function AssistantHeader({
             )}
             {kind !== "submitted" && (
                 <div className="ga-actions">
-                    {tab !== "Form" && (
-                        <button type="button" disabled={busy} onClick={() => void changeTab("Form")}>
-                            Review form
+                    {["Form", "Job & resume", "My details"].map((name) => (
+                        <button
+                            key={name}
+                            type="button"
+                            aria-pressed={tab === name}
+                            disabled={busy}
+                            onClick={() => {
+                                if (tab !== name) {
+                                    changeTab(name);
+                                }
+                            }}
+                        >
+                            {name === "Form" ? "Review form" : name}
                         </button>
-                    )}
-                    {tab !== "Job & resume" && (
-                        <button type="button" disabled={busy} onClick={() => void changeTab("Job & resume")}>
-                            Job &amp; resume
-                        </button>
-                    )}
-                    {tab !== "My details" && (
-                        <button type="button" disabled={busy} onClick={() => void changeTab("My details")}>
-                            My details
-                        </button>
-                    )}
+                    ))}
                 </div>
             )}
         </>
@@ -124,12 +124,12 @@ export function RequestStatus({
                     {error}
                 </p>
             )}
-            {note && (
+            {note && note !== error && note !== application.error && (
                 <p className="ga-note" role="status">
                     {note}
                 </p>
             )}
-            {application.error && (
+            {application.error && application.error !== error && (
                 <p role="alert" className="ga-error">
                     {application.error}
                 </p>

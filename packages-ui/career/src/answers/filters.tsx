@@ -61,12 +61,13 @@ export function Renewal({
     busy: boolean;
     editing: boolean;
 }) {
-    const { count, lifetime, schedule, renew, clear } = renewal;
-    if (!count) {
+    const { count, excluded, lifetime, schedule, renew, clear } = renewal;
+    if (!count && !excluded) {
         return null;
     }
     return (
         <div className="cp-row">
+            {excluded > 0 && <small>{excluded} hidden or disputed selections excluded</small>}
             <label>
                 Review selected answers again
                 <select value={lifetime} disabled={busy} onChange={(e) => void schedule(e.target.value as Lifetime)}>
@@ -80,13 +81,12 @@ export function Renewal({
             <button
                 type="button"
                 className="cp-link"
-                disabled={busy || !!editing}
-
+                disabled={busy || editing || !count}
                 onClick={() => void renew().catch(reportError)}
             >
                 Confirm and renew {count} from today
             </button>
-            <button type="button" className="cp-link" onClick={clear}>
+            <button type="button" className="cp-link" disabled={busy} onClick={clear}>
                 Clear selection
             </button>
         </div>

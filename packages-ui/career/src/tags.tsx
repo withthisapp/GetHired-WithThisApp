@@ -43,6 +43,9 @@ export function BulletTags({ fact, library, save, busy }: Controls & { fact: Car
                     {(["accepted", "rejected"] as const).map((status) => (
                         <SudoButton
                             key={status}
+                            aria-label={
+                                (status === "accepted" ? "Accept " : "Reject ") + labels[t.type] + " · " + t.name
+                            }
                             type="button"
                             variant="outline"
                             size="small"
@@ -160,6 +163,16 @@ export function TagLibrary({
                         controls.cancel?.();
                     }}
                     label="Save tag"
+                    deletion={
+                        tag &&
+                        "Remove " +
+                            labels[tag.type] +
+                            " “" +
+                            tag.name +
+                            "” and its aliases from " +
+                            facts.filter((fact) => fact.tags.some((link) => link.tagId === tag.id)).length +
+                            " linked bullets? The bullets remain."
+                    }
                     remove={tag && { action: "deleteTag", id: tag.id }}
                 />
             </form>

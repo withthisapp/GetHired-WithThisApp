@@ -47,7 +47,7 @@ export function ReviewList({
     openDetails,
 }: ReviewListProps) {
     const { edits, remember } = draft;
-    const locked = busy || loading || scanError;
+    const locked = busy || loading || scanError || !fresh;
     const fields = scan?.fields ?? [];
     const adding = scan?.add ?? [];
     const settings = scan?.settings;
@@ -92,9 +92,17 @@ export function ReviewList({
                         <select
                             disabled={locked}
                             value={entries[index] ? index : -1}
-                            onChange={(event) =>
-                                void update(chooseHistoryRow(draft, prepared, group, Number(event.target.value)))
-                            }
+                            onChange={(event) => {
+                                const pending = prepared.some(
+                                    (p) => p.group === group && edits[p.field.id] !== undefined,
+                                );
+                                if (
+                                    !pending ||
+                                    window.confirm("Discard all unsent answers for this row, including hidden fields?")
+                                ) {
+                                    update(chooseHistoryRow(draft, prepared, group, Number(event.target.value)));
+                                }
+                            }}
                         >
                             <option value={-1}>Enter manually</option>
                             {entries.map((e, n) => (

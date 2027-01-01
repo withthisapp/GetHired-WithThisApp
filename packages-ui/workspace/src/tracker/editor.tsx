@@ -7,7 +7,7 @@
 
 import { stages, type RecordDetail, type Stage } from "@get-hired/career-application";
 import type { RecordDialogState } from "./use-records.ts";
-function formText(value: FormDataEntryValue | null) {
+export function formText(value: FormDataEntryValue | null) {
     return typeof value === "string" ? value : "";
 }
 
@@ -33,23 +33,30 @@ export function NewRecord({ busy, change }: EditorProps) {
         >
             <label>
                 Company
-                <input required name="company" maxLength={300} />
+                <input disabled={busy} required name="company" maxLength={300} />
             </label>
             <label>
                 Position
-                <input required name="title" maxLength={300} />
+                <input disabled={busy} required name="title" maxLength={300} />
             </label>
             <label>
                 Location
-                <input name="location" maxLength={240} />
+                <input disabled={busy} name="location" maxLength={240} />
             </label>
             <label>
                 Job link
-                <input type="url" placeholder="https://" pattern="https://.+" name="url" maxLength={4096} />
+                <input
+                    disabled={busy}
+                    type="url"
+                    placeholder="https://"
+                    pattern="https://.+"
+                    name="url"
+                    maxLength={4096}
+                />
             </label>
             <label>
                 Job description
-                <textarea name="description" rows={6} maxLength={16000} />
+                <textarea disabled={busy} name="description" rows={6} maxLength={16000} />
             </label>
             <small>
                 Existing matching job links open their most recent application. Files and notes stay in your local
@@ -81,7 +88,7 @@ export function EditRecord({ item, busy, change }: EditorProps & { item: RecordD
             <div className="at-row">
                 <label>
                     Status
-                    <select name="status" defaultValue={item.status}>
+                    <select disabled={busy} name="status" defaultValue={item.status}>
                         {stages.map((option) => (
                             <option key={option}>{option}</option>
                         ))}
@@ -89,13 +96,14 @@ export function EditRecord({ item, busy, change }: EditorProps & { item: RecordD
                 </label>
                 <label>
                     Follow up on
-                    <input type="date" name="followUp" defaultValue={item.followUp} />
+                    <input disabled={busy} type="date" name="followUp" defaultValue={item.followUp} />
                 </label>
             </div>
             {!item.hasPDF && (
                 <label>
                     Resume version
                     <input
+                        disabled={busy}
                         name="resume"
                         maxLength={150}
                         defaultValue={item.resume}
@@ -105,7 +113,7 @@ export function EditRecord({ item, busy, change }: EditorProps & { item: RecordD
             )}
             <label>
                 Notes
-                <textarea rows={3} name="notes" maxLength={10000} defaultValue={item.notes} />
+                <textarea disabled={busy} rows={3} name="notes" maxLength={10000} defaultValue={item.notes} />
             </label>
             <button className="at-primary" disabled={busy}>
                 Save changes

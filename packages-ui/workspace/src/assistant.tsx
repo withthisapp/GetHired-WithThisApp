@@ -14,7 +14,7 @@ import { useApplicationDraft, type DraftCache } from "./application/state.ts";
 import type { ApplicationContext } from "./applications.ts";
 import type { ContactInfo, SavedAnswers } from "@get-hired/ui-career/state";
 import type { CareerAPI } from "@get-hired/career-profile";
-import { lazy, Suspense, useEffectEvent, useEffect, useState } from "react";
+import { lazy, Suspense, useEffectEvent, useEffect, useRef, useState } from "react";
 import { useAssistant } from "./application/use-assistant.ts";
 
 const ApplicationDetails = lazy(() => import("./application/details.tsx"));
@@ -66,6 +66,7 @@ export default function ApplicationController({
     } else {
         primary = "Assistant";
     }
+    const positions = useRef(new Map<string, number>());
     const [tab, setTab] = useState(primary);
     const actions = useAssistant({ assistant, application, contactInfo, answers, draft, update });
     const { busy, error, run, setAutofilling, openApplication } = actions;
@@ -118,6 +119,7 @@ export default function ApplicationController({
                 contactInfo={contactInfo}
                 career={career}
                 tailor={tailor}
+                positions={positions}
                 tab={tab}
                 setTab={setTab}
                 close={() => void showDetails(false)}

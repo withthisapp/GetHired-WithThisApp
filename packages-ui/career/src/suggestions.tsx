@@ -85,7 +85,7 @@ export function Suggestions({
         () => (result && choices.length ? applyChoices(version, profile, result, choices) : undefined),
         [version, profile, result, choices],
     );
-    const { plan: next } = useProof(career, draft, details);
+    const { plan: next, status } = useProof(career, draft, details);
     const after = next && usage(next, version.pages).percent;
     function option(id: string, label: string) {
         return (
@@ -107,7 +107,7 @@ export function Suggestions({
     const getFitStatus = () => {
         if (draft) {
             if (after === undefined) {
-                return "Unavailable";
+                return status || "Unavailable";
             }
             return after + "%";
         }

@@ -104,7 +104,7 @@ export async function checkAccounts({ shell, open, storage }: Session) {
     if (storage) {
         const savedAccounts = shell.getByRole("region", { name: "Accounts" });
         await savedAccounts.getByText(/apply.example · candidate@example.test/).click();
-        await savedAccounts.getByText("Last observed on this site · Signed in").waitFor();
+        await savedAccounts.getByText("Last site status · Account unverified · Signed in").waitFor();
         await savedAccounts.getByText("Clear site data").click();
         await savedAccounts.getByText("Confirm clear").click();
         await savedAccounts.getByText(/Site data cleared/).waitFor();

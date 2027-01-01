@@ -13,8 +13,12 @@ export function useDetails(career: CareerAPI) {
     const [details, setDetails] = useState<Details | null>();
     const generation = useRef(0);
     const load = useCallback(async () => {
+        const current = ++generation.current;
         setDetails(undefined);
-        setDetails(await career.readDetails().catch(() => null));
+        const next = await career.readDetails().catch(() => null);
+        if (current === generation.current) {
+            setDetails(next);
+        }
     }, [career]);
     useEffect(() => {
         void load();

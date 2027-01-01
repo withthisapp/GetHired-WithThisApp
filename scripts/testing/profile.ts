@@ -123,8 +123,9 @@ export async function checkProfile({ app, shell, open }: Session, reopen: boolea
         assert.equal(await name.inputValue(), "Unsaved resume");
         assert.match(await picker.inputValue(), /:1$/);
         const remove = shell.locator(".rv-actions").getByRole("button", { name: "Delete resume" });
-        const dialog = shell.getByRole("dialog", { name: "Delete this resume and all its revisions?" });
+        const dialog = shell.getByRole("dialog", { name: /Delete this resume and all [23] revisions/ });
         await remove.press("Enter");
+        await dialog.getByText("Delete this resume and all 2 revisions?").waitFor();
         await dialog.getByText("Current resume", { exact: true }).waitFor();
         assert.ok(
             await dialog.getByRole("button", { name: "Keep resume" }).evaluate((b) => b === document.activeElement),
@@ -136,6 +137,7 @@ export async function checkProfile({ app, shell, open }: Session, reopen: boolea
         await save.click();
         await picker.getByText("Unsaved resume · v3").waitFor({ state: "attached" });
         await remove.click();
+        await dialog.getByText("Delete this resume and all 3 revisions?").waitFor();
         await dialog.getByRole("button", { name: "Delete resume" }).click();
         await shell.getByText("Resume deleted.").waitFor();
         assert.ok(await picker.evaluate((element) => element === document.activeElement));

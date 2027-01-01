@@ -9,7 +9,7 @@ import { preview } from "./proposal.ts";
 import type { useProfileChat } from "./state.ts";
 import { SudoButton } from "@sudoui-react/button/styled";
 import { ArrowLeft, Check } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./chat.css";
 
 export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat> }) {
@@ -17,12 +17,26 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
     const review = profile && item && preview(profile, item.change);
     const log = useRef<HTMLDivElement>(null);
     const card = useRef<HTMLElement>(null);
+    const following = useRef(true);
+    const [unread, notify] = useState(false);
+    function latest() {
+        const region = log.current;
+        if (region) {
+            region.scrollTop = card.current?.offsetTop ?? region.scrollHeight;
+            following.current = true;
+            notify(false);
+        }
+    }
     useEffect(() => {
         const region = log.current;
         if (!region) {
             return;
         }
-        region.scrollTop = card.current ? card.current.offsetTop : region.scrollHeight;
+        if (following.current) {
+            latest();
+        } else {
+            notify(true);
+        }
     }, [history]);
 
     return (
@@ -34,7 +48,25 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
                     {history.length ? "End chat" : "Back to links"}
                 </SudoButton>
             </header>
-            <div className="cp-chat-log" ref={log} role="log" aria-label="Conversation">
+            {unread && (
+                <button type="button" className="cp-link" onClick={latest}>
+                    Show latest reply
+                </button>
+            )}
+            <div
+                className="cp-chat-log"
+                ref={log}
+                onScroll={(event) => {
+                    const box = event.currentTarget;
+                    const end = card.current?.offsetTop ?? box.scrollHeight;
+                    following.current = box.scrollTop + box.clientHeight >= end - 24;
+                    if (following.current) {
+                        notify(false);
+                    }
+                }}
+                role="log"
+                aria-label="Conversation"
+            >
                 {!history.length && (
                     <p>
                         Describe what you want to change. Mention a company, project or accomplishment to help identify
@@ -79,6 +111,12 @@ export default function Chat({ chat }: { chat: ReturnType<typeof useProfileChat>
                                         {done.filter((suggestion) => suggestion.status === "Skipped").length} skipped
                                         {" · "}
                                         {items.length - done.length} pending
+                                        {(["Replaced", "Outdated"] as const).map((state) => {
+                                            const count = done.filter(
+                                                (suggestion) => suggestion.status === state,
+                                            ).length;
+                                            return count ? " · " + count + " " + state.toLowerCase() : "";
+                                        })}
                                     </summary>
                                     {done.map((suggestion, index) => (
                                         <p key={index}>

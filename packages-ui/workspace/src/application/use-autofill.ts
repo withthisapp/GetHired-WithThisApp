@@ -69,6 +69,7 @@ export function useAutofill({
             ? checkpoint
             : undefined);
     const documents = !revoked && (saved?.documents ?? ((!!automaticJob || application.documents) && !scan?.frame));
+    const editingLetter = !!draft.letter && draft.letter.id === job?.letter?.id;
     const options = {
         history: job?.history,
         draft,
@@ -105,6 +106,9 @@ export function useAutofill({
     }, [jobId, form, active]);
 
     async function start(attach = documents, scheduled?: Batch) {
+        if (editingLetter) {
+            return void warn("Save or discard your letter edits before starting autofill.");
+        }
         if (active.busy || busy || !details || answers.error || !answers.ready || !scan?.token || !fresh) {
             return;
         }
@@ -212,6 +216,7 @@ export function useAutofill({
     const advanceAllowed =
         !!scan &&
         !editsPending &&
+        !editingLetter &&
         canAdvance(scan, session?.tasks, !!automaticJob && (!session || !!session.automaticJob));
     const retryable =
         !!scan &&
@@ -220,6 +225,7 @@ export function useAutofill({
             (application.paused && advanceAllowed && !saved?.tasks.advanced.has(scan.step)));
     const available =
         !loading &&
+        !editingLetter &&
         !busy &&
         !!details &&
         !answers.error &&
@@ -291,10 +297,12 @@ export function useAutofill({
                     return;
                 }
                 if (result.kind !== "filled" || result.saveFailed) {
-                    const message =
+                    const count = filled + Number(result.kind === "filled");
+                    const reason =
                         result.kind === "filled"
                             ? "Filled but could not save “" + field.label + "”. Check My details."
                             : "Check “" + field.label + "” on the site. Remaining answers were not sent.";
+                    const message = count + " of " + edited.length + " filled. " + reason;
                     report("");
                     warn(message);
                     application.stopAutofill();
@@ -317,6 +325,11 @@ export function useAutofill({
         return active.execute(async (signal) => {
             const stored = await saveDetails(data).catch(() => false);
             if (signal.aborted) {
+                report(
+                    stored
+                        ? "Country preferences saved. Matching fields were not filled."
+                        : "Could not save country preferences.",
+                );
                 return;
             }
             if (!stored) {
@@ -367,7 +380,7 @@ export function useAutofill({
             scan?.fields.some((f) => f.purpose === "letter")
                 ? issue
                 : ""),
-        reviewLetter: documentAccess(settings, documents).letter === "preview",
+        reviewLetter: editingLetter || documentAccess(settings, documents).letter === "preview",
     });
     return {
         state,

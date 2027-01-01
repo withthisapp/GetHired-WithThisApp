@@ -215,6 +215,9 @@
     color: var(--foreground);
 }
 .gh-usage th:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 120px;
     text-align: left;
     padding-left: 0;
 }

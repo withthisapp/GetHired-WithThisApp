@@ -14,10 +14,11 @@ import "./career.css";
 export function ApplicationPreferences({ answers }: { answers: SavedAnswers }) {
     const state = useAnswers(answers);
     const { editing, busy, message, items } = state;
+    const status = answers.ready ? answers.items.length + " saved answers" : "Loading…";
     return (
-        <details className="cp-panel cp-defaults cp-answers">
+        <details ref={state.panel} className="cp-panel cp-defaults cp-answers">
             <summary>
-                Application preferences <small>{answers.items.length} saved answers</small>
+                Application preferences <small>{answers.error ? "Unavailable" : status}</small>
             </summary>
             <p>
                 Application memory is stored locally. Expired and conflicting answers stay here for review. Only

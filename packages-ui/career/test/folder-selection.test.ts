@@ -20,6 +20,7 @@ test("local suggestions skip reviewed and oversized candidates while manual edit
     const scan: Scan = {
         remaining: 0,
         skipped: [],
+        duplicates: 0,
         candidates: [
             candidate("reviewed.txt", "old", true),
             candidate("resume.json", "x".repeat(folderCharacters - 1)),

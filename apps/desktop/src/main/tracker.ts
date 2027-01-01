@@ -5,9 +5,7 @@
  * @description Tracker
  */
 
-import { dialog, type BrowserWindow, type WebContents } from "electron";
-import { readFile, stat } from "node:fs/promises";
-import { basename } from "node:path";
+import type { WebContents } from "electron";
 import { restorableURL } from "@get-hired/browser-navigation/url";
 import { trackerCommand, type TrackerResult, type TrackerCommand } from "@get-hired/career-application";
 import { conflictingJob, differentJobs, externalJob } from "@get-hired/career-application/route";
@@ -18,7 +16,6 @@ export function createTracker(
     active: () => WebContents | undefined,
     career: () => ReturnType<typeof openCareerStore>,
     preparation: Preparation,
-    parent: BrowserWindow,
 ) {
     const bindings = new WeakMap<
         WebContents,
@@ -56,23 +53,7 @@ export function createTracker(
             const command = trackerCommand.parse(raw);
             const store = career();
             if (command.action === "attach") {
-                const input = await dialog.showOpenDialog(parent, {
-                    properties: ["openFile"],
-                    filters: [{ name: "Resume PDF", extensions: ["pdf"] }],
-                });
-                const path = input.filePaths[0];
-                if (input.canceled || !path) {
-                    return { cancelled: true };
-                }
-                const info = await stat(path);
-                if (!info.isFile() || info.size > 10_000_000) {
-                    return { error: "Choose a PDF under 10 MB." };
-                }
-                const bytes = await readFile(path);
-                if (bytes.subarray(0, 5).toString() !== "%PDF-") {
-                    return { error: "Choose a PDF file." };
-                }
-                return store.tracker.attach(command.id, bytes, basename(path));
+                return store.tracker.attach(command.id, command.bytes, command.name);
             }
             if ("source" in command) {
                 command.source.url = restorableURL(command.source.url) ?? "";

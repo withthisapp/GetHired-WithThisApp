@@ -19,12 +19,21 @@ export function useShortcuts(browser: Pick<BrowserAPI, "readShortcuts" | "saveSh
     const list = useRef<HTMLOListElement>(null);
     const add = useRef<HTMLDivElement>(null);
 
+    const [attempt, retry] = useState(0);
     useEffect(() => {
+        let active = true;
         void browser
             .readShortcuts()
-            .then(setSaved)
-            .catch(() => void setSaved(null));
-    }, [browser]);
+            .catch(() => null)
+            .then((result) => {
+                if (active) {
+                    setSaved(result);
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, [browser, attempt]);
 
     async function save(next: SiteShortcut[]) {
         if (busy) {
@@ -163,6 +172,10 @@ export function useShortcuts(browser: Pick<BrowserAPI, "readShortcuts" | "saveSh
         list,
         dragProps,
         actions: {
+            retry() {
+                setSaved(undefined);
+                retry(attempt + 1);
+            },
             toggleManagement,
             edit,
             finishEdit,

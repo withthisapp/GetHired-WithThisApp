@@ -21,6 +21,7 @@ export function SolPreferences({ value, save }: { value: Preferences; save: (nex
     const [status, notify] = useState("");
     const [busy, lock] = useState(false);
     const { documents } = draft;
+    const dirty = JSON.stringify({ ...draft, design: value.design }) !== JSON.stringify(value);
     function edit(patch: Partial<Preferences>) {
         set({ ...draft, ...patch });
         notify("");
@@ -41,7 +42,11 @@ export function SolPreferences({ value, save }: { value: Preferences; save: (nex
     return (
         <details className="cp-panel cp-defaults">
             <summary>
-                Sol preferences <small>{value.autonomy[0]!.toUpperCase() + value.autonomy.slice(1)}</small>
+                Sol preferences{" "}
+                <small>
+                    {value.autonomy[0]!.toUpperCase() + value.autonomy.slice(1)}
+                    {dirty && " · Unsaved changes"}
+                </small>
             </summary>
             <fieldset className="cp-editor" disabled={busy}>
                 <label>
@@ -78,7 +83,7 @@ export function SolPreferences({ value, save }: { value: Preferences; save: (nex
                         )}
                     </>
                 )}
-                <strong>Documents</strong>
+                <strong>New documents</strong>
                 <label>
                     Resume length
                     <select

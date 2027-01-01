@@ -49,7 +49,8 @@ export function applicationStatus(
     const expected =
         done + required + Number(!!scan?.resumeRequired && (!!scan.resume || scan.resumeStatus === "review"));
     const unavailable = !!(tracking.duplicate || !tracking.ready || !profileReady || !scan || scanError);
-    const ready = !!scan?.final && !scan.blocked && !items.length && !hasDraft && !unavailable;
+    const checkUpload = [scan?.resumeStatus, scan?.letterStatus].some((receipt) => receipt && receipt !== "confirmed");
+    const ready = !checkUpload && !!scan?.final && !scan.blocked && !items.length && !hasDraft && !unavailable;
     function summary(): [string, string] {
         if (tracking.duplicate) {
             return ["Already applied", "Check application history"];
@@ -68,6 +69,9 @@ export function applicationStatus(
         }
         if (hasDraft) {
             return ["Review letter", "Open your cover letter draft"];
+        }
+        if (checkUpload && !items.length && !problem) {
+            return ["Check upload", "Verify the file on the site"];
         }
         if (ready && !problem) {
             return ["Ready to review", paused ? "Autofill paused · Submit on the site" : "Submit on the site"];

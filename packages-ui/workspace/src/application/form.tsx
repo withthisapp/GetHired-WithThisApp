@@ -177,6 +177,8 @@ export function ApplicationForm(props: FormProps & { status: ReturnType<typeof u
                         <summary>{slot ? "Review cover letter" : "View cover letter"}</summary>
                         <LetterEditor
                             key={letter.id}
+                            draft={draft}
+                            update={update}
                             jobId={job.id}
                             letter={letter}
                             run={run}

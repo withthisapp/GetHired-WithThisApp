@@ -47,6 +47,11 @@ function useAccounts(browser: BrowserAPI) {
     const notice = result.error ? (
         <p role="alert" className="ga-error">
             {result.error}
+            {!loaded && (
+                <button type="button" className="ga-link" disabled={busy} onClick={() => void run({ action: "list" })}>
+                    Retry
+                </button>
+            )}
         </p>
     ) : (
         result.message && <p role="status">{result.message}</p>
@@ -120,7 +125,7 @@ function AccountEditor({
         >
             <label>
                 Account email
-                <input name="emailAddress" type="email" required maxLength={254} defaultValue={email} />
+                <input disabled={busy} name="emailAddress" type="email" required maxLength={254} defaultValue={email} />
             </label>
             {method === "password" && (
                 <>
@@ -129,19 +134,26 @@ function AccountEditor({
                         <input
                             type={reveal ? "text" : "password"}
                             ref={password}
+                            disabled={busy}
                             autoComplete="new-password"
                             required
                             maxLength={512}
                         />
                     </label>
                     <div className="ga-row">
-                        <button type="button" className="ga-link" onClick={() => void setReveal(!reveal)}>
+                        <button
+                            type="button"
+                            className="ga-link"
+                            disabled={busy}
+                            onClick={() => void setReveal(!reveal)}
+                        >
                             {reveal ? "Hide" : "Show"}
                         </button>
                         {registration && (
                             <button
                                 type="button"
                                 className="ga-link"
+                                disabled={busy}
                                 onClick={() => {
                                     if (password.current) {
                                         password.current.value = generate();
@@ -168,7 +180,7 @@ function AccountEditor({
 }
 
 export function Accounts({ browser }: { browser: BrowserAPI }) {
-    const { accounts, busy, notice, run, sites } = useAccounts(browser);
+    const { accounts, busy, notice, run, sites, loaded } = useAccounts(browser);
     const [selected, set] = useState<{ id: string; action: "clear" | "remove" | "edit" }>();
     return (
         <section aria-labelledby="accounts-heading" className="gh-accounts">
@@ -178,7 +190,7 @@ export function Accounts({ browser }: { browser: BrowserAPI }) {
                     <h2 id="accounts-heading">Accounts</h2>
                     <p>Save an account from the assistant on a sign-in or registration page.</p>
                 </div>
-                <span>{accounts.length} saved</span>
+                {loaded && <span>{accounts.length} saved</span>}
             </header>
             {notice}
             {accounts.map((a) => {
@@ -250,7 +262,7 @@ export function Accounts({ browser }: { browser: BrowserAPI }) {
                         <summary>
                             {a.scope.slice(8)} · {a.email}
                         </summary>
-                        {sites[a.scope] && <p>Last observed on this site · {sites[a.scope]}</p>}
+                        {sites[a.scope] && <p>Last site status · Account unverified · {sites[a.scope]}</p>}
                         <p>
                             {a.method === "password" ? "Password" : "Email only"} ·{" "}
                             {a.used ? "Last filled " + new Date(a.used).toLocaleString() : "Never filled"}
@@ -274,7 +286,7 @@ export function Accounts({ browser }: { browser: BrowserAPI }) {
             })}
             <p>
                 Passwords are encrypted on this device. Automatic sign-in can submit a recognized login once per site
-                per app session. Verification stays with you.
+                per app session on the focused page. Verification stays with you.
             </p>
         </section>
     );
@@ -319,6 +331,9 @@ export function LoginPanel({
         if (!page.method || !page.scope) {
             return <p>Continue on the website. The assistant will resume after sign-in.</p>;
         }
+        if (!loaded) {
+            return busy ? <p role="status">Loading accounts…</p> : null;
+        }
         if (editing) {
             return (
                 <AccountEditor
@@ -334,7 +349,7 @@ export function LoginPanel({
         }
         return (
             <>
-                {loaded && !matches.length && register && email && page.method === "password" && (
+                {!matches.length && register && email && page.method === "password" && (
                     <>
                         <p>{email}</p>
                         <SudoButton
@@ -369,7 +384,10 @@ export function LoginPanel({
                         >
                             Generate password &amp; fill
                         </SudoButton>
-                        <small>Saved on this device. Review terms and register on the site.</small>
+                        <small>
+                            Saves the generated password on this device before filling. Review terms and register on the
+                            site.
+                        </small>
                     </>
                 )}
                 {matches.map((a) => {

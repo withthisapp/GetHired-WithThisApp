@@ -175,7 +175,7 @@ export function CountryFields({ row }: { row: Partial<Eligibility> }) {
     );
 }
 
-function Rules<T extends { until?: string | undefined }>({
+function Rules<T extends { until?: string | undefined; country?: string }>({
     name,
     rows = [],
     children,
@@ -187,18 +187,29 @@ function Rules<T extends { until?: string | undefined }>({
     children(row: Partial<T>): React.ReactNode;
 }) {
     const [keys, set] = useState(() => rows.map((_, i) => i));
+    const [countries, label] = useState<Record<number, string>>({});
     return (
         <fieldset className="ap-fields">
             <legend>{name}</legend>
             <small>{hint}</small>
             {keys.map((id, i) => (
-                <div key={id} className="ap-country">
+                <div
+                    key={id}
+                    className="ap-country"
+                    onChange={(event) => {
+                        const input = event.target;
+                        if (input instanceof HTMLInputElement && input.name === "countryName") {
+                            label({ ...countries, [id]: input.value });
+                        }
+                    }}
+                >
                     {rows[id]?.until && Date.now() > new Date(rows[id].until + "T23:59:59.999").getTime() && (
                         <strong>Expired · Review before reusing</strong>
                     )}
                     {children(rows[id] ?? {})}
                     <button type="button" onClick={() => void set(keys.filter((k) => k !== id))}>
-                        Remove {name.toLowerCase()} {i + 1}
+                        Remove {name.toLowerCase()}{" "}
+                        {name === "Country" ? (countries[id] ?? rows[id]?.country) || i + 1 : i + 1}
                     </button>
                 </div>
             ))}
@@ -274,7 +285,7 @@ export function ContactFields({ details, disabled }: { details: Details; disable
                 <legend>Automatic answers</legend>
                 <small>
                     With automatic reuse on, matching rules fill empty fields. Values stay on this device until filled.
-                    Remove a rule to stop using it.
+                    Remove a rule and save details to stop using it.
                 </small>
                 <Rules
                     name="Country"
